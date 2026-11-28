@@ -18,6 +18,9 @@ const MAPS = {
 } as const;
 type MapKey = keyof typeof MAPS;
 
+/** 레이어 PNG 준비 규칙 버전(캐시 해시에 포함) — 2: 정수비 직사각형 맵을 이어 붙여 정사각형(M12-T09). */
+export const PREP_VERSION = 2;
+
 /** 인코더 설정(캐시 해시에 포함). */
 export const ENCODE_ARGS = {
   albedo: ['--encode', 'etc1s', '--clevel', '4', '--qlevel', '255', '--assign_oetf', 'srgb'],
@@ -61,11 +64,27 @@ async function extractMaps(zip: string, asset: string, dir: string): Promise<Par
   return found;
 }
 
+/**
+ * 정수비 직사각형 맵(ambientCG 2:1 — 1024×512 등) → 정사각형: 이음매 없는 텍스처를 짧은 축으로 k장 이어 붙인다(M12-T09).
+ * 그냥 `-resize N×N!`하면 짧은 축이 k배 늘어난다(판자·골판 두께 2배). 정수비가 아니면 [](예전처럼 강제 리사이즈). tileM = 원본 긴 변이 덮는 크기.
+ */
+export function squareArgs(w: number, h: number): string[] {
+  if (w === h || w <= 0 || h <= 0) return [];
+  const [long, short] = w > h ? [w, h] : [h, w];
+  if (long % short !== 0) return [];
+  return ['-duplicate', String(long / short - 1), w > h ? '-append' : '+append'];
+}
+
+async function squareOf(file: string): Promise<string[]> {
+  const { stdout } = await run('magick', ['identify', '-format', '%w %h', file], BIG);
+  const [w = 0, h = 0] = stdout.trim().split(/\s+/).map(Number);
+  return squareArgs(w, h);
+}
+
 /** 한 채널(R)을 크기 맞춰 꺼내는 magick 인자 그룹. 없으면 단색. */
-function channel(file: string | undefined, fill: 'white' | 'black', size: number): string[] {
-  const src = file ?? `xc:${fill}`;
-  const pre = file ? [] : ['-size', `${size}x${size}`];
-  return ['(', ...pre, src, '-resize', `${size}x${size}!`, '-channel', 'R', '-separate', '+channel', ')'];
+function channel(file: string | undefined, fill: 'white' | 'black', size: number, sq: string[]): string[] {
+  const src = file ? [file, ...sq] : ['-size', `${size}x${size}`, `xc:${fill}`];
+  return ['(', ...src, '-resize', `${size}x${size}!`, '-channel', 'R', '-separate', '+channel', ')'];
 }
 
 async function meanRgb(file: string): Promise<[number, number, number]> {
@@ -87,14 +106,23 @@ export async function prepareLayer(
   const m = await extractMaps(zip, asset, dir);
   const out = { albedo: join(dir, 'albedo.png'), normal: join(dir, 'normal.png'), orm: join(dir, 'orm.png') };
   const rgb = ['-define', 'png:color-type=2', '-depth', '8', '-strip'];
-  await run('magick', [m.color as string, '-resize', `${size}x${size}!`, ...rgb, out.albedo], BIG);
-  await run('magick', [m.normal as string, '-resize', `${detail}x${detail}!`, ...rgb, out.normal], BIG);
+  // 맵마다 같은 비율이라 가정하지 않는다(자산마다 맵 해상도가 다를 수 있음).
+  const sq = async (f: string | undefined): Promise<string[]> => (f ? squareOf(f) : []);
+  const [sqColor, sqNormal, sqAo, sqRough, sqMetal] = await Promise.all(
+    [m.color, m.normal, m.ao, m.rough, m.metal].map(sq),
+  );
+  await run('magick', [m.color as string, ...(sqColor ?? []), '-resize', `${size}x${size}!`, ...rgb, out.albedo], BIG);
+  await run(
+    'magick',
+    [m.normal as string, ...(sqNormal ?? []), '-resize', `${detail}x${detail}!`, ...rgb, out.normal],
+    BIG,
+  );
   await run(
     'magick',
     [
-      ...channel(m.ao, 'white', detail),
-      ...channel(m.rough, 'white', detail),
-      ...channel(m.metal, 'black', detail),
+      ...channel(m.ao, 'white', detail, sqAo ?? []),
+      ...channel(m.rough, 'white', detail, sqRough ?? []),
+      ...channel(m.metal, 'black', detail, sqMetal ?? []),
       '-set',
       'colorspace',
       'sRGB',

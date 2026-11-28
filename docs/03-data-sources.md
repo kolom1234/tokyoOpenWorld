@@ -38,7 +38,7 @@
 ## 4. 에셋 (텍스처·모델·폰트·사운드)
 | 소스 | 사용 | 라이선스 |
 |---|---|---|
-| ambientCG | PBR 머티리얼 32종(M03-T01, `content/materials/library.json` — 아스팔트·보도블록·콘크리트·타일·금속·미장·사이딩·ALC·벽돌·지붕·잔디·흙·자갈), 1K-JPG zip sha256은 `sources.lock` `ambientcg`, 자산별 출처 `ATTRIBUTION.json` `ambientcg-<asset>` | CC0 |
+| ambientCG | PBR 머티리얼 49종(M03-T01 32종 + M12-T09 일본 외장재 17종, `content/materials/library.json` — 아스팔트·보도블록·콘크리트·타일(45二丁·二丁掛)·금속(갈바륨)·미장(吹付け)·사이딩(窯業系)·ALC·벽돌·지붕·잔디·흙·자갈·석재(화강암)), 1K-JPG zip sha256은 `sources.lock` `ambientcg`, 자산별 출처 `ATTRIBUTION.json` `ambientcg-<asset>` | CC0 |
 | 자체 생성 | 실내 큐브맵 8종(M03-T05, `tools/pipeline/src/stages/materials/interior-rooms.ts` 상자 가구·조명판을 광선 추적) — 외부 에셋·사진 없음 | 프로젝트 소유(출처 표기 불필요) |
 | Poly Haven | PBR 텍스처, HDRI(포토모드 참고용), 일부 소품 모델 | CC0 |
 | Microsoft Rocketbox Avatar Library (커밋 `0943055`) | 플레이어 아바타(Male_Adult_10)·군중 베이스 12종 메시·기본색 텍스처·Biped 클립(ADR-0057, M06 사전 결정 1 — Quaternius ADR-0048 대체). `pnpm pipeline characters`(커밋 고정 URL에서 받기), sha256 = `sources.lock` `rocketbox`(저장소 상대 경로별), 목록 = `content/characters/catalog.json`. 로고 검사: 실제 상표 없음, 문구 프린트 아바타(Male_Adult_09) 제외. 저작권·허가 고지 = `apps/game/public/third-party-notices.txt` | MIT |

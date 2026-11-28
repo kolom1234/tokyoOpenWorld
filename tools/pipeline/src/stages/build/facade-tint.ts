@@ -4,7 +4,15 @@
 // 커튼월은 측정 유리 비율로(35 m 이상 오피스). 측정 없는 건물 = 해시 tint(예전 그대로). 등록은 build·hlod 명령 시작 때 한 번(모듈 상태).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { FACADE_PALETTE, facadeLayerIndex, facadeWallGroup, hash32, type Logger, WORLD_SEED } from '@sanpo/core';
+import {
+  FACADE_PALETTE,
+  facadeLayerIndex,
+  facadeWallGroup,
+  hash32,
+  type Logger,
+  materialGroupRange,
+  WORLD_SEED,
+} from '@sanpo/core';
 import { srgbToLinear } from '../derive/facade-measure.ts';
 
 /** 재질 매니페스트(materials 단계)에서 필요한 것: 레이어 평균색(sRGB 0..1)·그룹 → 레이어 번호들. */
@@ -26,8 +34,7 @@ export const TOWER_GLASS_M = 90;
 
 /** 렌더 예측 벽 알베도(선형): wallFloor(레이어 평균 × 팔레트) × (1 − 얼룩 평균). */
 export function predictWall(cls: number, tint: number, m: MaterialsAvg): [number, number, number] {
-  const idx = m.groups[facadeWallGroup(cls, tint)] ?? [];
-  const layer = facadeLayerIndex([idx[0] ?? 0, Math.max(1, idx.length)], tint);
+  const layer = facadeLayerIndex(materialGroupRange(m.groups, facadeWallGroup(cls, tint)), tint);
   const avg = m.avg.get(layer) ?? [0.6, 0.6, 0.6];
   const pal = FACADE_PALETTE[tint % 8] as readonly [number, number, number];
   return [0, 1, 2].map((k) => {

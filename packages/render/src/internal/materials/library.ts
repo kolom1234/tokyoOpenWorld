@@ -1,7 +1,7 @@
 // 공유 머티리얼 라이브러리(M03-T01, 07 §4): KTX2 텍스처 배열 3장(albedo sRGB·normal·ORM) + 실내 큐브맵 배열(M03-T05) + manifest(그룹·타일 크기·평균색).
 // 셰이더는 부팅 때 자리표시 배열(1×1)로 컴파일되고, manifest → 평균색, KTX2 적재 → 텍스처 교체(`TextureNode.value`) + ready = 1.
 // 바인딩 형식(texture_2d_array<f32>)이 같아 파이프라인 재컴파일이 없다. see docs/07-rendering.md §4, docs/modules/render.md
-import type { Logger, Vec3d } from '@sanpo/core';
+import { type Logger, materialGroupRange, type Vec3d } from '@sanpo/core';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { float, int, texture, uniform, uniformArray, vec2, vec3 } from 'three/tsl';
 import {
@@ -22,7 +22,7 @@ import {
 } from 'three/webgpu';
 import { useBootstrapWorker } from './ktx2-csp.ts';
 
-/** 셰이더가 아는 그룹(파이프라인 content/materials/library.json의 group과 같은 이름). 추가 = 끝에만. */
+/** 셰이더가 아는 그룹(파이프라인 content/materials/library.json의 group과 같은 이름). 추가 = 끝에만(옛 manifest에 없으면 core MATERIAL_GROUP_FALLBACK). */
 export const MATERIAL_GROUPS = [
   'asphalt',
   'sidewalk',
@@ -37,6 +37,7 @@ export const MATERIAL_GROUPS = [
   'grass',
   'soil',
   'gravel',
+  'stone',
 ] as const;
 export type MaterialGroup = (typeof MATERIAL_GROUPS)[number];
 /** uniform 배열 길이(레이어 상한). */
@@ -148,8 +149,8 @@ function createLayerUniforms() {
         invTiles[l.index] = 1 / l.tileM;
       }
       MATERIAL_GROUPS.forEach((g, i) => {
-        const idx = m.groups[g] ?? [];
-        ranges[i]?.set(idx[0] ?? 0, Math.max(1, idx.length));
+        const [start, count] = materialGroupRange(m.groups, g);
+        ranges[i]?.set(start, count);
       });
     },
   };

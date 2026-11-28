@@ -6,7 +6,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { Logger } from '@sanpo/core';
-import { ENCODE_ARGS, encodeArray, type LayerImages, prepareLayer } from './encode.ts';
+import { ENCODE_ARGS, encodeArray, type LayerImages, PREP_VERSION, prepareLayer } from './encode.ts';
 import { type AmbientLock, fetchAssets, sha256Of } from './fetch.ts';
 import { INTERIOR_FACE_SIZE, INTERIOR_VERSION, writeInteriorFaces } from './interiors.ts';
 import { groupsOf, type Library, type MaterialsManifest } from './library.ts';
@@ -41,7 +41,11 @@ async function toolVersion(): Promise<string> {
 
 export function materialsHash(library: Library, toktx: string): string {
   const interiors = { v: INTERIOR_VERSION, size: INTERIOR_FACE_SIZE };
-  return sha256Of(new TextEncoder().encode(JSON.stringify({ library, ENCODE_ARGS, toktx, interiors }))).slice(0, 16);
+  const prep = PREP_VERSION;
+  return sha256Of(new TextEncoder().encode(JSON.stringify({ library, ENCODE_ARGS, toktx, interiors, prep }))).slice(
+    0,
+    16,
+  );
 }
 
 async function prepareAll(

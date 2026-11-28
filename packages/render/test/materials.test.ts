@@ -1,5 +1,7 @@
 // 머티리얼 라이브러리(M03-T01): 실패 경로·상태, 셀 시드 결정론·범위, 레지스트리 생성(텍스처 머티리얼 + HLOD).
-import { createLogger, packCellKey } from '@sanpo/core';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { createLogger, FACADE_WALL_CHOICES, MATERIAL_GROUP_FALLBACK, packCellKey } from '@sanpo/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLandmarkMaterial, LANDMARK_KINDS } from '../src/internal/materials/landmark.ts';
 import { createMaterialLibrary, MATERIAL_GROUPS } from '../src/internal/materials/library.ts';
@@ -30,9 +32,15 @@ describe('material library', () => {
     lib.dispose();
   });
 
-  it('knows the pipeline groups (content/materials/library.json)', () => {
-    expect(MATERIAL_GROUPS).toContain('asphalt');
+  it('knows the pipeline groups (content/materials/library.json) and every facade/fallback group', () => {
+    const lib = JSON.parse(
+      readFileSync(resolve(import.meta.dirname, '../../../content/materials/library.json'), 'utf8'),
+    ) as { layers: { group: string }[] };
+    expect([...new Set(lib.layers.map((l) => l.group))].sort()).toEqual([...MATERIAL_GROUPS].sort());
     expect(new Set(MATERIAL_GROUPS).size).toBe(MATERIAL_GROUPS.length);
+    const known = new Set<string>(MATERIAL_GROUPS);
+    for (const g of FACADE_WALL_CHOICES.flat()) expect(known.has(g), g).toBe(true);
+    for (const [g, fb] of Object.entries(MATERIAL_GROUP_FALLBACK)) expect(known.has(g) && known.has(fb)).toBe(true);
   });
 });
 

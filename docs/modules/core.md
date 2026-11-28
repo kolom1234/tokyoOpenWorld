@@ -66,6 +66,7 @@ packCellKey(level, ix, iz): CellKey; unpackCellKey(k); cellIdString(k): CellId  
 createRng(seed): Rng; hash32(...parts: Array<string|number>): number                 // ADR-0012
 tslHash(seed): number                       // three TSL hash(PCG)의 CPU 짝(정수부만) — render·pipeline 공용(M12-T06)
 FACADE_WALL_CHOICES·FACADE_PALETTE·facadeWallGroup(cls, tint)·facadeLayerIndex(range, tint)  // 파사드 벽 재질 선택 표(셰이더 walls.ts = 파이프라인 실측 tint 예측, M12-T06)
+MATERIAL_GROUP_FALLBACK·materialGroupRange(groups, group) → [start, count]  // 옛 manifest에 없는 새 그룹(stone) → 대체 그룹 범위(M12-T09, 셰이더 uniform = 파이프라인 예측)
 createEventBus(log); createLogger(opts?); createScheduler(deps); MAX_DT_REAL_S = 0.1
 mergeConfig<T>(defaults: T, ...overrides: NoInfer<DeepPartial<T>>[]): T               // 입력 불변, __proto__ 등 차단
 createWorkerSupervisor(deps): WorkerSupervisor
@@ -109,7 +110,7 @@ tripLegs(limits, stepM, from, to, stopS[]): RunProfile[]   // 정차 n → 곡�
 
 ## Tests
 `test/*.test.ts`: rng 재현성·골든 값(스냅숏), hash32 구분성, cellKey 왕복(±2^15 경계·음수), 스케줄러 순서·클램프·격리·예산 경고,
-이벤트 예외 격리·구독 해제, 로거 레벨/태그, mergeConfig(불변·오염 차단), math, WorkerSupervisor(가짜 워커로 재시작·백오프·한도).
+이벤트 예외 격리·구독 해제, 로거 레벨/태그, mergeConfig(불변·오염 차단), math, WorkerSupervisor(가짜 워커로 재시작·백오프·한도), facade-table(그룹 대체 범위·옛 월드 레이어 선택 불변, M12-T09).
 
 ## Status
 구현 완료 (M00-T02, 2026-09-27). 외부 런타임 의존 0.

@@ -7,9 +7,22 @@ export const FACADE_WALL_CHOICES: readonly (readonly string[])[] = [
   ['tile', 'tile', 'plaster', 'concrete'],
   ['siding', 'plaster', 'siding', 'tile'],
   ['tile', 'metal', 'plaster', 'concrete'],
-  ['concrete', 'tile', 'concrete', 'alc'],
+  ['concrete', 'tile', 'stone', 'alc'],
   ['metal', 'alc', 'metal', 'concrete'],
 ];
+
+/** 나중에 추가된 그룹 → 옛 manifest(그 그룹 없음)에서 대신 쓸 그룹(M12-T09 — 새 코드 + 옛 월드 = 예전 모습). */
+export const MATERIAL_GROUP_FALLBACK: Readonly<Record<string, string>> = { stone: 'concrete' };
+
+/** manifest groups(그룹 → 연속 레이어 인덱스)에서 셰이더 범위 [start, count]: 없으면 대체 그룹, 그것도 없으면 [0, 1]. */
+export function materialGroupRange(
+  groups: Readonly<Record<string, readonly number[]>>,
+  group: string,
+): [number, number] {
+  const fb = MATERIAL_GROUP_FALLBACK[group];
+  const idx = groups[group] ?? (fb === undefined ? undefined : groups[fb]) ?? [];
+  return [idx[0] ?? 0, Math.max(1, idx.length)];
+}
 
 /** 틴트 팔레트(선형 배수) 8색 — 도쿄 거리의 흰·베이지·회색·갈색 계열. tintIdx mod 8로 고른다. */
 export const FACADE_PALETTE: readonly (readonly [number, number, number])[] = [

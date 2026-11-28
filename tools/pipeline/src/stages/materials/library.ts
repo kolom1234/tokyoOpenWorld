@@ -66,11 +66,19 @@ export function parseLibrary(text: string): Library {
     }
   }
   const seen = new Set<string>();
+  const closed = new Set<string>();
+  let prev: string | undefined;
   for (const l of lib.layers) {
     if (!ID.test(l.id) || !ID.test(l.group)) throw new Error(`library.json: bad id/group "${l.id}"/"${l.group}"`);
     if (seen.has(l.id)) throw new Error(`library.json: duplicate id ${l.id}`);
     if (!ASSET.test(l.asset)) throw new Error(`library.json: bad ambientCG asset "${l.asset}"`);
     if (!(l.tileM > 0 && l.tileM <= 20)) throw new Error(`library.json: ${l.id} tileM ${l.tileM} out of (0, 20]`);
+    // 셰이더는 그룹을 [start, count] 범위로 고른다 → 같은 그룹 레이어는 연속(ADR-0027 Amendment, M12-T09).
+    if (l.group !== prev) {
+      if (closed.has(l.group)) throw new Error(`library.json: group ${l.group} is not contiguous (at ${l.id})`);
+      if (prev !== undefined) closed.add(prev);
+      prev = l.group;
+    }
     seen.add(l.id);
   }
   if (lib.layers.length === 0 || lib.layers.length > 256) throw new Error('library.json: 1..256 layers');

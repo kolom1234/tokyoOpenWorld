@@ -62,7 +62,7 @@ RenderService extends SystemProvider {            // systems: renderPrep(70), re
 - 씬 노드 위치 = (WF − renderOrigin)을 float64로 계산 후 대입. 누적 이동 금지. 재설정·카메라 대입은 같은 renderPrep 안(한 프레임 튐 없음).
 - 원점 재설정: 카메라가 renderOrigin에서 ≥ 2048 m(3D) → x·z를 256 m 격자에 스냅(y = 0), `origin/rebased` 발행.
 - `DecodedMesh` 속성 이름은 glTF 의미 이름 → render가 three 이름으로 변환(ADR-0020). 경계는 `boundsLocal` 사용(정점 순회 없음).
-- 셀 텍스처 없음: 모든 텍스처는 shared 머티리얼 배열(ADR-0027). 그룹 이름 `MATERIAL_GROUPS`는 파이프라인 library.json group과 1:1(추가는 끝에만).
+- 셀 텍스처 없음: 모든 텍스처는 shared 머티리얼 배열(ADR-0027). 그룹 이름 `MATERIAL_GROUPS`는 파이프라인 library.json group과 1:1(추가는 끝에만, 옛 manifest에 없는 그룹은 core `materialGroupRange` 대체 범위 — M12-T09).
 - 셰이더 해시 입력은 작은 정수만 varying으로(`_bldg` → 반올림 → uint 결합). 큰 float varying 보간 = 픽셀 노이즈(ADR-0027 §5).
 - 면·건물 상수 속성(`_facade`, UV1)은 **flat varying**(ADR-0030 §4) — 보간 오차가 정수 경계에서 격자를 뒤집는다.
 - 텍스처 교체 대상(자리표시)은 최종 텍스처와 같은 샘플러 필터를 가진다(밉맵 선형·이방성 8).
