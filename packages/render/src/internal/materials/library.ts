@@ -53,6 +53,8 @@ export interface MaterialsManifest {
   textures: Record<'albedo' | 'normal' | 'orm', { file: string; bytes: number; size: number }>;
   layers: { id: string; group: string; index: number; tileM: number; avgColor: number[]; avgOrm: number[] }[];
   groups: Record<string, number[]>;
+  /** 파사드 그룹 안 레이어 해시 오프셋(M12-T09 — core facadeLayerIndex). 옛 빌드엔 없음(0 = 옛 공식). */
+  layerSeed?: number;
   /** 실내 큐브맵 배열(M03-T05, 레이어 = 방 × 6 + 면). 옛 빌드엔 없음. */
   interiors?: { file: string; bytes: number; size: number; rooms: { id: string; avgColor: number[] }[] };
   hash: string;
@@ -90,6 +92,8 @@ export interface MaterialLibrary {
   layerOf(group: MaterialGroup, h: F): I;
   /** 그룹 인덱스(MATERIAL_GROUPS 순서, int 노드)로 고르는 동적 버전. */
   layerOfIndex(groupIndex: I, h: F): I;
+  /** manifest layerSeed(없으면 0) — 파사드 레이어 해시 오프셋(walls.ts, M12-T09). */
+  readonly layerSeed: F;
   /** 레이어 평균 알베도(선형)·평균 ORM·1/tileM. */
   avgColor(layer: I): TslNode<'vec3'>;
   avgOrm(layer: I): TslNode<'vec3'>;
@@ -133,7 +137,9 @@ function createLayerUniforms() {
   const avgOrms = Array.from({ length: MAX_LAYERS }, () => new Vector3(1, 0.8, 0));
   const invTiles = new Array<number>(MAX_LAYERS).fill(0.5);
   const ranges = MATERIAL_GROUPS.map(() => new Vector2(0, 1));
+  const layerSeed = uniform(0);
   return {
+    layerSeed,
     uAvg: uniformArray<'vec3'>(avgColors, 'vec3'),
     uOrm: uniformArray<'vec3'>(avgOrms, 'vec3'),
     uInv: uniformArray<'float'>(invTiles, 'float'),
@@ -152,6 +158,7 @@ function createLayerUniforms() {
         const [start, count] = materialGroupRange(m.groups, g);
         ranges[i]?.set(start, count);
       });
+      layerSeed.value = m.layerSeed ?? 0;
     },
   };
 }
@@ -314,6 +321,7 @@ export function createMaterialLibrary(basisPath: string): MaterialLibrary {
     worldOffset: uniform(offset),
     layerOf: (group, h) => layerOfIndex(int(MATERIAL_GROUPS.indexOf(group)), h),
     layerOfIndex,
+    layerSeed: u.layerSeed,
     avgColor: (layer) => vec3(u.uAvg.element(layer)),
     avgOrm: (layer) => vec3(u.uOrm.element(layer)),
     invTile: (layer) => float(u.uInv.element(layer)),

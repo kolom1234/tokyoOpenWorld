@@ -40,10 +40,12 @@
           "tileM": { "type": "number", "exclusiveMinimum": 0, "maximum": 20 },
           "avgColor": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 1 }, "minItems": 3, "maxItems": 3 },
           "avgOrm": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 1 }, "minItems": 3, "maxItems": 3 },
-          "source": { "type": "string", "pattern": "^ambientcg:[A-Za-z0-9]+$" }
+          "source": { "type": "string", "pattern": "^ambientcg:[A-Za-z0-9]+$" },
+          "measuredOnly": { "const": true }
         }
       }
     },
+    "layerSeed": { "type": "integer", "minimum": 1, "maximum": 65535 },
     "groups": {
       "type": "object",
       "additionalProperties": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "minItems": 1 }

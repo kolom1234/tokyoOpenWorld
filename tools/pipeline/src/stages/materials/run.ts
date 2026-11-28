@@ -109,9 +109,11 @@ export async function buildMaterials(o: MaterialsInput): Promise<MaterialsResult
         avgColor: im.avgColor,
         avgOrm: im.avgOrm,
         source: `ambientcg:${l.asset}`,
+        ...(l.measuredOnly ? { measuredOnly: true as const } : {}),
       };
     }),
     groups: groupsOf(o.library.layers),
+    ...(o.library.layerSeed ? { layerSeed: o.library.layerSeed } : {}),
     interiors,
     hash,
   };

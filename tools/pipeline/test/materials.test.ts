@@ -68,6 +68,10 @@ describe('library.json', () => {
     expect(() => parseLibrary(JSON.stringify({ ...base, layers: [{ ...base.layers[0], tileM: 0 }] }))).toThrow(/tileM/);
     const split = ['tile', 'metal', 'tile'].map((group, i) => ({ id: `l${i}`, group, asset: 'Tiles1', tileM: 1 }));
     expect(() => parseLibrary(JSON.stringify({ ...base, layers: split }))).toThrow(/not contiguous/);
+    const only = [{ ...base.layers[0], measuredOnly: true }];
+    expect(() => parseLibrary(JSON.stringify({ ...base, layers: only }))).toThrow(/only measuredOnly/);
+    const bad = [{ ...base.layers[0], measuredOnly: 'yes' }];
+    expect(() => parseLibrary(JSON.stringify({ ...base, layers: bad }))).toThrow(/must be boolean/);
     const l = parseLibrary(JSON.stringify(base));
     expect(materialsHash(l, 'toktx v4.4.2')).toBe(materialsHash(l, 'toktx v4.4.2'));
     expect(materialsHash(l, 'toktx v4.4.2')).not.toBe(materialsHash(l, 'toktx v4.4.3'));

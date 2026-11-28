@@ -27,8 +27,9 @@ export interface WallSample extends LayerSample {
  * HLOD(hlod-facade.ts)도 같은 선택으로 레이어 평균색을 읽는다 — 원경 전환 때 건물 색이 바뀌지 않게.
  */
 export function wallLayer(lib: MaterialLibrary, cls: I, tint: F, isRoof: B): I {
+  // hash(float)는 정수부만 쓴다 → h1·h2가 같은 값이었다(그룹 슬롯에 레이어가 묶임). manifest layerSeed로 떼어 낸다(M12-T09, core facadeLayerIndex).
   const h1 = hash(tint.add(0.25));
-  const h2 = hash(tint.add(0.75));
+  const h2 = hash(tint.add(0.75).add(lib.layerSeed));
   const pick = int(cls.toFloat().mul(4).add(h1.mul(4).floor().min(3)));
   const wallGroup: I = int(choices.element(pick));
   const roofGroup = select(

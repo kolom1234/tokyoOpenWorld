@@ -1,7 +1,8 @@
 // 실측 벽 색 → tintIdx(M12-T06, S1 — ADR-0111): 렌더가 tintIdx로 고르는 (벽 그룹 → 레이어 평균 알베도) × 팔레트를 그대로 예측해
 // 측정 색(채널별 노출·화이트밸런스 보정 뒤)과 CIELAB 거리가 가장 작은 tintIdx(0..255)를 고른다. 셀 형식·셰이더 변경 없음 — L0·HLOD가 같은 tint라 전환에서도 같은 색.
 // 벽 재질 그룹(타일·금속·ALC…)은 사진 색으로 알 수 없다 → 해시 tint의 그룹을 유지하고 그 안에서만 색을 맞춘다(색만으로 고르면 금속·플라스터로 몰렸다).
-// 커튼월은 측정 유리 비율로(35 m 이상 오피스). 측정 없는 건물 = 해시 tint(예전 그대로). 등록은 build·hlod 명령 시작 때 한 번(모듈 상태).
+// 커튼월은 측정 유리 비율로(35 m 이상 오피스). 측정 없는 건물 = 해시 tint — 단 실측 전용 레이어(원색 계열, library.json `measuredOnly`)가
+// 나오면 같은 그룹의 다음 tint로(M12-T09: 빨간 벽돌·하늘색 골판이 무작위로 오피스에 붙지 않게). 등록은 build·hlod 명령 시작 때 한 번(모듈 상태).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -19,6 +20,10 @@ import { srgbToLinear } from '../derive/facade-measure.ts';
 export interface MaterialsAvg {
   avg: Map<number, [number, number, number]>;
   groups: Record<string, number[]>;
+  /** 실측 전용 레이어 번호(원색 계열) — 측정 색이 받쳐 줄 때만, 해시 tint 건물에선 고르지 않는다(M12-T09). */
+  measuredOnly?: ReadonlySet<number>;
+  /** manifest layerSeed(그룹 안 레이어 해시 오프셋 — 렌더 walls.ts와 같은 값, M12-T09). 없으면 0. */
+  layerSeed?: number;
 }
 
 /** walls.ts wallFloor·hlod-facade 빗물 얼룩 평균(렌더와 같은 상수). */
@@ -34,7 +39,7 @@ export const TOWER_GLASS_M = 90;
 
 /** 렌더 예측 벽 알베도(선형): wallFloor(레이어 평균 × 팔레트) × (1 − 얼룩 평균). */
 export function predictWall(cls: number, tint: number, m: MaterialsAvg): [number, number, number] {
-  const layer = facadeLayerIndex(materialGroupRange(m.groups, facadeWallGroup(cls, tint)), tint);
+  const layer = facadeLayerIndex(materialGroupRange(m.groups, facadeWallGroup(cls, tint)), tint, m.layerSeed);
   const avg = m.avg.get(layer) ?? [0.6, 0.6, 0.6];
   const pal = FACADE_PALETTE[tint % 8] as readonly [number, number, number];
   return [0, 1, 2].map((k) => {
@@ -110,6 +115,22 @@ export function measuredFacade(id: string, cls: number, hashTint: number): { tin
   return { tint, glass: m.glass };
 }
 
+/**
+ * 측정 없는 건물의 tint: 해시 tint가 실측 전용 레이어를 고르면 같은 벽 그룹·전용 아닌 레이어가 나오는 다음 tint(mod 256).
+ * 등록(재질 매니페스트)이 없거나 전용 레이어가 없으면 해시 그대로(픽스처·옛 결과 불변).
+ */
+export function hashFacadeTint(cls: number, hashTint: number): number {
+  const only = reg?.mats.measuredOnly;
+  if (!reg || !only || only.size === 0) return hashTint;
+  const group = facadeWallGroup(cls, hashTint);
+  const range = materialGroupRange(reg.mats.groups, group);
+  for (let k = 0; k < 256; k++) {
+    const t = (hashTint + k) & 0xff;
+    if (facadeWallGroup(cls, t) === group && !only.has(facadeLayerIndex(range, t, reg.mats.layerSeed))) return t;
+  }
+  return hashTint;
+}
+
 export function setFacadeMeasures(r: Omit<Registry, 'memo' | 'gain'> | null): void {
   if (!r) {
     reg = null;
@@ -139,8 +160,9 @@ export function loadFacadeMeasures(derivedDir: string, log: Logger): boolean {
     .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
   if (!manifests[0]) return false;
   const man = JSON.parse(readFileSync(manifests[0], 'utf8')) as {
-    layers: { index: number; avgColor: [number, number, number] }[];
+    layers: { index: number; avgColor: [number, number, number]; measuredOnly?: true }[];
     groups: Record<string, number[]>;
+    layerSeed?: number;
   };
   const data = JSON.parse(readFileSync(file, 'utf8')) as {
     buildings: Record<string, [number, number, number, number]>;
@@ -153,7 +175,12 @@ export function loadFacadeMeasures(derivedDir: string, log: Logger): boolean {
   );
   setFacadeMeasures({
     measures,
-    mats: { avg: new Map(man.layers.map((l) => [l.index, l.avgColor])), groups: man.groups },
+    mats: {
+      avg: new Map(man.layers.map((l) => [l.index, l.avgColor])),
+      groups: man.groups,
+      measuredOnly: new Set(man.layers.filter((l) => l.measuredOnly).map((l) => l.index)),
+      layerSeed: man.layerSeed ?? 0,
+    },
   });
   log.info(`facade measures: ${measures.size} buildings (gain ${reg?.gain.map((g) => g.toFixed(3)).join('/')})`);
   return true;

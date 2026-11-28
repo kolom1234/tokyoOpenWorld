@@ -32,6 +32,18 @@ describe('material library', () => {
     lib.dispose();
   });
 
+  it('takes the facade layer seed from the manifest (0 when an old manifest has none)', async () => {
+    const lib = createMaterialLibrary('/basis/');
+    const seed = () => (lib.layerSeed as unknown as { value: number }).value;
+    expect(seed()).toBe(0);
+    vi.stubGlobal('fetch', async () =>
+      Response.json({ schema: 1, layerCount: 1, layers: [], groups: {}, textures: {}, layerSeed: 4099 }),
+    );
+    await lib.load('/m.json', {} as never, log).catch(() => undefined); // 매니페스트 적용 뒤 KTX2 단계에서 실패(렌더러 없음)
+    expect(seed()).toBe(4099);
+    lib.dispose();
+  });
+
   it('knows the pipeline groups (content/materials/library.json) and every facade/fallback group', () => {
     const lib = JSON.parse(
       readFileSync(resolve(import.meta.dirname, '../../../content/materials/library.json'), 'utf8'),

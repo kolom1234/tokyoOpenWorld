@@ -1,6 +1,12 @@
 // 파사드 벽 재질 표(M12-T06·T09): 그룹 범위 대체(옛 manifest에 새 그룹 없음 → 예전 그룹 범위)·클래스 표 형태.
 import { describe, expect, it } from 'vitest';
-import { FACADE_WALL_CHOICES, facadeLayerIndex, MATERIAL_GROUP_FALLBACK, materialGroupRange } from '../src/index.ts';
+import {
+  FACADE_WALL_CHOICES,
+  facadeLayerIndex,
+  facadeWallGroup,
+  MATERIAL_GROUP_FALLBACK,
+  materialGroupRange,
+} from '../src/index.ts';
 
 describe('materialGroupRange', () => {
   const oldGroups = { concrete: [7, 8, 9, 10], tile: [11, 12] };
@@ -14,6 +20,21 @@ describe('materialGroupRange', () => {
     for (let tint = 0; tint < 64; tint++) {
       expect(facadeLayerIndex(materialGroupRange(oldGroups, 'stone'), tint)).toBe(facadeLayerIndex([7, 4], tint));
     }
+  });
+});
+
+describe('facadeLayerIndex layerSeed (M12-T09)', () => {
+  // 맨션(1) = tile·tile·plaster·concrete. tile 11층(인덱스 11..21).
+  const tileLayers = (seed: number) => {
+    const used = new Set<number>();
+    for (let t = 0; t < 256; t++) if (facadeWallGroup(1, t) === 'tile') used.add(facadeLayerIndex([11, 11], t, seed));
+    return used;
+  };
+  it('seed 0 ties the layer to the group slot (old formula: mansions only reach the first half of the tiles)', () => {
+    expect(Math.max(...tileLayers(0))).toBeLessThan(11 + 6);
+  });
+  it('a layerSeed decorrelates the layer from the group hash', () => {
+    expect(tileLayers(4099).size).toBeGreaterThanOrEqual(10);
   });
 });
 

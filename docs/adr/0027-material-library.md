@@ -33,4 +33,6 @@
 - **그룹 추가 = `MATERIAL_GROUPS` 끝에 + 대체 그룹**: 새 그룹(`stone`)은 core `MATERIAL_GROUP_FALLBACK`에 옛 그룹(`concrete`)을 적는다 —
   `materialGroupRange`가 옛 manifest(그 그룹 없음)에서 대체 범위를 주므로 새 코드 + 옛 월드 = 예전과 같은 레이어 선택(코드 배포와 월드 publish 순서 무관).
 - 32 → 49층(ambientCG CC0 17종: 타일 +5, 미장 +3, 사이딩 +3, 금속 +2, ALC +1, 석재 +3). `MAX_LAYERS` 64 그대로.
+- **정수비 직사각형 맵**(ambientCG 2:1 — Concrete034·WoodSiding009 등 5종)은 `-resize N×N!`로 짧은 축이 2배 늘어났다 → 짧은 축으로 이어 붙여 정사각형(`squareArgs`, 캐시 해시 `PREP_VERSION` 2). tileM = 원본 긴 변.
+- library.json 새 필드(manifest로 전달, 파이프라인 tint 고르기용 — ADR-0111 Amendment 2): 최상위 `layerSeed`(파사드 레이어 해시 오프셋), 레이어 `measuredOnly`(원색 계열 — 실측 전용, 그룹 전체가 전용이면 parse 오류).
 

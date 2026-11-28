@@ -49,8 +49,12 @@ export function facadeWallGroup(cls: number, tint: number): string {
   return choices[Math.min(Math.floor(tslHash(tint + 0.25) * 4), 3)] as string;
 }
 
-/** 셰이더(library layerOfIndex)와 같은 그룹 안 레이어: start + min(floor(hash(tint + 0.75) × count), count − 1). */
-export function facadeLayerIndex(range: readonly [number, number], tint: number): number {
+/**
+ * 셰이더(walls.ts wallLayer → library layerOfIndex)와 같은 그룹 안 레이어: start + min(floor(hash(tint + 0.75 + layerSeed) × count), count − 1).
+ * layerSeed 0(옛 manifest) = hash(tint) — 그룹 해시 hash(tint + 0.25)와 **같은 값**(정수부만 쓰므로)이라 그룹 슬롯에 묶여
+ * 맨션 타일은 앞 절반 레이어만 나왔다. manifest `layerSeed`(M12-T09)가 있으면 서로 독립.
+ */
+export function facadeLayerIndex(range: readonly [number, number], tint: number, layerSeed = 0): number {
   const [start, count] = range;
-  return start + Math.min(Math.floor(tslHash(tint + 0.75) * count), Math.max(count - 1, 0));
+  return start + Math.min(Math.floor(tslHash(tint + 0.75 + layerSeed) * count), Math.max(count - 1, 0));
 }

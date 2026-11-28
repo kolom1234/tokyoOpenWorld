@@ -1,11 +1,12 @@
 // PLATEAU 텍스처 실측(M12-T06): 면 UV 안 표본 → 벽 색·유리 비율, 건물 넓이 가중, 렌더 예측 색 → 가장 가까운 tintIdx, 커튼월 판정, PPM.
-import { FACADE_PALETTE, facadeWallGroup } from '@sanpo/core';
+import { FACADE_PALETTE, facadeLayerIndex, facadeWallGroup, materialGroupRange } from '@sanpo/core';
 import { describe, expect, it } from 'vitest';
 import { parsePpm } from '../src/cli-facades.ts';
 import type { BuildingRecord } from '../src/readers/plateau/types.ts';
 import {
   chooseTint,
   curtainFromGlass,
+  hashFacadeTint,
   type MaterialsAvg,
   measuredFacade,
   predictWall,
@@ -146,5 +147,38 @@ describe('facade tint choice (M12-T06)', () => {
     } finally {
       setFacadeMeasures(null);
     }
+  });
+});
+
+describe('hash tint without a measurement (M12-T09)', () => {
+  // tile = 레이어 3개(가운데 = 실측 전용), 나머지 그룹 1개씩.
+  const mats: MaterialsAvg = {
+    avg: new Map(Array.from({ length: 8 }, (_, i) => [i, [0.5, 0.5, 0.5] as [number, number, number]])),
+    groups: { tile: [0, 1, 2], plaster: [3], concrete: [4], metal: [5], alc: [6], siding: [7] },
+    measuredOnly: new Set([1]),
+    layerSeed: 4099,
+  };
+  const layerOf = (cls: number, t: number) =>
+    facadeLayerIndex(materialGroupRange(mats.groups, facadeWallGroup(cls, t)), t, mats.layerSeed);
+
+  it('skips measured-only layers but keeps the hash wall group', () => {
+    setFacadeMeasures({ measures: new Map(), mats });
+    try {
+      const used = new Set<number>();
+      for (let t = 0; t < 256; t++) {
+        const r = hashFacadeTint(1, t);
+        expect(facadeWallGroup(1, r)).toBe(facadeWallGroup(1, t));
+        expect(layerOf(1, r)).not.toBe(1);
+        if (layerOf(1, t) !== 1) expect(r).toBe(t); // 전용이 아니면 그대로
+        used.add(layerOf(1, r));
+      }
+      expect([...used].sort()).toEqual([0, 2, 3, 4]); // 맨션: tile·tile·plaster·concrete
+    } finally {
+      setFacadeMeasures(null);
+    }
+  });
+
+  it('is the plain hash tint without a registry (fixtures, old results)', () => {
+    for (const t of [0, 17, 255]) expect(hashFacadeTint(1, t)).toBe(t);
   });
 });

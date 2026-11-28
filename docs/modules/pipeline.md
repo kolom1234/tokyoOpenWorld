@@ -26,7 +26,7 @@ src/stages/build/terrain-rtin.ts RTIN 정확 오차 단순화 + 경계 강제 (M
 src/stages/build/terrain-mesh.ts terrain.mesh(float32 POSITION, int8 NORMAL, _SURF, _SKY — 하늘 가시도 = sky-cell·sky-visibility 1 m DSM 지평선, M12-T05) (M01-T05; `_SURF` 경계 RTIN 세분 — 차도 1 m·그 밖 4 m, M03-T06)
 src/stages/build/surface-class.ts `_SURF` 분류 격자: 셀+8이웃 정규화 도로(roads/<cellId>.ndjson.gz) → 257² 스캔라인 래스터(M03-T06, ADR-0031)
 src/stages/build/buildings-mesh.ts buildings.mesh(u16 POSITION·균일 scale, _BLDG, _FACADE, UV0, TEXCOORD_1) + meta.buildings (M01-T05, M03-T04)
-src/stages/build/facade-params.ts  용도·높이·층 → `_FACADE`(class·tint·상점·커튼월·창 시드, L0·HLOD 공용, ADR-0030) 실측(M12-T06): facade-tint `loadFacadeMeasures`가 등록되면 PLATEAU 텍스처 벽 색 → Lab 최근접 tintIdx(재질 레이어 평균 × 팔레트 예측, core facade-table)·유리 비율 → 커튼월(`cli-facades.ts` `facades --prep`). hlod/l1-trees: L1 trees.inst(M12-T07).
+src/stages/build/facade-params.ts  용도·높이·층 → `_FACADE`(class·tint·상점·커튼월·창 시드, L0·HLOD 공용, ADR-0030) 실측(M12-T06): facade-tint `loadFacadeMeasures`가 등록되면 PLATEAU 텍스처 벽 색 → Lab 최근접 tintIdx(재질 레이어 평균 × 팔레트 예측, core facade-table)·유리 비율 → 커튼월(`cli-facades.ts` `facades --prep`). 측정 없는 건물 = `hashFacadeTint`(실측 전용 레이어면 같은 그룹 다음 tint, M12-T09). hlod/l1-trees: L1 trees.inst(M12-T07).
 src/stages/build/wall-planes.ts    벽 평면 군집(방향 1°·15 cm → u 원점·폭 공유)·벽과 동일 평면 부속물 판정
 src/stages/build/manifest.ts     buildId·world.json (M01-T05)
 src/stages/build/assemble.ts     셀 TKC 조립 + 영역 빌드(cells.idx·world.json) (M01-T05)
@@ -64,7 +64,7 @@ src/stages/derive/props/signs.ts   간판 배치(돌출 상자 열·입간판·�
 src/stages/derive/vegetation.ts · derive/trees/{species,place,street,fill,index}.ts   녹지 `_SURF` 잔디 / 나무 배치(OSM 점·열, 규칙 가로수, 녹지 격자, 수종, 줄기 콜라이더, 셀 4k) — M05-T04 ADR-0052
 src/stages/trees/{generate,leaf-atlas,impostor,run}.ts · src/cli-assets.ts   `pnpm pipeline trees`(ez-tree 수종 → GLB, 자체 잎 아틀라스, CPU 반팔면체 임포스터 → apps/game/src/assets/trees) / 에셋 CLI(materials·avatar·trees)
 src/stages/characters/{source,fbx,tga,rig,mesh,pose,atlas,prepare,player,crowd,run}.ts  `characters`(ADR-0057, 컨테이너 — toktx): content/characters/catalog.json → Rocketbox(커밋 고정 URL, sha256 lock `rocketbox`) FBX(three FBXLoader)·TGA → 리그 23뼈(얼굴→머리, 편 손 굽기)·LOD(meshopt)·클립(제자리·자연 속력·6 s 반복 자르기)·아틀라스(사분면, 마스크 축소 + 번짐) → apps/game/src/assets/characters/(avatar-rb.glb·.ktx2 + 군중 팩 crowd.{json,bin,ktx2} — crowd.ts·crowd-encode.ts: 정점 스트림·LOD 인덱스 meshopt, 팔레트 half 뼈-우선 meshopt, 12층 KTX2, M06-T01)
-src/stages/materials/{library,fetch,encode,run,interiors,interior-rooms}.ts  `materials`(M03-T01, ADR-0027; 실내 큐브맵 8방 × 6면 광선 추적 → interiors.ktx2 M03-T05, ADR-0034): content/materials/library.json(같은 그룹 연속 — parse가 검사, M12-T09 49층) → ambientCG zip(sha256 lock, `--update-lock`) → ImageMagick(리사이즈·ORM 패킹) → toktx KTX2 배열 3장 + manifest → 캐시 data/derived/materials/<hash> → `--build-id` 설치(shared/materials)
+src/stages/materials/{library,fetch,encode,run,interiors,interior-rooms}.ts  `materials`(M03-T01, ADR-0027; 실내 큐브맵 8방 × 6면 광선 추적 → interiors.ktx2 M03-T05, ADR-0034): content/materials/library.json(같은 그룹 연속 — parse가 검사, M12-T09 49층·`layerSeed`·레이어 `measuredOnly` → manifest) → ambientCG zip(sha256 lock, `--update-lock`) → ImageMagick(리사이즈·ORM 패킹) → toktx KTX2 배열 3장 + manifest → 캐시 data/derived/materials/<hash> → `--build-id` 설치(shared/materials)
 src/stages/validate-materials.ts  manifest 스키마(schemas/materials.schema.json)·파일 크기·KTX2 헤더·그룹 일관성·그룹 연속(없으면 건너뜀)
 interiors.ts  trees/*  characters/*  signage/*  timetables/*  map-tiles.ts   (미구현)
 src/stages/validate.ts validate-seams.ts   스키마(ajv)·해시·예산·이웃 경계 검사 → report.{json,md} (M01-T05)

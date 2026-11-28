@@ -1,7 +1,7 @@
 // 절차 파사드 파라미터(M03-T04, 07 §5): PLATEAU 건물 용도 코드·높이·층수 → `_FACADE`(u8×4: class, floors, tintIdx, flags).
 // 렌더 파사드 셰이더(packages/render materials/facade/*)가 같은 코드표를 쓴다 — 바꾸면 양쪽 + 05 §4를 함께 갱신.
 import { hash32, WORLD_SEED } from '@sanpo/core';
-import { curtainFromGlass, measuredFacade, OFFICE_GLASS_M, TOWER_GLASS_M } from './facade-tint.ts';
+import { curtainFromGlass, hashFacadeTint, measuredFacade, OFFICE_GLASS_M, TOWER_GLASS_M } from './facade-tint.ts';
 
 /** `_FACADE.class`(05 §4). 렌더 `FACADE_CLASS`와 같은 값. */
 export const FACADE_CLASS = { office: 0, mansion: 1, house: 2, commercial: 3, public: 4, industrial: 5 } as const;
@@ -64,12 +64,12 @@ export function facadeParams(b: FacadeInput): [number, number, number, number] {
     (b.usage !== null && RETAIL_USAGE.has(b.usage)) ||
     (cls === FACADE_CLASS.office && b.heightM < 60 && (h & 0x300) !== 0);
   if (retail && b.floors >= 1) flags |= FACADE_FLAG.retail;
-  // 실측(M12-T06): PLATEAU 텍스처 벽 색 → tintIdx, 유리 비율 → 커튼월. 없으면 해시(높이 + 40 %).
+  // 실측(M12-T06): PLATEAU 텍스처 벽 색 → tintIdx, 유리 비율 → 커튼월. 없으면 해시(높이 + 40 %, 실측 전용 레이어 건너뜀 — M12-T09).
   const m = measuredFacade(b.id, cls, h & 0xff);
   const glassy = m
     ? curtainFromGlass(cls === FACADE_CLASS.office, b.heightM, m.glass)
     : cls === FACADE_CLASS.office &&
       (b.heightM >= TOWER_GLASS_M || (b.heightM >= OFFICE_GLASS_M && ((h >>> 20) & 0xff) < 102));
   if (glassy) flags |= FACADE_FLAG.curtainWall;
-  return [cls, Math.min(Math.max(b.floors, 1), 255), m ? m.tint : h & 0xff, flags];
+  return [cls, Math.min(Math.max(b.floors, 1), 255), m ? m.tint : hashFacadeTint(cls, h & 0xff), flags];
 }
