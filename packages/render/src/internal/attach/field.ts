@@ -122,30 +122,63 @@ function makePool(t: AttachType, material: Material): Pool {
   return { type: t, mesh, geo, ipos, iatt };
 }
 
-type Cells = Map<CellKey, Map<number, Float64Array>>;
+/** 셀 하나·종류 하나의 레코드(WF x, y, z, yaw, scale) + xz 범위(셀 단위 거리 컬링). */
+interface Rec {
+  r: Float64Array;
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+}
+type Cells = Map<CellKey, Map<number, Rec>>;
 
-/** 풀 1개 채우기: 거리 안 후보 → (넘치면) 가까운 순 → 용량까지(렌더 원점 상대). 반환 = 쓴 수. */
+/** 재사용 후보 버퍼(채우기마다 할당하지 않는다). */
+const cand = { d: [] as number[], r: [] as Float64Array[], i: [] as number[], order: [] as number[] };
+
+/**
+ * 풀 1개 채우기: 범위가 거리 안에 걸친 셀만 → 거리 안 후보 → (넘치면) 가까운 순 → 용량까지(렌더 원점 상대). 반환 = 쓴 수.
+ * 셀 컬링이 없으면 적재된 전 셀 레코드(수만)를 매번 훑는다 — 첫 프레임 renderPrep +6–8 ms(M12-T10 골든에서 측정).
+ */
 function fillAttachPool(p: Pool, cells: Cells, cam: Readonly<Vec3d>, o: Readonly<Vec3d>, ready: boolean): number {
-  const cand: [number, Float64Array, number][] = [];
   const far2 = p.type.far * p.type.far;
+  cand.d.length = 0;
+  cand.r.length = 0;
+  cand.i.length = 0;
   for (const byType of cells.values()) {
-    const r = byType.get(p.type.id);
-    if (!r) continue;
+    const rec = byType.get(p.type.id);
+    if (!rec) continue;
+    const dx = Math.max(rec.x0 - cam.x, 0, cam.x - rec.x1);
+    const dz = Math.max(rec.z0 - cam.z, 0, cam.z - rec.z1);
+    if (dx * dx + dz * dz >= far2) continue;
+    const r = rec.r;
     for (let i = 0; i < r.length; i += 5) {
       const d2 = ((r[i] as number) - cam.x) ** 2 + ((r[i + 2] as number) - cam.z) ** 2;
-      if (d2 < far2) cand.push([d2, r, i]);
+      if (d2 >= far2) continue;
+      cand.d.push(d2);
+      cand.r.push(r);
+      cand.i.push(i);
     }
   }
-  if (cand.length > p.type.cap) cand.sort((a, b) => a[0] - b[0]);
-  const n = Math.min(cand.length, p.type.cap);
+  const total = cand.d.length;
+  const order = cand.order;
+  order.length = total;
+  for (let k = 0; k < total; k++) order[k] = k;
+  if (total > p.type.cap) order.sort((a, b) => (cand.d[a] as number) - (cand.d[b] as number));
+  const n = Math.min(total, p.type.cap);
   const ip = p.ipos.array as Float32Array;
   const ia = p.iatt.array as Float32Array;
   for (let k = 0; k < n; k++) {
-    const [, r, i] = cand[k] as [number, Float64Array, number];
+    const c = order[k] as number;
+    const r = cand.r[c] as Float64Array;
+    const i = cand.i[c] as number;
     const [x, y, z] = [r[i] as number, r[i + 1] as number, r[i + 2] as number];
-    ip.set([x - o.x, y - o.y, z - o.z, r[i + 3] as number], k * 4);
+    ip[k * 4] = x - o.x;
+    ip[k * 4 + 1] = y - o.y;
+    ip[k * 4 + 2] = z - o.z;
+    ip[k * 4 + 3] = r[i + 3] as number;
     ia.set(attachVariant(p.type.id, x, y, z, r[i + 4] as number), k * 4);
   }
+  cand.r.length = 0;
   p.geo.instanceCount = n;
   p.mesh.visible = ready && n > 0;
   for (const a of [p.ipos, p.iatt]) {
@@ -156,21 +189,28 @@ function fillAttachPool(p: Pool, cells: Cells, cam: Readonly<Vec3d>, o: Readonly
   return n;
 }
 
-/** 셀 props 배치 → 부착물 종류만, WF(x, y, z, yaw, scale) 배열. 옛 빌드 = 없음. */
-function attachRecords(originWF: Readonly<Vec3d>, props: readonly PropBatch[] | undefined): Map<number, Float64Array> {
-  const byType = new Map<number, Float64Array>();
+/** 셀 props 배치 → 부착물 종류만, WF(x, y, z, yaw, scale) + xz 범위. 옛 빌드 = 없음. */
+function attachRecords(originWF: Readonly<Vec3d>, props: readonly PropBatch[] | undefined): Map<number, Rec> {
+  const byType = new Map<number, Rec>();
   for (const b of props ?? []) {
     if (!BY_ID.has(b.typeId)) continue;
     const t = b.transforms;
-    const out = new Float64Array(t.length);
+    const r = new Float64Array(t.length);
+    const rec: Rec = { r, x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
     for (let i = 0; i < t.length; i += 5) {
-      out[i] = (t[i] as number) + originWF.x;
-      out[i + 1] = (t[i + 1] as number) + originWF.y;
-      out[i + 2] = (t[i + 2] as number) + originWF.z;
-      out[i + 3] = t[i + 3] as number;
-      out[i + 4] = t[i + 4] as number;
+      const x = (t[i] as number) + originWF.x;
+      const z = (t[i + 2] as number) + originWF.z;
+      r[i] = x;
+      r[i + 1] = (t[i + 1] as number) + originWF.y;
+      r[i + 2] = z;
+      r[i + 3] = t[i + 3] as number;
+      r[i + 4] = t[i + 4] as number;
+      rec.x0 = Math.min(rec.x0, x);
+      rec.x1 = Math.max(rec.x1, x);
+      rec.z0 = Math.min(rec.z0, z);
+      rec.z1 = Math.max(rec.z1, z);
     }
-    byType.set(b.typeId, out);
+    byType.set(b.typeId, rec);
   }
   return byType;
 }
@@ -236,7 +276,7 @@ export function createAttachField(material: Material): AttachField {
       dirty = true;
     },
     stats: () => ({
-      instances: [...cells.values()].reduce((n, m) => n + [...m.values()].reduce((a, r) => a + r.length / 5, 0), 0),
+      instances: [...cells.values()].reduce((n, m) => n + [...m.values()].reduce((a, q) => a + q.r.length / 5, 0), 0),
       visible,
       pools: pools.filter((p) => p.mesh.visible).length,
       ready,
