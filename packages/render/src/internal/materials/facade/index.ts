@@ -8,7 +8,7 @@ import { glassShading } from '../glass.ts';
 import type { MaterialLibrary } from '../library.ts';
 import { skyAo } from '../sky-ao.ts';
 import { perturbWorld } from '../textured.ts';
-import { facadeBalcony } from './balcony.ts';
+import { balconyLife, facadeBalcony } from './balcony.ts';
 import { facadeDetails } from './details.ts';
 import type { F } from './grid.ts';
 import { facadeGrid, facadeInputs } from './grid.ts';
@@ -23,10 +23,10 @@ const FASCIA_NIGHT_GLOW = 0.7;
 export const FRAME_COLOR = vec3(0.32, 0.33, 0.34);
 
 /**
- * 발코니 생활감(빨래·이불, M12-T10): 낮(밤 정도 0.35 → 0.65에서 사라짐) × 마름(젖음 0.05–0.25) × 비 없음.
+ * 발코니 생활감 정도(빨래·이불, M12-T10): 낮(밤 정도 0.35 → 0.65에서 사라짐) × 마름(젖음 0.05–0.25) × 비 없음.
  * env 없음(단위 테스트) = 낮 기준만.
  */
-function balconyLife(env: EnvUniforms | undefined): F {
+function lifeLevel(env: EnvUniforms | undefined): F {
   const day = float(1).sub(smoothstep(0.35, 0.65, nightU));
   if (!env) return day;
   return day.mul(float(1).sub(smoothstep(0.05, 0.25, env.wetness))).mul(float(1).sub(smoothstep(0, 0.05, env.rain)));
@@ -39,7 +39,7 @@ export function createFacadeMaterial(lib: MaterialLibrary, env?: EnvUniforms): M
   const g = facadeGrid(i);
   const wall = facadeWall(lib, i);
   // 맨션 발코니: 안쪽 벽·창은 시선 방향으로 민 좌표의 격자(gIn) — 다른 클래스는 이동 0이라 g와 같다.
-  const bal = facadeBalcony(i, g, wall.t, wall.b, balconyLife(env));
+  const bal = facadeBalcony(i, g, wall.t, wall.b);
   const gIn = facadeGrid({ ...i, u: i.u.sub(bal.shift.x), v: i.v.sub(bal.shift.y) });
   const r = facadeRetail(i, g);
   const w = facadeWindows(i, gIn, i.isRoof.or(r.active));
@@ -68,8 +68,15 @@ export function createFacadeMaterial(lib: MaterialLibrary, env?: EnvUniforms): M
   rough = mix(rough, gs.roughness, glass);
   albedo = mix(albedo, bal.albedo, bal.front);
   rough = mix(rough, bal.roughness, bal.front);
-  const metal = mix(mix(wall.orm.z, float(0.7), frame), r.metal, r.paintMask).mul(float(1).sub(glass));
-  const opaque = float(1).sub(glass).sub(frame).sub(r.paintMask).max(0);
+  // 발코니 생활감(M12-T10): 셰이더 끝에서(맨션 발코니·낮만 분기) — 빨래·이불이 창·유리·벽을 덮는다.
+  const life = balconyLife(i, wall.t, wall.b, bal.front, lifeLevel(env));
+  albedo = mix(albedo, life.xyz, life.w);
+  rough = mix(rough, float(0.92), life.w);
+  const cloth = float(1).sub(life.w);
+  const metal = mix(mix(wall.orm.z, float(0.7), frame), r.metal, r.paintMask)
+    .mul(float(1).sub(glass))
+    .mul(cloth);
+  const opaque = float(1).sub(glass).sub(frame).sub(r.paintMask).max(0).mul(cloth);
   m.colorNode = albedo;
   m.emissiveNode = gs.emissive.add(r.glow.mul(nightU.mul(FASCIA_NIGHT_GLOW)));
   m.roughnessNode = rough;
