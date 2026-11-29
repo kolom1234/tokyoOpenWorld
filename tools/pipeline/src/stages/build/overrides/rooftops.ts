@@ -225,22 +225,30 @@ export function emitRooftop(s: LStream, b: BuildingRecord, originWF: Vec3Tuple, 
   }
 }
 
-/** 소형 건물 외부 비상계단: 지면 링의 4 m 이상 변 중 가장 짧은 것 바깥, 층마다 참(3.6 × 1.2 m) + 반대 끝으로 오르는 계단 판 + 난간. */
-export function emitFireEscape(
-  s: LStream,
+export interface FireEscapeSite {
+  /** 변(originWF 기준 xz) — a 시작점, u 방향, n 바깥 법선, L 길이. */
+  e: { a: P2; u: P2; n: P2; L: number };
+  groundY: number;
+  H: number;
+}
+
+/**
+ * 비상계단 자리(ADR-0055): 용도·높이 8–22 m·gmlId 30 % → 지면 링의 4 m 이상 변 중 1.6 m 앞이 막히지 않은 가장 짧은 변.
+ * 파사드 부착물(M12-T10)도 이 변을 피한다(originWF = 0이면 WF 좌표).
+ */
+export function fireEscapeSite(
   b: BuildingRecord,
   originWF: Vec3Tuple,
   blocked: (x: number, z: number) => boolean,
-  stats: DetailStats,
-): void {
-  if (!b.usage || !STAIR_USAGE.has(b.usage)) return;
+): FireEscapeSite | undefined {
+  if (!b.usage || !STAIR_USAGE.has(b.usage)) return undefined;
   const { groundY, bounds } = plateauExtent(b);
   const H = bounds.max[1] - groundY;
-  if (H < 8 || H > 22) return;
+  if (H < 8 || H > 22) return undefined;
   const rng = createRng(hash32(WORLD_SEED, 'fire-escape', b.gmlId));
-  if (rng.next() >= 0.3) return;
+  if (rng.next() >= 0.3) return undefined;
   const g = b.surfaces.find((q) => q.kind === 'ground')?.ringsWF[0];
-  if (!g || g.length < 12) return;
+  if (!g || g.length < 12) return undefined;
   const ring: P2[] = [];
   for (let i = 0; i < g.length; i += 3) ring.push([(g[i] as number) - originWF[0], (g[i + 2] as number) - originWF[2]]);
   let area = 0;
@@ -260,8 +268,20 @@ export function emitFireEscape(
     if (blocked(m[0] + originWF[0], m[1] + originWF[2])) continue;
     pick = { a, u, n, L };
   }
-  if (!pick) return;
-  stairColumn(s, pick, groundY - originWF[1], H, Math.max(2, Math.round(H / 3.2)));
+  return pick ? { e: pick, groundY, H } : undefined;
+}
+
+/** 소형 건물 외부 비상계단: fireEscapeSite 변 바깥, 층마다 참(3.6 × 1.2 m) + 반대 끝으로 오르는 계단 판 + 난간. */
+export function emitFireEscape(
+  s: LStream,
+  b: BuildingRecord,
+  originWF: Vec3Tuple,
+  blocked: (x: number, z: number) => boolean,
+  stats: DetailStats,
+): void {
+  const f = fireEscapeSite(b, originWF, blocked);
+  if (!f) return;
+  stairColumn(s, f.e, f.groundY - originWF[1], f.H, Math.max(2, Math.round(f.H / 3.2)));
   stats.stairs++;
 }
 

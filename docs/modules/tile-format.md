@@ -56,7 +56,8 @@ writeTrees(records: TreeRecord[]): Uint8Array;  parseTrees(bytes): Result<TreeBa
 // lights.bin (M09-T03 ADR-0078, api-lights.ts 재수출): {u32 count} + 24 B {u8 kind, u8 schedule, u16 kelvin, f32 x,y,z, i8×2 dirOct, u16 lumen, f32 range}
 writeLights(lights: LightRecord[]): Uint8Array;  parseLights(bytes): Result<LightRecord[], TkcError>;  LIGHT_KIND{streetLamp 1, shopFront 2, sign 3, vending 4, platform 5};  LIGHT_SCHEDULE{night 0, shop 1, sign 2, always 3};  LIGHT_RECORD_BYTES = 24
 TREE_SPECIES = { ginkgo: 1, zelkova: 2, cherry: 3, camphor: 4, pine: 5, shrub: 6 }; TreeSpeciesName; TreeRecord { species, seed, x, y, z, height, crownR }
-PROP_TYPE = { utilityPole: 1, streetLamp: 2, signalVehicle: 3, signalPedestrian: 4, vendingMachine: 5, guardRail: 6, bollard: 7, signStop: 8, postBox: 9, bicycleRack: 10, busStop: 11, manhole: 12, bench: 13, phoneBooth: 14, wasteBasket: 15, signProjecting: 16, signStanding: 17, signRooftop: 18 }; PropTypeName  // 번호는 추가만, 16–18 = 가상 간판(M05-T06, render 간판 필드)
+PROP_TYPE = { utilityPole: 1, streetLamp: 2, signalVehicle: 3, signalPedestrian: 4, vendingMachine: 5, guardRail: 6, bollard: 7, signStop: 8, postBox: 9, bicycleRack: 10, busStop: 11, manhole: 12, bench: 13, phoneBooth: 14, wasteBasket: 15, signProjecting: 16, signStanding: 17, signRooftop: 18, acUnit: 19, pipeDuct: 20, drainPipe: 21 }; PropTypeName  // 번호는 추가만, 16–18 = 가상 간판(M05-T06, render 간판 필드), 19–21 = 파사드 부착물(M12-T10, render 부착물 필드 — 관 scale = 길이 m)
+AC_UNIT_SIZE = { w: 0.8, h: 0.56, front: 0.36 }  // 실외기 몸체(m) — 파이프라인 배치(창 아래·벽 앞 여유)와 render 모델 공유(M12-T10)
 // gzip (Compression/DecompressionStream)
 gzip(bytes): Promise<Uint8Array>   // mtime 0, OS 바이트 0xFF → 같은 런타임에서 결정론
 gunzip(bytes): Promise<Result<Uint8Array, TkcError>>

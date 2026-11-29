@@ -12,6 +12,7 @@ import {
 import type { BuildingRecord, RoadRecord } from '../../readers/plateau/types.ts';
 import { type FootprintSource, footprintRingTest } from '../derive/footprints.ts';
 import { bilinear, type LocalGrid } from '../derive/grid.ts';
+import { ATTACH_TYPE_IDS } from '../derive/props/attach.ts';
 import type { PropCatalog } from '../derive/props/context.ts';
 import { buildProps, type PropStats } from '../derive/props/index.ts';
 import type { WireBuf } from '../derive/props/wires.ts';
@@ -104,7 +105,9 @@ export async function propsCell(i: PropCellInput): Promise<PropCellOutput> {
     junctions,
     ...(i.vehicleRoadsAround ? { vehicleRoadsAround: i.vehicleRoadsAround } : {}),
   });
-  const tr = buildTrees({ ...common, avoid: propSpots(out.batches, i.ox, i.oz) });
+  // 나무 피함 = 지면 소품만(벽 부착물 M12-T10 제외 — 나무 배치를 바꾸지 않는다).
+  const ground = out.batches.filter((b) => !ATTACH_TYPE_IDS.has(b.typeId));
+  const tr = buildTrees({ ...common, avoid: propSpots(ground, i.ox, i.oz) });
   const spots = { ox: i.ox, oz: i.oz, classify: i.index.classify, inBuilding: common.inBuilding, surfaceAt };
   const inst = out.batches.length > 0 ? await gzip(writeProps(out.batches)) : null;
   const trees = tr.records.length > 0 ? await gzip(writeTrees(tr.records)) : null;

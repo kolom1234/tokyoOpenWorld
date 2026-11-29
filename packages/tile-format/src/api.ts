@@ -304,8 +304,17 @@ export const PROP_TYPE = {
   signProjecting: 16,
   signStanding: 17,
   signRooftop: 18,
+  /**
+   * M12-T10 파사드 부착물(ADR-0113) — 렌더는 소품 풀이 아니라 부착물 필드가 그린다. 위치 = 벽면 위 점(y = 셀 로컬 높이), yaw = 벽 바깥 법선.
+   * 실외기 scale = 크기 배율, 배관 커버·선홈통 scale = 길이(m, 위로).
+   */
+  acUnit: 19,
+  pipeDuct: 20,
+  drainPipe: 21,
 } as const;
 export type PropTypeName = keyof typeof PROP_TYPE;
+/** 실외기(acUnit) 몸체 치수(m): 폭·높이·벽에서 앞면까지 — 파이프라인 배치(창 아래·벽 앞 여유)와 렌더 모델이 같이 쓴다(M12-T10). */
+export const AC_UNIT_SIZE = { w: 0.8, h: 0.56, front: 0.36 } as const;
 
 export interface PropBatch {
   typeId: number;

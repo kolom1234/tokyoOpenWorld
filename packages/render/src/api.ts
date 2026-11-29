@@ -134,6 +134,8 @@ export interface RenderStats {
   trees: { instances: number; visible: number; pools: number; dropped: number; ready: boolean };
   /** 가상 간판(M05-T06): 적재 인스턴스(돌출·입간판·옥상)·보이는 인스턴스·그리는 풀·에셋 준비. */
   signs: { instances: number; visible: number; pools: number; ready: boolean };
+  /** 파사드 부착물(M12-T10): 적재 인스턴스(실외기·배관 커버·선홈통)·보이는 인스턴스·그리는 풀(≤ 3)·선컴파일 끝남. */
+  attach: { instances: number; visible: number; pools: number; ready: boolean };
   /** 군중(M06-T01): sim 인스턴스 수·그린 수·쓰는 풀(드로우콜)·용량 초과·그림자 드리우는 수(LOD0)·에셋 준비. */
   crowd: {
     instances: number;
@@ -382,6 +384,7 @@ export interface StationSign {
 export type RenderDebugLayer =
   | 'props'
   | 'signs'
+  | 'attach'
   | 'trees'
   | 'crowd'
   | 'farCrowd'

@@ -53,7 +53,7 @@ class Stream {
   }
 }
 
-function floorsOf(b: BuildingRecord, heightM: number): number {
+export function floorsOf(b: BuildingRecord, heightM: number): number {
   const f = b.storeys ?? Math.round(heightM / STOREY_M);
   return Math.min(Math.max(f, 1), 255);
 }
@@ -129,7 +129,8 @@ function addBuilding(s: Stream, b: BuildingRecord, ctx: BuildingCtx, originWF: V
 }
 
 /** 건물 렌더 면 최저 y(WF). */
-function minY(b: BuildingRecord): number {
+/** 건물 최저 정점 y(WF) — 벽 v 기준(파사드 층 경계, M12-T10 부착물도). */
+export function minY(b: BuildingRecord): number {
   let lo = Number.POSITIVE_INFINITY;
   for (const s of b.surfaces) {
     if (!RENDER_KINDS.has(s.kind) && s.kind !== 'ground') continue;
@@ -138,7 +139,8 @@ function minY(b: BuildingRecord): number {
   return Number.isFinite(lo) ? lo : 0;
 }
 
-function heightOf(b: BuildingRecord): number {
+/** 파사드 건물 높이(UV1.y) = 실측 높이, 없으면 면 높이 범위. */
+export function heightOf(b: BuildingRecord): number {
   if (b.measuredHeightM !== null) return b.measuredHeightM;
   let lo = Number.POSITIVE_INFINITY;
   let hi = Number.NEGATIVE_INFINITY;

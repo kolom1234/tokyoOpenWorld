@@ -1,11 +1,13 @@
 // 소품 조립(M05-T03): 셀 OSM·건물·도로 → 배치 규칙(우선순위 순: 신호 → 전주·전선 → OSM 점 → 자판기 → 간판(M05-T06) → 가드 파이프 → 맨홀) →
 // props.inst 배치(PropBatch) + JCOL 콜라이더 + 전선 메시 + 통계. 셀당 예산(카탈로그 budget, 기본 5k)을 넘으면 뒤 순위부터 버린다. see ADR-0051
+// 마지막에 파사드 부착물(M12-T10 — 실외기·배관 커버·선홈통, 별도 예산 budget.maxAttachmentsPerCell). see ADR-0113
 import type { JcolShape, PropBatch } from '@sanpo/tile-format';
 import type { BuildingRecord, RoadRecord } from '../../../readers/plateau/types.ts';
 import type { OsmRecord } from '../../normalize-osm.ts';
 import { crossBands } from '../markings/crosswalk.ts';
 import { isVehicleRoad } from '../markings/stopline.ts';
 import type { RoadIndex } from '../roads.ts';
+import { type AttachStats, placeAttachments } from './attach.ts';
 import { batchesOf, type PlaceCtx, type PropCatalog } from './context.ts';
 import { placeGuardRails, placeManholes } from './linear.ts';
 import { placePoints } from './points.ts';
@@ -27,6 +29,8 @@ export interface PropStats {
   signs: { projecting: number; standing: number; rooftop: number };
   guardRails: number;
   manholes: number;
+  /** 파사드 부착물(M12-T10) — 자체 예산(trimmed 별도). */
+  attach: AttachStats;
   /** 예산 초과로 버린 인스턴스. */
   trimmed: number;
 }
@@ -94,6 +98,7 @@ export function buildProps(i: PropInput): PropOutput {
   const signs = placeSigns(c, i.buildings);
   const guardRails = placeGuardRails(c, i.osm, crossBands(i.osm));
   const manholes = placeManholes(c, i.osm);
+  const attach = placeAttachments(c, i.buildings);
   const wires = emptyWires();
   const ground = (x: number, z: number): number => i.surfaceAt(x, z) ?? 0;
   for (const s of spans) addWire(wires, s, i.ox, i.oz, ground);
@@ -113,6 +118,7 @@ export function buildProps(i: PropInput): PropOutput {
       signs,
       guardRails,
       manholes,
+      attach,
       trimmed: c.trimmed,
     },
   };

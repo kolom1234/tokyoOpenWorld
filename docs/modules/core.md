@@ -67,6 +67,7 @@ createRng(seed): Rng; hash32(...parts: Array<string|number>): number            
 tslHash(seed): number                       // three TSL hash(PCG)의 CPU 짝(정수부만) — render·pipeline 공용(M12-T06)
 FACADE_WALL_CHOICES·FACADE_PALETTE·facadeWallGroup(cls, tint)·facadeLayerIndex(range, tint, layerSeed = 0)  // 파사드 벽 재질 선택 표(셰이더 walls.ts = 파이프라인 실측 tint 예측, M12-T06; layerSeed = manifest — 0이면 그룹 해시와 같은 값, M12-T09)
 MATERIAL_GROUP_FALLBACK·materialGroupRange(groups, group) → [start, count]  // 옛 manifest에 없는 새 그룹(stone) → 대체 그룹 범위(M12-T09, 셰이더 uniform = 파이프라인 예측)
+FACADE_FLOOR_M·FACADE_RETAIL_FLOOR_M·facadeFloors(cls, floors, retail, bldgH) → { groundH, floorH }  // render facadeGrid와 같은 층 경계(M12-T10 파사드 부착물 높이 — render 테스트가 표 대조)
 createEventBus(log); createLogger(opts?); createScheduler(deps); MAX_DT_REAL_S = 0.1
 mergeConfig<T>(defaults: T, ...overrides: NoInfer<DeepPartial<T>>[]): T               // 입력 불변, __proto__ 등 차단
 createWorkerSupervisor(deps): WorkerSupervisor

@@ -61,6 +61,7 @@ function statsOf(ctx: RenderContext): RenderStats {
     props: ctx.props.stats(),
     trees: ctx.trees.stats(),
     signs: ctx.signs.stats(),
+    attach: ctx.attach.stats(),
     crowd: { ...ctx.crowd.stats(), far: ctx.farCrowd.stats() },
     vehicles: ctx.vehicles.stats(),
     trains: ctx.trains.stats(),
@@ -146,6 +147,7 @@ function debugLayerVisible(ctx: RenderContext, layer: RenderDebugLayer, visible:
   const roots = {
     props: ctx.props.root,
     signs: ctx.signs.root,
+    attach: ctx.attach.root,
     trees: ctx.trees.root,
     crowd: ctx.crowd.root,
     farCrowd: ctx.farCrowd.root,
@@ -189,17 +191,23 @@ async function precompileAll(ctx: RenderContext, onProgress?: (p: PrecompileProg
 
 /** 첫 표시 뒤(ADR-0085): 머티리얼 묶음(소품 풀 priming 포함). 소프트웨어 래스터는 생략. */
 async function precompileLate(ctx: RenderContext, onProgress?: (p: PrecompileProgress) => void): Promise<void> {
-  if (ctx.software) return;
+  if (ctx.software) {
+    ctx.attach.setReady();
+    return;
+  }
   const t0 = performance.now();
-  // 소품 풀(한 머티리얼 × 인스턴싱): 종류별 LOD0 풀에 1개씩 잠깐 채워 같은 compileAsync로.
+  // 소품 풀(한 머티리얼 × 인스턴싱)·파사드 부착물 풀(M12-T10): 풀마다 1개씩 잠깐 채워 같은 compileAsync로.
   const restore = ctx.props.primeForCompile();
+  const restoreAttach = ctx.attach.primeForCompile();
   try {
     await precompileMaterials(ctx.renderer, ctx.graph.scene, ctx.view.camera, ctx.materials, ctx.log, (done, total) =>
       onProgress?.({ stage: 'materials', done, total }),
     );
   } finally {
     restore();
+    restoreAttach();
   }
+  ctx.attach.setReady();
   ctx.log.info(`precompile (late) materials ${Math.round(performance.now() - t0)} ms`);
 }
 
@@ -308,6 +316,7 @@ export async function createRender(deps: RenderDeps): Promise<RenderService> {
       ctx.props.addCell(p.key, p.originWF, p.instances?.props);
       ctx.trees.addCell(p.key, p.originWF, p.instances?.trees);
       ctx.signs.addCell(p.key, p.originWF, p.instances?.props);
+      ctx.attach.addCell(p.key, p.originWF, p.instances?.props);
       if (p.level === 0) ctx.farCrowd.addCell(p.key, p.originWF, p.meshes.roads);
       if (p.level === 0) ctx.nightLights.addCell(p.key, p.originWF, p.lights);
       ctx.counters.sceneVersion++;
@@ -317,6 +326,7 @@ export async function createRender(deps: RenderDeps): Promise<RenderService> {
       ctx.props.removeCell(key);
       ctx.trees.removeCell(key);
       ctx.signs.removeCell(key);
+      ctx.attach.removeCell(key);
       ctx.farCrowd.removeCell(key);
       ctx.nightLights.removeCell(key);
       ctx.counters.sceneVersion++;

@@ -15,7 +15,15 @@ import { roadIndex } from './derive/roads.ts';
 const CELL = 256;
 
 /** 검사 제외: 차도 위가 정상(맨홀) 또는 지상이 아님(벽면·옥상 간판). */
-const SKIP = new Set<number>([PROP_TYPE.manhole, PROP_TYPE.signProjecting, PROP_TYPE.signRooftop]);
+const SKIP = new Set<number>([
+  PROP_TYPE.manhole,
+  PROP_TYPE.signProjecting,
+  PROP_TYPE.signRooftop,
+  // 파사드 부착물(M12-T10): 벽에 붙음 — 차도·보도 시험 대상 아님.
+  PROP_TYPE.acUnit,
+  PROP_TYPE.pipeDuct,
+  PROP_TYPE.drainPipe,
+]);
 /** 길가 기둥(연석 뒤 오프셋 대상). */
 export const CURB_POLES = new Set<number>([
   PROP_TYPE.signalVehicle,
