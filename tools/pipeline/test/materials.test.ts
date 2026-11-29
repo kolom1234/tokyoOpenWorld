@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
+import { squareArgs } from '../src/stages/materials/encode.ts';
 import { groupsOf, parseLibrary, readLibrary, zipNameOf } from '../src/stages/materials/library.ts';
 import { materialsHash } from '../src/stages/materials/run.ts';
 import { checkMaterials } from '../src/stages/validate-materials.ts';
@@ -25,6 +26,7 @@ const RENDER_GROUPS = [
   'grass',
   'soil',
   'gravel',
+  'stone',
 ];
 
 describe('library.json', () => {
@@ -64,10 +66,26 @@ describe('library.json', () => {
       /duplicate/,
     );
     expect(() => parseLibrary(JSON.stringify({ ...base, layers: [{ ...base.layers[0], tileM: 0 }] }))).toThrow(/tileM/);
+    const split = ['tile', 'metal', 'tile'].map((group, i) => ({ id: `l${i}`, group, asset: 'Tiles1', tileM: 1 }));
+    expect(() => parseLibrary(JSON.stringify({ ...base, layers: split }))).toThrow(/not contiguous/);
+    const only = [{ ...base.layers[0], measuredOnly: true }];
+    expect(() => parseLibrary(JSON.stringify({ ...base, layers: only }))).toThrow(/only measuredOnly/);
+    const bad = [{ ...base.layers[0], measuredOnly: 'yes' }];
+    expect(() => parseLibrary(JSON.stringify({ ...base, layers: bad }))).toThrow(/must be boolean/);
     const l = parseLibrary(JSON.stringify(base));
     expect(materialsHash(l, 'toktx v4.4.2')).toBe(materialsHash(l, 'toktx v4.4.2'));
     expect(materialsHash(l, 'toktx v4.4.2')).not.toBe(materialsHash(l, 'toktx v4.4.3'));
     expect(groupsOf([{ group: 'a' }, { group: 'b' }, { group: 'a' }])).toEqual({ a: [0, 2], b: [1] });
+  });
+});
+
+describe('squareArgs', () => {
+  it('tiles integer-ratio maps to a square along the short axis and leaves others alone', () => {
+    expect(squareArgs(1024, 1024)).toEqual([]);
+    expect(squareArgs(1024, 512)).toEqual(['-duplicate', '1', '-append']);
+    expect(squareArgs(512, 1024)).toEqual(['-duplicate', '1', '+append']);
+    expect(squareArgs(1024, 256)).toEqual(['-duplicate', '3', '-append']);
+    expect(squareArgs(1000, 600)).toEqual([]);
   });
 });
 
@@ -147,6 +165,15 @@ describe('checkMaterials', () => {
       e3,
     );
     expect(e3.join()).toMatch(/materials manifest/);
+    const e4: string[] = [];
+    checkMaterials(
+      make((m) => {
+        m.groups = { tile: [0, 2] };
+      }),
+      schema,
+      e4,
+    );
+    expect(e4.join()).toMatch(/group tile not contiguous/);
   });
   it('checks the interiors array when the manifest lists it', () => {
     const interiors = {

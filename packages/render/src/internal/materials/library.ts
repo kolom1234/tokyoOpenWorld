@@ -1,7 +1,7 @@
 // 공유 머티리얼 라이브러리(M03-T01, 07 §4): KTX2 텍스처 배열 3장(albedo sRGB·normal·ORM) + 실내 큐브맵 배열(M03-T05) + manifest(그룹·타일 크기·평균색).
 // 셰이더는 부팅 때 자리표시 배열(1×1)로 컴파일되고, manifest → 평균색, KTX2 적재 → 텍스처 교체(`TextureNode.value`) + ready = 1.
 // 바인딩 형식(texture_2d_array<f32>)이 같아 파이프라인 재컴파일이 없다. see docs/07-rendering.md §4, docs/modules/render.md
-import type { Logger, Vec3d } from '@sanpo/core';
+import { type Logger, materialGroupRange, type Vec3d } from '@sanpo/core';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { float, int, texture, uniform, uniformArray, vec2, vec3 } from 'three/tsl';
 import {
@@ -22,7 +22,7 @@ import {
 } from 'three/webgpu';
 import { useBootstrapWorker } from './ktx2-csp.ts';
 
-/** 셰이더가 아는 그룹(파이프라인 content/materials/library.json의 group과 같은 이름). 추가 = 끝에만. */
+/** 셰이더가 아는 그룹(파이프라인 content/materials/library.json의 group과 같은 이름). 추가 = 끝에만(옛 manifest에 없으면 core MATERIAL_GROUP_FALLBACK). */
 export const MATERIAL_GROUPS = [
   'asphalt',
   'sidewalk',
@@ -37,6 +37,7 @@ export const MATERIAL_GROUPS = [
   'grass',
   'soil',
   'gravel',
+  'stone',
 ] as const;
 export type MaterialGroup = (typeof MATERIAL_GROUPS)[number];
 /** uniform 배열 길이(레이어 상한). */
@@ -52,6 +53,8 @@ export interface MaterialsManifest {
   textures: Record<'albedo' | 'normal' | 'orm', { file: string; bytes: number; size: number }>;
   layers: { id: string; group: string; index: number; tileM: number; avgColor: number[]; avgOrm: number[] }[];
   groups: Record<string, number[]>;
+  /** 파사드 그룹 안 레이어 해시 오프셋(M12-T09 — core facadeLayerIndex). 옛 빌드엔 없음(0 = 옛 공식). */
+  layerSeed?: number;
   /** 실내 큐브맵 배열(M03-T05, 레이어 = 방 × 6 + 면). 옛 빌드엔 없음. */
   interiors?: { file: string; bytes: number; size: number; rooms: { id: string; avgColor: number[] }[] };
   hash: string;
@@ -89,6 +92,8 @@ export interface MaterialLibrary {
   layerOf(group: MaterialGroup, h: F): I;
   /** 그룹 인덱스(MATERIAL_GROUPS 순서, int 노드)로 고르는 동적 버전. */
   layerOfIndex(groupIndex: I, h: F): I;
+  /** manifest layerSeed(없으면 0) — 파사드 레이어 해시 오프셋(walls.ts, M12-T09). */
+  readonly layerSeed: F;
   /** 레이어 평균 알베도(선형)·평균 ORM·1/tileM. */
   avgColor(layer: I): TslNode<'vec3'>;
   avgOrm(layer: I): TslNode<'vec3'>;
@@ -132,7 +137,9 @@ function createLayerUniforms() {
   const avgOrms = Array.from({ length: MAX_LAYERS }, () => new Vector3(1, 0.8, 0));
   const invTiles = new Array<number>(MAX_LAYERS).fill(0.5);
   const ranges = MATERIAL_GROUPS.map(() => new Vector2(0, 1));
+  const layerSeed = uniform(0);
   return {
+    layerSeed,
     uAvg: uniformArray<'vec3'>(avgColors, 'vec3'),
     uOrm: uniformArray<'vec3'>(avgOrms, 'vec3'),
     uInv: uniformArray<'float'>(invTiles, 'float'),
@@ -148,9 +155,10 @@ function createLayerUniforms() {
         invTiles[l.index] = 1 / l.tileM;
       }
       MATERIAL_GROUPS.forEach((g, i) => {
-        const idx = m.groups[g] ?? [];
-        ranges[i]?.set(idx[0] ?? 0, Math.max(1, idx.length));
+        const [start, count] = materialGroupRange(m.groups, g);
+        ranges[i]?.set(start, count);
       });
+      layerSeed.value = m.layerSeed ?? 0;
     },
   };
 }
@@ -313,6 +321,7 @@ export function createMaterialLibrary(basisPath: string): MaterialLibrary {
     worldOffset: uniform(offset),
     layerOf: (group, h) => layerOfIndex(int(MATERIAL_GROUPS.indexOf(group)), h),
     layerOfIndex,
+    layerSeed: u.layerSeed,
     avgColor: (layer) => vec3(u.uAvg.element(layer)),
     avgOrm: (layer) => vec3(u.uOrm.element(layer)),
     invTile: (layer) => float(u.uInv.element(layer)),

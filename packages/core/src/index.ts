@@ -8,6 +8,8 @@ export {
   FACADE_WALL_CHOICES,
   facadeLayerIndex,
   facadeWallGroup,
+  MATERIAL_GROUP_FALLBACK,
+  materialGroupRange,
   tslHash,
 } from './internal/facade-table.ts';
 export { hash32 } from './internal/hash.ts';

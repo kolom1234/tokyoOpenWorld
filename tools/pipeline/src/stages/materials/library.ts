@@ -9,6 +9,8 @@ export interface LibraryLayer {
   asset: string;
   /** 텍스처 한 장이 덮는 실제 크기(m). */
   tileM: number;
+  /** 원색 계열: 실측 벽 색이 받쳐 줄 때만 고른다(해시 tint 건물 제외, M12-T09). 그룹 전체가 전용이면 안 된다. */
+  measuredOnly?: boolean;
 }
 
 export interface Library {
@@ -17,6 +19,8 @@ export interface Library {
   size: number;
   /** 법선·ORM 레이어 한 변(px) — 다운로드 절감(ADR-0027). */
   detailSize: number;
+  /** 파사드 그룹 안 레이어 해시 오프셋(core facadeLayerIndex, M12-T09) → manifest. 없음/0 = 옛 공식(그룹 해시와 상관). */
+  layerSeed?: number;
   layers: LibraryLayer[];
 }
 
@@ -38,8 +42,12 @@ export interface MaterialsManifest {
     /** ORM 평균(ao, roughness, metalness). */
     avgOrm: [number, number, number];
     source: string;
+    /** library.json measuredOnly(파이프라인 tint 고르기만 쓴다 — 렌더 무시). */
+    measuredOnly?: true;
   }[];
   groups: Record<string, number[]>;
+  /** library.json layerSeed(> 0일 때만). 렌더 walls.ts·파이프라인 facade-tint가 같은 값을 쓴다. */
+  layerSeed?: number;
   /** 실내 큐브맵 배열(M03-T05): 레이어 = 방 × 6 + 면(+X, −X, +Y, −Y, +Z, −Z). 옛 빌드엔 없음. */
   interiors?: {
     file: string;
@@ -65,15 +73,31 @@ export function parseLibrary(text: string): Library {
       throw new Error(`library.json: size ${s} must be a power of two in 64..2048`);
     }
   }
+  if (lib.layerSeed !== undefined && !(Number.isInteger(lib.layerSeed) && lib.layerSeed >= 0 && lib.layerSeed <= 65535))
+    throw new Error(`library.json: layerSeed ${lib.layerSeed} must be an integer in 0..65535`);
   const seen = new Set<string>();
+  const closed = new Set<string>();
+  let prev: string | undefined;
   for (const l of lib.layers) {
     if (!ID.test(l.id) || !ID.test(l.group)) throw new Error(`library.json: bad id/group "${l.id}"/"${l.group}"`);
     if (seen.has(l.id)) throw new Error(`library.json: duplicate id ${l.id}`);
     if (!ASSET.test(l.asset)) throw new Error(`library.json: bad ambientCG asset "${l.asset}"`);
     if (!(l.tileM > 0 && l.tileM <= 20)) throw new Error(`library.json: ${l.id} tileM ${l.tileM} out of (0, 20]`);
+    if (l.measuredOnly !== undefined && typeof l.measuredOnly !== 'boolean')
+      throw new Error(`library.json: ${l.id} measuredOnly must be boolean`);
+    // 셰이더는 그룹을 [start, count] 범위로 고른다 → 같은 그룹 레이어는 연속(ADR-0027 Amendment, M12-T09).
+    if (l.group !== prev) {
+      if (closed.has(l.group)) throw new Error(`library.json: group ${l.group} is not contiguous (at ${l.id})`);
+      if (prev !== undefined) closed.add(prev);
+      prev = l.group;
+    }
     seen.add(l.id);
   }
   if (lib.layers.length === 0 || lib.layers.length > 256) throw new Error('library.json: 1..256 layers');
+  for (const g of new Set(lib.layers.map((l) => l.group))) {
+    if (lib.layers.every((l) => l.group !== g || l.measuredOnly))
+      throw new Error(`library.json: group ${g} has only measuredOnly layers`);
+  }
   return lib;
 }
 

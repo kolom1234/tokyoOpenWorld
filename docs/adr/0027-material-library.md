@@ -25,3 +25,14 @@
 - 32레이어 인코딩 ≈ 2.5 min(캐시 후 0 s). 레이어 추가 = library.json 끝에 추가 + `--update-lock` + 재인코딩(해시가 바뀜).
 - normal·ORM 512²가 근접 매크로 촬영(포토모드)에서 부족하면 해당 그룹만 1024² 두 번째 배열로 분리(ADR 갱신).
 - 금속면은 환경 반사(M03-T02) 전까지 금속도 상한 0.3(검게 보임 방지) — T02에서 해제.
+
+## Amendment (2026-11-29, M12-T09 — 일본 외장재 확장)
+- **"끝에만 추가" 폐기 → 그룹 연속**: 셰이더는 그룹을 `[start, count]` 범위(첫 인덱스·개수)로 고르므로 같은 그룹 레이어는 배열에서 연속이어야 한다.
+  기존 그룹에 레이어를 넣으려면 library.json을 그룹별로 재정렬한다(인덱스는 manifest `groups`로만 참조되고 월드 셀에 레이어 인덱스가 구워지지 않으므로 안전).
+  `parseLibrary`와 validate가 연속을 검사한다. 재정렬·추가는 레이어 평균색을 바꾸므로 S1 실측 tint(ADR-0111)를 다시 계산하는 전체 월드 재빌드가 따른다.
+- **그룹 추가 = `MATERIAL_GROUPS` 끝에 + 대체 그룹**: 새 그룹(`stone`)은 core `MATERIAL_GROUP_FALLBACK`에 옛 그룹(`concrete`)을 적는다 —
+  `materialGroupRange`가 옛 manifest(그 그룹 없음)에서 대체 범위를 주므로 새 코드 + 옛 월드 = 예전과 같은 레이어 선택(코드 배포와 월드 publish 순서 무관).
+- 32 → 49층(ambientCG CC0 17종: 타일 +5, 미장 +3, 사이딩 +3, 금속 +2, ALC +1, 석재 +3). `MAX_LAYERS` 64 그대로.
+- **정수비 직사각형 맵**(ambientCG 2:1 — Concrete034·WoodSiding009 등 5종)은 `-resize N×N!`로 짧은 축이 2배 늘어났다 → 짧은 축으로 이어 붙여 정사각형(`squareArgs`, 캐시 해시 `PREP_VERSION` 2). tileM = 원본 긴 변.
+- library.json 새 필드(manifest로 전달, 파이프라인 tint 고르기용 — ADR-0111 Amendment 2): 최상위 `layerSeed`(파사드 레이어 해시 오프셋), 레이어 `measuredOnly`(원색 계열 — 실측 전용, 그룹 전체가 전용이면 parse 오류).
+

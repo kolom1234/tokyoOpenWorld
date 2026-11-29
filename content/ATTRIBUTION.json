@@ -604,6 +604,278 @@
       "modified": true
     },
     {
+      "id": "ambientcg-Tiles008",
+      "kind": "texture",
+      "title": "ambientCG Tiles008 (1K-JPG) → 머티리얼 레이어 tile_45_pink",
+      "url": "https://ambientcg.com/view?id=Tiles008",
+      "license": "CC0-1.0",
+      "attribution": {
+        "ja": "テクスチャ：ambientCG.com（CC0）",
+        "en": "Texture: ambientCG.com (CC0)",
+        "ko": "텍스처: ambientCG.com (CC0)"
+      },
+      "files": [
+        "content/materials/library.json"
+      ],
+      "modified": true
+    },
+    {
+      "id": "ambientcg-Tiles009",
+      "kind": "texture",
+      "title": "ambientCG Tiles009 (1K-JPG) → 머티리얼 레이어 tile_300_cream",
+      "url": "https://ambientcg.com/view?id=Tiles009",
+      "license": "CC0-1.0",
+      "attribution": {
+        "ja": "テクスチャ：ambientCG.com（CC0）",
+        "en": "Texture: ambientCG.com (CC0)",
+        "ko": "텍스처: ambientCG.com (CC0)"
+      },
+      "files": [
+        "content/materials/library.json"
+      ],
+      "modified": true
+    },
+    {
+      "id": "ambientcg-Tiles011",
+      "kind": "texture",
+      "title": "ambientCG Tiles011 (1K-JPG) → 머티리얼 레이어 tile_white_glazed",
+      "url": "https://ambientcg.com/view?id=Tiles011",
+      "license": "CC0-1.0",
+      "attribution": {
+        "ja": "テクスチャ：ambientCG.com（CC0）",
+        "en": "Texture: ambientCG.com (CC0)",
+        "ko": "텍스처: ambientCG.com (CC0)"
+      },
+      "files": [
+        "content/materials/library.json"
+      ],
+      "modified": true
+    },
+    {
+      "id": "ambientcg-Bricks030",
+      "kind": "texture",
+      "title": "ambientCG Bricks030 (1K-JPG) → 머티리얼 레이어 tile_nichou_brown",
+      "url": "https://ambientcg.com/view?id=Bricks030",
+      "license": "CC0-1.0",
+      "attribution": {
+        "ja": "テクスチャ：ambientCG.com（CC0）",
+        "en": "Texture: ambientCG.com (CC0)",
+        "ko": "텍스처: ambientCG.com (CC0)"
+      },
+      "files": [
+        "content/materials/library.json"
+      ],
+      "modified": true
+    },
+    {
+      "id": "ambientcg-Bricks031",
+      "kind": "texture",
+      "title": "ambientCG Bricks031 (1K-JPG) → 머티리얼 레이어 tile_brick_red",
+      "url": "https://ambientcg.com/view?id=Bricks031",
+      "license": "CC0-1.0",
+      "attribution": {
+        "ja": "テクスチャ：ambientCG.com（CC0）",
+        "en": "Texture: ambientCG.com (CC0)",
+        "ko": "텍스처: ambientCG.com (CC0)"
+      },
+      "files": [
+        "content/materials/library.json"
+      ],
+      "modified": true
+    },
+    {
+      "id": "ambientcg-CorrugatedSteel007A",
+      "kind": "texture",
+      "title": "ambientCG CorrugatedSteel007A (1K-JPG) → 머티리얼 레이어 metal_corrugated_blue",
+      "url": "https://ambientcg.com/view?id=CorrugatedSteel007A",
+      "license": "CC0-1.0",
+      "attribution": {
+        "ja": "テクスチャ：ambientCG.com（CC0）",
+        "en": "Texture: ambientCG.com (CC0)",
+        "ko": "텍스처: ambientCG.com (CC0)"
+      },
+      "files": [
+        "content/materials/library.json"
+      ],
+      "modified": true
+    },
+    {
+      "id": "ambientcg-CorrugatedSteel009",
+      "kind": "texture",
+      "title": "ambientCG CorrugatedSteel009 (1K-JPG) → 머티리얼 레이어 metal_galvalume_rib",
+      "url": "https://ambientcg.com/view?id=CorrugatedSteel009",
+      "license": "CC0-1.0",
+      "attribution": {
+        "ja": "テクスチャ：ambientCG.com（CC0）",
+        "en": "Texture: ambientCG.com (CC0)",
+        "ko": "텍스처: ambientCG.com (CC0)"
+      },
+      "files": [
+        "content/materials/library.json"
+      ],
+      "modified": true
+    },
+    {
+      "id": "ambientcg-Plaster004",
+      "kind": "texture",
+      "title": "ambientCG Plaster004 (1K-JPG) → 머티리얼 레이어 plaster_spray",
+      "url": "https://ambientcg.com/view?id=Plaster004",
+      "license": "CC0-1.0",
+      "attribution": {
+        "ja": "テクスチャ：ambientCG.com（CC0）",
+        "en": "Texture: ambientCG.com (CC0)",
+        "ko": "텍스처: ambientCG.com (CC0)"
+      },
+      "files": [
+        "content/materials/library.json"
+      ],
+      "modified": true
+    },
+    {
+      "id": "ambientcg-Plaster006",
+      "kind": "texture",
+      "title": "ambientCG Plaster006 (1K-JPG) → 머티리얼 레이어 plaster_spray_b",
+      "url": "https://ambientcg.com/view?id=Plaster006",
+      "license": "CC0-1.0",
+      "attribution": {
+        "ja": "テクスチャ：ambientCG.com（CC0）",
+        "en": "Texture: ambientCG.com (CC0)",
+        "ko": "텍스처: ambientCG.com (CC0)"
+      },
+      "files": [
+        "content/materials/library.json"
+      ],
+      "modified": true
+    },
+    {
+      "id": "ambientcg-PaintedPlaster017",
+      "kind": "texture",
+      "title": "ambientCG PaintedPlaster017 (1K-JPG) → 머티리얼 레이어 plaster_painted",
+      "url": "https://ambientcg.com/view?id=PaintedPlaster017",
+      "license": "CC0-1.0",
+      "attribution": {
+        "ja": "テクスチャ：ambientCG.com（CC0）",
+        "en": "Texture: ambientCG.com (CC0)",
+        "ko": "텍스처: ambientCG.com (CC0)"
+      },
+      "files": [
+        "content/materials/library.json"
+      ],
+      "modified": true
+    },
+    {
+      "id": "ambientcg-Bricks060",
+      "kind": "texture",
+      "title": "ambientCG Bricks060 (1K-JPG) → 머티리얼 레이어 siding_brick_white",
+      "url": "https://ambientcg.com/view?id=Bricks060",
+      "license": "CC0-1.0",
+      "attribution": {
+        "ja": "テクスチャ：ambientCG.com（CC0）",
+        "en": "Texture: ambientCG.com (CC0)",
+        "ko": "텍스처: ambientCG.com (CC0)"
+      },
+      "files": [
+        "content/materials/library.json"
+      ],
+      "modified": true
+    },
+    {
+      "id": "ambientcg-Bricks064",
+      "kind": "texture",
+      "title": "ambientCG Bricks064 (1K-JPG) → 머티리얼 레이어 siding_block_grey",
+      "url": "https://ambientcg.com/view?id=Bricks064",
+      "license": "CC0-1.0",
+      "attribution": {
+        "ja": "テクスチャ：ambientCG.com（CC0）",
+        "en": "Texture: ambientCG.com (CC0)",
+        "ko": "텍스처: ambientCG.com (CC0)"
+      },
+      "files": [
+        "content/materials/library.json"
+      ],
+      "modified": true
+    },
+    {
+      "id": "ambientcg-Bricks068",
+      "kind": "texture",
+      "title": "ambientCG Bricks068 (1K-JPG) → 머티리얼 레이어 siding_stone_olive",
+      "url": "https://ambientcg.com/view?id=Bricks068",
+      "license": "CC0-1.0",
+      "attribution": {
+        "ja": "テクスチャ：ambientCG.com（CC0）",
+        "en": "Texture: ambientCG.com (CC0)",
+        "ko": "텍스처: ambientCG.com (CC0)"
+      },
+      "files": [
+        "content/materials/library.json"
+      ],
+      "modified": true
+    },
+    {
+      "id": "ambientcg-Concrete013",
+      "kind": "texture",
+      "title": "ambientCG Concrete013 (1K-JPG) → 머티리얼 레이어 alc_ribbed",
+      "url": "https://ambientcg.com/view?id=Concrete013",
+      "license": "CC0-1.0",
+      "attribution": {
+        "ja": "テクスチャ：ambientCG.com（CC0）",
+        "en": "Texture: ambientCG.com (CC0)",
+        "ko": "텍스처: ambientCG.com (CC0)"
+      },
+      "files": [
+        "content/materials/library.json"
+      ],
+      "modified": true
+    },
+    {
+      "id": "ambientcg-Granite002A",
+      "kind": "texture",
+      "title": "ambientCG Granite002A (1K-JPG) → 머티리얼 레이어 stone_granite_grey",
+      "url": "https://ambientcg.com/view?id=Granite002A",
+      "license": "CC0-1.0",
+      "attribution": {
+        "ja": "テクスチャ：ambientCG.com（CC0）",
+        "en": "Texture: ambientCG.com (CC0)",
+        "ko": "텍스처: ambientCG.com (CC0)"
+      },
+      "files": [
+        "content/materials/library.json"
+      ],
+      "modified": true
+    },
+    {
+      "id": "ambientcg-Granite001A",
+      "kind": "texture",
+      "title": "ambientCG Granite001A (1K-JPG) → 머티리얼 레이어 stone_granite_pink",
+      "url": "https://ambientcg.com/view?id=Granite001A",
+      "license": "CC0-1.0",
+      "attribution": {
+        "ja": "テクスチャ：ambientCG.com（CC0）",
+        "en": "Texture: ambientCG.com (CC0)",
+        "ko": "텍스처: ambientCG.com (CC0)"
+      },
+      "files": [
+        "content/materials/library.json"
+      ],
+      "modified": true
+    },
+    {
+      "id": "ambientcg-Granite005A",
+      "kind": "texture",
+      "title": "ambientCG Granite005A (1K-JPG) → 머티리얼 레이어 stone_granite_dark",
+      "url": "https://ambientcg.com/view?id=Granite005A",
+      "license": "CC0-1.0",
+      "attribution": {
+        "ja": "テクスチャ：ambientCG.com（CC0）",
+        "en": "Texture: ambientCG.com (CC0)",
+        "ko": "텍스처: ambientCG.com (CC0)"
+      },
+      "files": [
+        "content/materials/library.json"
+      ],
+      "modified": true
+    },
+    {
       "id": "gsi-photo-crossing-corrections",
       "kind": "data",
       "title": "OSM 횡단 선 보정값(시부야 스크램블 4개 웨이 — 평행 이동·폭) — GSI 地理院タイル seamlessphoto z18 대조로 측정(ADR-0058). 사진 자체는 게임 데이터에 굽지 않음",
