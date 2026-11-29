@@ -58,3 +58,24 @@ export function facadeLayerIndex(range: readonly [number, number], tint: number,
   const [start, count] = range;
   return start + Math.min(Math.floor(tslHash(tint + 0.75 + layerSeed) * count), Math.max(count - 1, 0));
 }
+
+/** 클래스별 기본 층고(m) — render `FACADE_CLASS_TABLE` x와 같다(render 테스트가 대조). 순서 = FACADE_CLASS. */
+export const FACADE_FLOOR_M: readonly number[] = [3.8, 2.9, 2.9, 3.6, 3.8, 4.5];
+/** 상점 1층 층고(m) — render `RETAIL_FLOOR_M`. */
+export const FACADE_RETAIL_FLOOR_M = 4.5;
+
+/**
+ * render `facadeGrid`와 같은 층 경계(M12-T10 파사드 부착물): 1층 높이 groundH, 그 위 층고 floorH
+ * (= (건물 높이 − 1층) / (floors − 1), 2.5–6 m 밖이면 클래스 기본). 층 k(0 = 1층) 바닥 = 건물 바닥 + (k = 0 ? 0 : groundH + (k − 1) × floorH).
+ */
+export function facadeFloors(
+  cls: number,
+  floors: number,
+  retail: boolean,
+  bldgH: number,
+): { groundH: number; floorH: number } {
+  const base = FACADE_FLOOR_M[Math.min(Math.max(cls, 0), FACADE_FLOOR_M.length - 1)] as number;
+  const groundH = retail ? FACADE_RETAIL_FLOOR_M : base;
+  const fitted = (bldgH - groundH) / Math.max(floors - 1, 1);
+  return { groundH, floorH: fitted > 2.5 && fitted < 6 ? fitted : base };
+}

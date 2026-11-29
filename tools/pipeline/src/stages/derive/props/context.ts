@@ -18,7 +18,8 @@ export interface PropSpec {
 
 export interface PropCatalog {
   types: Record<PropTypeName, PropSpec>;
-  budget: { maxInstancesPerCell: number };
+  /** maxAttachmentsPerCell = 파사드 부착물 셀 예산(M12-T10, 없으면 4,000 — 소품 예산과 별개). */
+  budget: { maxInstancesPerCell: number; maxAttachmentsPerCell?: number };
   /** 신호 계획 사이트(content/sim/signal-plans.json sites — M06-T02). 없으면 전부 기본 계획. */
   signalSites?: SignalPlanSite[];
   /** 계획 규칙(주기·연동·minor 계획 번호 — ADR-0069). 없으면 기본 120 s·0번만 연동. */

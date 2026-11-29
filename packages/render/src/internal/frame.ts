@@ -59,6 +59,7 @@ function syncProps(ctx: RenderContext, rebased: boolean): boolean {
   const props = ctx.props.update(scratchCam, o, rebased);
   if (ctx.signalLamp) ctx.props.updateSignals(ctx.signalLamp);
   const signs = ctx.signs.update(scratchCam, o, rebased);
+  const attach = ctx.attach.update(scratchCam, o, rebased);
   const crowd = ctx.crowd.update(camera, o);
   // 둘 다 매 프레임 갱신(|| 단락 평가로 열차 풀이 멈추지 않게 — M07-T04에서 발견).
   const cars = ctx.vehicles.update(camera, o);
@@ -66,7 +67,7 @@ function syncProps(ctx: RenderContext, rebased: boolean): boolean {
   ctx.players.update(o);
   const vehicles = cars || trains || ctx.players.count > 0;
   ctx.farCrowd.update(camera, o, performance.now() / 1000);
-  return ctx.trees.update(scratchCam, o, rebased) || props || signs || crowd || vehicles;
+  return ctx.trees.update(scratchCam, o, rebased) || props || signs || attach || crowd || vehicles;
 }
 
 /** 날씨(M09-T01·T02): 빗줄기 층·구름/연무 유니폼·태양 가림 직사광. */
@@ -153,6 +154,7 @@ export function createFrameSystems(ctx: RenderContext): { prep: GameSystem; draw
       ctx.props.dispose();
       ctx.trees.dispose();
       ctx.signs.dispose();
+      ctx.attach.dispose();
       ctx.crowd.dispose();
       ctx.vehicles.dispose();
       ctx.players.dispose();

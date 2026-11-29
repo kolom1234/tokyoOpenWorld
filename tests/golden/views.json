@@ -321,6 +321,48 @@
       "time": "2026-05-15T14:00:00+09:00",
       "weather": "clear",
       "seed": 1
+    },
+    {
+      "id": "attach-house-street",
+      "core": false,
+      "title": "파사드 부착물: 주택 벽 실외기·배관(도미가야 골목, 눈높이)",
+      "purpose": "M12-T10 벽 실외기·배관 커버·선홈통 — 창 아래·지면 받침·벽 정렬",
+      "eyeWF": [-1048.3, 0, -438.2],
+      "lookWF": [-1048.8, 0, -445.5],
+      "eyeAglM": 1.7,
+      "lookAglM": 2.2,
+      "fovDeg": 60,
+      "time": "2026-05-15T14:00:00+09:00",
+      "weather": "clear",
+      "seed": 1
+    },
+    {
+      "id": "attach-mixed-use-column",
+      "core": false,
+      "title": "파사드 부착물: 잡거 빌딩 실외기 열(시부야, 눈높이)",
+      "purpose": "M12-T10 2층 이상 층마다 실외기 + 세로 배관 커버",
+      "eyeWF": [-115.9, 0, -119.7],
+      "lookWF": [-131.2, 0, -112.0],
+      "eyeAglM": 1.7,
+      "lookAglM": 9,
+      "fovDeg": 60,
+      "time": "2026-05-15T14:00:00+09:00",
+      "weather": "clear",
+      "seed": 1
+    },
+    {
+      "id": "attach-mansion-balconies",
+      "core": false,
+      "title": "맨션 발코니 생활감(가미야마·도미가야, 나무 위 22 m)",
+      "purpose": "M12-T10 빨래·이불(낮·맑음)",
+      "eyeWF": [-662, 0, -780],
+      "lookWF": [-662, 0, -713],
+      "eyeAglM": 22,
+      "lookAglM": 15,
+      "fovDeg": 40,
+      "time": "2026-05-15T10:00:00+09:00",
+      "weather": "clear",
+      "seed": 1
     }
   ]
 }

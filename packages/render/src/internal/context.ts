@@ -5,6 +5,8 @@ import { ClusteredLighting } from 'three/examples/jsm/lighting/ClusteredLighting
 import { uniform } from 'three/tsl';
 import { type Material, type UniformNode, Vector3, type WebGPURenderer } from 'three/webgpu';
 import type { DepthMode, PostEffects, RenderBackend, RenderConfig, RenderDeps } from '../api.ts';
+import { type AttachField, createAttachField } from './attach/field.ts';
+import { createAttachMaterial } from './attach/material.ts';
 import { DEFAULT_RENDER_CONFIG } from './config.ts';
 import { createFarCrowd, type FarCrowd } from './crowd/far.ts';
 import { type CrowdField, createCrowdField } from './crowd/field.ts';
@@ -81,6 +83,8 @@ export interface RenderContext {
   /** 가상 간판(prop 루트, M05-T06) — 에셋은 loadSignage 뒤. */
   readonly signs: SignField;
   readonly signMaterials: Material[];
+  /** 파사드 부착물(prop 루트, M12-T10) — precompileLate 뒤 보인다. */
+  readonly attach: AttachField;
   readonly atmosphere: AtmosphereRig;
   readonly env: EnvProbe;
   /** 전역 환경 유니폼(젖음 등, 07 §3). */
@@ -172,6 +176,7 @@ function attachActors(graph: SceneGraph): {
   props: PropField;
   trees: TreeField;
   signs: SignField;
+  attach: AttachField;
   crowd: CrowdField;
   farCrowd: FarCrowd;
   vehicles: VehicleField;
@@ -187,6 +192,8 @@ function attachActors(graph: SceneGraph): {
   graph.roots.vegetation.add(trees.root);
   const signs = createSignField();
   graph.roots.prop.add(signs.root);
+  const attach = createAttachField(createAttachMaterial());
+  graph.roots.prop.add(attach.root);
   const crowd = createCrowdField();
   graph.roots.dynamic.add(crowd.root);
   const farCrowd = createFarCrowd();
@@ -198,7 +205,7 @@ function attachActors(graph: SceneGraph): {
   const trains = createTrainField();
   graph.roots.dynamic.add(trains.root);
   const vehicleUniforms = createVehicleUniforms();
-  return { avatar, props, trees, signs, crowd, farCrowd, vehicles, players, trains, vehicleUniforms };
+  return { avatar, props, trees, signs, attach, crowd, farCrowd, vehicles, players, trains, vehicleUniforms };
 }
 
 /** 적재 뒤 붙는 머티리얼(그림자 티어 재컴파일 대상). */
@@ -211,13 +218,14 @@ interface LateMaterials {
 
 function casterMaterials(
   m: MaterialRegistry,
-  a: { avatar: Avatar; props: PropField },
+  a: { avatar: Avatar; props: PropField; attach: AttachField },
   late: LateMaterials,
 ): Material[] {
   return [
     ...m.all(),
     ...a.avatar.materials,
     a.props.material,
+    a.attach.material,
     ...late.treeMaterials,
     ...late.signMaterials,
     ...late.crowdMaterials,

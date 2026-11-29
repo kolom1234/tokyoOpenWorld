@@ -4,8 +4,11 @@ export { cellIdString, packCellKey, unpackCellKey } from './internal/cell-key.ts
 export { mergeConfig } from './internal/config.ts';
 export { createEventBus } from './internal/event-bus.ts';
 export {
+  FACADE_FLOOR_M,
   FACADE_PALETTE,
+  FACADE_RETAIL_FLOOR_M,
   FACADE_WALL_CHOICES,
+  facadeFloors,
   facadeLayerIndex,
   facadeWallGroup,
   MATERIAL_GROUP_FALLBACK,
