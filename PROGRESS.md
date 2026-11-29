@@ -1,21 +1,18 @@
 # PROGRESS
-Updated: 2026-11-29 (M12-T09 A1 일본 외장재 확장 — 브랜치 `claude/m12-a1-jp-facades`)
+Updated: 2026-11-30 (M12-T09 A1 일본 외장재 확장 — production 반영)
 
-## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1단계 — 서버 요청 증가 0) — S1–S6 ✅ production 반영(2026-11-27). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: M12-T09 일본 외장재 확장(A1) — 코드 PR(옛 월드와 호환) → 병합·staging Deploy 뒤 staging 월드 publish·골든 → production은 사용자 승인(코드 Deploy 먼저, 그다음 prod 월드 publish·current).
-- Done: library 32 → 49층(ambientCG CC0 17종 — 45二丁·300角·유약 타일·二丁掛, 吹付け 미장, 窯業系 사이딩, 갈바륨·골판, 리브 ALC, 새 그룹 stone 화강암 3종 = 공공 클래스 1칸), 그룹 연속 재정렬(ADR-0027 Amendment),
-  옛 manifest 대체 범위(core `materialGroupRange` — stone → concrete), 2:1 원천 맵 이어 붙여 정사각형(Concrete034·WoodSiding009 늘어남도 수정).
-  발견·수정: 그룹·레이어 해시가 같은 값(정수부) → 그룹 안 레이어가 슬롯에 묶임(새 레이어 대부분 미사용) → manifest `layerSeed`(옛 manifest 0 = 옛 공식), 원색 3종 `measuredOnly`(측정 없는 건물 제외) — ADR-0111 Amendment 2.
-  로컬 빌드 `20261128-c87b196-8d96b9f4` validate 0, 재질 25.86 MB·GPU 107 MB, ΔE 평균 10.9–12.8 → 6.6–7.1, 골든 8뷰 `docs/screenshots/M12/T09/{before,v1,after}`. 성능 = M12.md T09 Result(⚠️ 고정 시점 GPU +0.3–0.6 ms).
-  중간 빌드 `20261128-126582c-8d96b9f4`(해시 상관 그대로)는 로컬에만 — 배포 금지.
-- ⚠️ 로컬 빌드 `20261018-82db354-aa09c5ca`에 landcover를 설치해 시험함(world.json 수정) — 배포는 새 빌드로만(같은 id 재게시 금지).
-- In progress: PR(auto-merge) → main → staging Deploy.
-- Next step (정확히 한 걸음): staging Deploy가 이 코드로 끝나면 `pnpm pipeline publish --build-id 20261128-c87b196-8d96b9f4 --env dev --set-current --verify-url https://staging.earthaimap.com/world` → staging 골든 3뷰(`GOLDEN_BASE_URL=https://staging.earthaimap.com GOLDEN_WORLD=api`) → 사용자에게 production 승인 요청(코드 Deploy → prod publish·current, 롤백 = `pnpm pipeline current --env prod --build-id 20261126-9cf89ff-aa09c5ca`).
+## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1 ✅ production(2026-11-30). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
+## Current Task: 없음 — M12-T09 완료(production 2026-11-30). 다음 그래픽 후보는 사용자 결정.
+- 후보(서버 요청 증가 0 원칙): A2 파사드 부착물 인스턴싱(실외기·배관·빨래·돌출 간판·비상계단, 클라이언트 해시 배치 — 에셋 +1–3 MB·GPU +0.5–1.5 ms), B1 지붕 알베도 아틀라스(PLATEAU 지붕 텍스처 0.25 m/px → 셀 섹션, L0 셀당 +0.1 MB(+12%)). 기존 과제: 근경 반경 축소(ADR-0039), 포토 DOF 첫 켜기 지연.
+- ⚠️ 로컬 빌드 `20261018-82db354-aa09c5ca`에 landcover를 설치해 시험함(world.json 수정) — 배포는 새 빌드로만(같은 id 재게시 금지). 중간 빌드 `20261128-126582c-8d96b9f4`(T09 해시 상관 그대로)는 로컬에만 — 배포 금지.
+- Next step (정확히 한 걸음): 사용자에게 다음 후보(A2·B1 등)를 확인 → `/new-task`로 M12-T10 블록 추가 후 시작. 측량법 승인 메일이 오면 아래 Blockers 절차가 먼저.
 - Blockers: 🔶 측량법 제30조 사용 승인 — **2026-11-27 온라인 신청 완료**(원스톱 서비스 「申請を受け付けました」, 신청 ID는 메일) → 심사 7–14 영업일, 2주 넘게 회신 없으면 원스톱 페이지의 연락처 메일 → 승인 메일의 承認番号·표시 문구를 받으면 상시 출처 줄(`apps/game/src/credits.ts`)·지도·크레딧·ATTRIBUTION에 추가 + 배포 + 성과 제출(URL 메일). 신청 내용·실제 선택값 = `docs/legal/gsi-30/README.md` §신청 기록. 신청 뒤 GSI 로그인 ID 변경·삭제 금지. ODPT 키 없음.
 - ⚠️ 발견(2026-11-26): ① 원경 지형 미표시 → M12-T02에서 수정. ② ✅ M12-T08에서 수정 — 상공(300 m+)에서 군중 처음 채우기가 끝나지 않았다(`crowd-sim.ts` spawnCandidate `halfExtents.y = 150` — 플레이어 높이 기준) → 항공 골든뷰 ready 안 됨·원경 군중 0. ③ 골든 ready가 HLOD 도착 전에 나는 경우가 있다(aerial-shinjuku-400m 1회 원경 0).
 
 ## Recently Completed
-- M12-T09 A1 외장재 확장 — 로컬 검증까지(2026-11-29, 브랜치 `claude/m12-a1-jp-facades`): 위 Current Task Done 참조. 서버 요청 수 불변, 재질 +7.7 MB(첫 표시 뒤), R2 빌드 1벌 ≈ 0.42 GB.
+- M12-T09 A1 외장재 확장(2026-11-29–30, PR #66, ADR-0027 Amendment·ADR-0111 Amendment 2) — production ✅(2026-11-30, 사용자 승인): library 32 → 49층(ambientCG CC0 17종 — 45二丁·300角·유약 타일·二丁掛, 吹付け 미장, 窯業系 사이딩, 갈바륨·골판, 리브 ALC, 새 그룹 stone 화강암 3종 = 공공 클래스 1칸), 그룹 연속 재정렬, 옛 manifest 대체 범위(core `materialGroupRange` — stone → concrete), 2:1 원천 맵 정사각형.
+  발견·수정: 그룹·레이어 해시가 같은 값 → manifest `layerSeed`, 원색 3종 `measuredOnly`. 빌드 `20261128-c87b196-8d96b9f4`: 재질 25.86 MB(첫 표시 뒤)·GPU 107 MB, ΔE 평균 10.9–12.8 → 6.6–7.1, 골든 `docs/screenshots/M12/T09/{before,v1,after}`, ⚠️ 고정 시점 GPU +0.3–0.6 ms(M12.md T09 Result). 서버 요청 수 불변.
+  배포: staging(11-29) 골든 9뷰 → production(11-30) 코드 Deploy 승인(사용자) → prod publish 511파일 420.1 MB 39.9 s(불일치 0) → current 전환(첫 호출 쓰기 전 예외 → 재실행 515 ms) → earthaimap.com 골든 5뷰 콘솔 오류 0·첫 로드 27.86 MB·첫 표시 9.4–10.6 s(docs/13 §8). R2 = dev 6빌드·prod 4빌드 ≈ 4 GB. 롤백 = `pnpm pipeline current --env prod --build-id 20261126-9cf89ff-aa09c5ca`.
 - M12-T08 상공 군중 처음 채우기(2026-11-27, 브랜치 `claude/crowd-altitude-fill`): spawnCandidate 세로 반폭 = max(150, 카메라 y + 100). world-mini 단위 테스트 = 지상·400·1,000 m 모두 95–96틱에 채우기 끝·사람 높이 지면(14.7–16.1 m). 로컬 최종 빌드 항공 골든 2장 `crowd=0` 없이 ready(21·23 s, 콘솔 오류 0, 군중 700·900 — 신주쿠 원경 점 391).
 - 사람 작업 2건(2026-11-27, 사용자): ① usage-cron PAT(fine-grained, 이 저장소 Actions RW, 만료 2027-11-27) → `wrangler secret put` → 13:30 UTC Cron이 첫 `workflow_dispatch`(run 46007691893 성공, breaker ok) → `USAGE_CRON_ACTIVE=true`(감시 지연 경보 켬). ② 국토지리원 측량법 제30조 사용 승인 온라인 신청(DEM 1·5·10 m, 시스템 구축, 첨부 2개 — `docs/legal/gsi-30/`).
 - M12 S1–S6 production(2026-11-27, 사용자 승인): GitHub Deploy f772949 production 승인(사용자) → 번들에 M12 코드 확인 → prod 버킷 publish `20261126-9cf89ff-aa09c5ca`(511파일 412.4 MB, 37 s, 검증 불일치 0) → KV current 전환(8 s 안 반영) → earthaimap.com 골든 3뷰 콘솔 오류 0·첫 로드 27.9 MB·첫 표시 11.6–11.8 s(엣지 HIT, 셰이더 컴파일 7.7 s — 노트북 열 상태, 10-19 공개 때 8.5–12.1 s 범위). prod 버킷 = 새 빌드 + `20261018-82db354`(롤백용) + `20261018-89ce0aa`.
