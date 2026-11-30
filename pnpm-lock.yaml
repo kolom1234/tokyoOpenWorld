@@ -159,8 +159,8 @@ importers:
         specifier: workspace:*
         version: link:../tile-format
       jolt-physics:
-        specifier: 1.1.1
-        version: 1.1.1
+        specifier: 1.1.2
+        version: 1.1.2
 
   packages/render:
     dependencies:
@@ -329,8 +329,8 @@ importers:
 
 packages:
 
-  '@babel/runtime@7.29.14':
-    resolution: {integrity: sha512-Y5tqevQaUAZhhj82BpYMNC1ssvLQTVAfwKdm8iy8qwmhvC2/CpcAu8OC+QEtjM7pMk7knx83u1Qj8gzkicyelw==}
+  '@babel/runtime@7.29.15':
+    resolution: {integrity: sha512-304gsbbGVmQc+cNGHzwHBlqepYdWLKj3VXCQBGt/EGcV7PUPfKI7kAUNW1FZEOCwlQiLvQjg1JEaAlRQ616h+Q==}
     engines: {node: '>=6.9.0'}
 
   '@biomejs/biome@2.6.8':
@@ -1257,8 +1257,8 @@ packages:
     peerDependencies:
       react: ^19.0.0
 
-  jolt-physics@1.1.1:
-    resolution: {integrity: sha512-kMCQu/b4wbHwy7EgZWaSbUyDthIKZUvAGGqta4pBF4Pdq+ljWaNvQoa5hPr/PkVCUVsqcoLwXITUm6975mQhiQ==}
+  jolt-physics@1.1.2:
+    resolution: {integrity: sha512-rkwIYyagu1O7Kl4LbeUcfoYDKAHXcBl6KuJEXjGLcPWTrWO81sCB5IOMnMkiIjpgr+HnVqcAySAKnYlVW5mKXg==}
 
   json-schema-traverse@1.0.0:
     resolution: {integrity: sha512-NM8/P9n3XjXhIZn1lLhkFaACTOURQXjWhV4BA/RnOv8xvgqtqpAX9IO4mRQxSx1Rlo4tqzeqb0sOlruaOy3dug==}
@@ -1778,7 +1778,7 @@ packages:
 
 snapshots:
 
-  '@babel/runtime@7.29.14': {}
+  '@babel/runtime@7.29.15': {}
 
   '@biomejs/biome@2.6.8':
     optionalDependencies:
@@ -2126,7 +2126,7 @@ snapshots:
 
   '@react-three/fiber@9.8.1(@types/react@19.3.0)(react@19.3.0)(three@0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504))':
     dependencies:
-      '@babel/runtime': 7.29.14
+      '@babel/runtime': 7.29.15
       '@types/webxr': 0.5.24
       base64-js: 1.5.1
       buffer: 6.0.3
@@ -2472,7 +2472,7 @@ snapshots:
     transitivePeerDependencies:
       - '@types/react'
 
-  jolt-physics@1.1.1: {}
+  jolt-physics@1.1.2: {}
 
   json-schema-traverse@1.0.0: {}
 
