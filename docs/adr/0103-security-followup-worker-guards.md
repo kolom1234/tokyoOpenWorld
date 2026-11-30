@@ -69,3 +69,21 @@
 - Origin 필수(없으면 403) → `navigator.sendBeacon`·일부 확장/프록시 환경의 정상 보고까지 잃고, 공격자는 Origin을 넣으면 그만 → 기각.
 - 서버가 샘플률을 상수 0.01로 덮어쓰기 → staging `?report=force` 수락 시험의 가중이 100배가 된다 → 허용 값 집합으로.
 - Durable Object 원자 카운터로 전역 예산 → DO 요청 과금이 늘고 이 규모에선 과함 → 킬 스위치(ADR-0104)로.
+
+## Amendment 1 (2026-11-30): supersede 경쟁 — 끝나지 않은 옛 실행 모두 취소 + staging 끝 최신 확인
+- **발견**: 2026-11-30 11:35Z에 PR 두 개가 34초 간격으로 main에 머지됐다(kolom1234/tokyoOpenWorld#76 → #74).
+  #74 실행의 `supersede` 잡이 돌 때 #76 실행은 아직 staging 중이었다(run status `in_progress`). 그래서 `status=waiting` 조회에 걸리지 않았다.
+  그 뒤 #76 실행이 승인 게이트에 들어가 `deploy-production` 그룹(`cancel-in-progress: false`)을 잡았다. 그러자 최신 실행의 production 잡은 `pending`에 묶여 승인 화면에 나오지 않았다.
+  옛 실행의 첫 단계 "Only the latest main is deployable"은 그 실행이 승인된 뒤에야 돈다. 그래서 사용자는 실패할 실행부터 승인해야 했다. 이번에는 손으로 `gh run cancel`.
+- **결정 ①(주 장치)**: `supersede`는 이 실행보다 먼저 시작한 main 실행 중 끝나지 않은 것(`status != completed` — waiting·in_progress·queued 등)을 모두 취소한다.
+  production 잡이 `in_progress`(승인 뒤 배포 중)인 실행만 둔다. 잡 조회가 실패해도 그 실행은 두고, 막 끝나 취소가 실패한 것은 요약에만 적는다.
+  옛 실행이 어느 단계에 있든 새 실행이 시작할 때 정리되므로, 머지가 겹치는 경우에는 남는 경쟁 창이 없다.
+  staging 중인 옛 실행을 끊어도 된다 — 새 실행이 같은 그룹(`deploy-staging`)에서 이어서 staging을 다시 배포한다.
+  `supersede`는 `refs/heads/main` 실행에서만 돈다. 다른 브랜치의 수동 실행은 main 실행을 건드리지 않는다.
+- **결정 ②(보조)**: staging 잡 끝에서 main 머리를 다시 읽어 `latest`를 출력한다. production 잡은 `latest == 'true'`일 때만 돈다.
+  ①이 못 보는 경우에도 밀린 실행이 승인 게이트를 잡지 않는다 — 옛 실행을 나중에 다시 실행했을 때, ①의 API 호출이 실패했을 때.
+  API를 못 읽으면 `latest=true`로 두고, production 첫 단계가 다시 확인한다.
+- **②만 쓰지 않은 이유**: staging 끝 확인과 승인 대기 진입 사이 몇 초 동안 새 머지가 들어올 수 있다. 그때 새 실행의 supersede가 옛 실행이 `waiting`이 되기 전에 돌면, 옛 실행이 승인 게이트를 잡는다.
+  ①은 이 창이 없다. 기존 production 첫 단계(main 머리 = 이 커밋)는 마지막 방어로 그대로 둔다.
+- **동작**: 머지가 하나면 그 실행이 staging을 거쳐 승인 대기에 들어간다(바뀐 것 없음). 머지가 몇 초–몇 분 간격으로 겹치면 새 실행이 시작할 때 옛 실행을 취소한다.
+  승인 대기에는 최신 main 실행 하나만 남는다. production이 이미 배포 중인 옛 실행은 끝까지 가고, 새 실행의 production은 그룹이 비면 승인 대기에 들어간다.

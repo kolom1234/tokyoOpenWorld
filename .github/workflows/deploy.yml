@@ -1,5 +1,6 @@
 # main 병합 → staging(tokyo-sanpo-staging) 자동 배포 → Environment "production" 수동 승인 → production(tokyo-sanpo). see docs/13-deployment.md §7
-# 새 실행은 승인 대기 중인 옛 실행을 취소한다(supersede 잡) — production 승인 대상은 항상 최신 main 하나(ADR-0103).
+# production 승인 대상은 항상 최신 main 하나(ADR-0103 Amendment 1): 새 실행은 끝나지 않은 옛 main 실행을 취소하고(supersede 잡 — 승인 대기·staging 중·줄 서 있음,
+# production 배포 중인 실행만 둔다), staging이 끝날 때 main이 앞서 나갔으면 production 승인 게이트에 들어가지 않는다.
 # 시크릿(CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID)이 없으면 배포 단계를 건너뛰고 성공 처리한다.
 # 시크릿 값은 wrangler 프로세스 env로만 전달하고 echo/인자로 쓰지 않는다(Actions 로그 마스킹은 보조 수단).
 name: Deploy
@@ -21,26 +22,43 @@ defaults:
     shell: bash
 
 jobs:
-  # 최신 main만 production 승인 대상(ADR-0103): 새 Deploy 실행이 시작되면 이보다 먼저 시작돼 production 승인을 기다리는(waiting) 실행을 취소한다.
-  # 아직 staging 단계였던 옛 실행이 나중에 승인 대기에 들어가도 production 잡 첫 단계(main 머리 확인)에서 멈춘다.
+  # 최신 main만 production 승인 대상(ADR-0103 Amendment 1): 새 Deploy 실행은 시작하자마자 이보다 먼저 시작한 main 실행 중 끝나지 않은 것을
+  # 모두 취소한다 — 승인 대기(waiting)뿐 아니라 아직 staging 중이거나 줄 서 있는 실행까지. production 잡이 배포 중(in_progress)인 실행만 둔다.
+  # staging 중인 옛 실행을 남겨 두면 나중에 승인 게이트에 들어가 `deploy-production` 그룹을 잡고, 새 실행의 production 잡은 pending에 묶여
+  # 승인 화면에 나오지 않는다(2026-11-30, 34초 간격 머지 두 개).
   supersede:
-    name: supersede older deploys waiting for approval
+    name: supersede older deploys
+    # 다른 브랜치의 수동 실행은 main 실행을 건드리지 않는다.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      actions: write # 같은 워크플로의 옛 실행 취소
+      actions: write # 같은 워크플로의 옛 실행 조회·취소
     steps:
-      - name: Cancel older Deploy runs waiting for production approval
+      - name: Cancel older unfinished Deploy runs on main
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          older=".workflow_runs[] | select(.id != $GITHUB_RUN_ID and .run_number < $GITHUB_RUN_NUMBER) | .id"
-          ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?status=waiting&per_page=50" --jq "$older")
-          for id in $ids; do
-            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel" >/dev/null
-            echo "Cancelled older Deploy run $id (was waiting for production approval)" >> "$GITHUB_STEP_SUMMARY"
-          done
-          [ -n "$ids" ] || echo "No older Deploy run waiting for approval." >> "$GITHUB_STEP_SUMMARY"
+          older=".workflow_runs[] | select(.id != $GITHUB_RUN_ID and .run_number < $GITHUB_RUN_NUMBER and .status != \"completed\") | \"\(.id) \(.status)\""
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?branch=main&per_page=50" --jq "$older")
+          cancelled=0
+          while read -r id status; do
+            [ -n "$id" ] || continue
+            # production 잡: 아직 없음(staging 중) · pending(그룹 대기) · waiting(승인 대기) · in_progress(배포 중). 못 읽으면 건드리지 않는다.
+            prod=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" \
+              --jq '[.jobs[] | select(.name | startswith("production")) | .status] | first // "not started"') || prod="unknown"
+            if [ "$prod" = "in_progress" ] || [ "$prod" = "unknown" ]; then
+              echo "Kept Deploy run $id (run $status, production $prod)." >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            if gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel" >/dev/null 2>&1; then
+              echo "Cancelled older Deploy run $id (run $status, production $prod)." >> "$GITHUB_STEP_SUMMARY"
+              cancelled=$((cancelled + 1))
+            else
+              echo "Could not cancel Deploy run $id (run $status, production $prod) — it may have just finished." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done <<< "$runs"
+          [ "$cancelled" -gt 0 ] || echo "No older Deploy run cancelled." >> "$GITHUB_STEP_SUMMARY"
 
   staging:
     name: staging (tokyo-sanpo-staging)
@@ -51,6 +69,7 @@ jobs:
       cancel-in-progress: false
     outputs:
       enabled: ${{ steps.gate.outputs.enabled }}
+      latest: ${{ steps.latest.outputs.latest }}
     steps:
       - name: Check Cloudflare secrets
         id: gate
@@ -91,12 +110,27 @@ jobs:
         env:
           URL: ${{ steps.deploy.outputs.url }}
         run: .github/scripts/smoke.sh "$URL"
+      # supersede가 못 보는 경우(옛 실행을 나중에 다시 실행, supersede API 실패)에도 밀린 실행이 승인 게이트를 잡지 않게 한다.
+      # API를 못 읽으면 latest=true(production 첫 단계가 다시 확인한다).
+      - name: Still the latest main?
+        id: latest
+        if: steps.gate.outputs.enabled == 'true' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha) || head="$GITHUB_SHA"
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo "latest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "latest=false" >> "$GITHUB_OUTPUT"
+            echo "Superseded — main is now ${head::7}, this run is ${GITHUB_SHA::7}; production skipped (approve the newest Deploy run)." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   production:
     name: production (tokyo-sanpo)
     needs: staging
-    # main에서 시작한 실행만(workflow_dispatch로 다른 브랜치를 production에 올리지 못하게).
-    if: needs.staging.outputs.enabled == 'true' && github.ref == 'refs/heads/main'
+    # main에서 시작한 실행만(workflow_dispatch로 다른 브랜치를 production에 올리지 못하게), staging이 끝날 때 최신 main이었던 실행만.
+    if: needs.staging.outputs.enabled == 'true' && needs.staging.outputs.latest == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # 승인 게이트: Settings → Environments → production → Required reviewers.
@@ -114,7 +148,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # 승인 대기 중 main이 앞서 나갔으면(더 새 Deploy 실행이 있음) 옛 커밋을 production에 올리지 않는다.
+          # 승인 대기 중 main이 앞서 나갔으면(더 새 Deploy 실행이 있음) 옛 커밋을 production에 올리지 않는다 — 위 두 장치를 지나친 경우의 마지막 방어.
           head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
           if [ "$head" != "$GITHUB_SHA" ]; then
             echo "::error::Superseded — main is now ${head::7}, this run is ${GITHUB_SHA::7}. Approve the newest Deploy run instead."
