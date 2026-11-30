@@ -110,6 +110,8 @@ export const THEME_CSS = `
   box-shadow:0 2px 10px rgba(0,0,0,.45);transition:opacity .8s}
 .minimap canvas{display:block}
 .minimap .north{position:absolute;left:calc(50% - .5em);top:calc(50% - .7em);width:1em;text-align:center;font:700 .8em system-ui;color:#c92a2a;text-shadow:0 0 2px #fff}
+.minimap .outside{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);padding:.2em .7em;border-radius:999px;
+  background:rgba(0,0,0,.6);color:#fff;font-size:.78em;font-weight:600;text-align:center;white-space:nowrap;pointer-events:none}
 .map-screen{flex-direction:row;align-items:stretch;justify-content:stretch;padding:0;gap:0;background:#101318}
 .map-wrap{position:relative;flex:1;min-width:0}
 .map-canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}

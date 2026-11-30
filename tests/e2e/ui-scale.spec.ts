@@ -28,11 +28,13 @@ for (const [w, h] of SIZES)
     expect(problems).toEqual([]);
   });
 
-test('UI scale 150 % HUD variants (drive with every warning, notices, train) at 1024×768', async ({ page }) => {
+test('UI scale 150 % HUD variants (drive with every warning, notices, train, outside the detailed area) at 1024×768', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   const problems: string[] = [];
   for (const lang of LANGS)
-    for (const variant of ['walk', 'drive', 'drive-notice', 'train', 'notice']) {
+    for (const variant of ['walk', 'drive', 'drive-notice', 'train', 'notice', 'outside']) {
       await open(page, 'hud', lang);
       await page.evaluate((v) => {
         type Sig = { value: Record<string, unknown> };
@@ -69,8 +71,14 @@ test('UI scale 150 % HUD variants (drive with every warning, notices, train) at 
           mode: v.startsWith('drive') ? 'drive' : v === 'train' ? 'train' : 'walk',
           drive: v.startsWith('drive') ? drive : null,
           train: v === 'train' ? train : null,
-          notice: v.endsWith('notice') ? { key: 'hud.notice.discovered', params: { name } } : s.value.notice,
+          notice:
+            v === 'outside'
+              ? { key: 'hud.notice.outsideArea' }
+              : v.endsWith('notice')
+                ? { key: 'hud.notice.discovered', params: { name } }
+                : s.value.notice,
           noticeSeq: (s.value.noticeSeq as number) + 1,
+          outsideArea: v === 'outside',
           caption: { key: 'caption.stationChime' },
           captionSeq: (s.value.captionSeq as number) + 1,
         };

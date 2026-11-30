@@ -2,6 +2,7 @@
 // 비용 측정: globalThis.__SANPO_UI_STATS__.minimap { draws, ms }(그리기 + 래스터 누적 — 실제 GPU 스크립트가 프레임당 평균을 낸다).
 import { useEffect, useRef } from 'preact/hooks';
 import type { UiBridge } from '../../api.ts';
+import { t } from '../i18n/t.ts';
 import { drawMap, type MapMarker } from './canvas-renderer.ts';
 import { createTileCache, type TileCache } from './tile-cache.ts';
 
@@ -105,6 +106,17 @@ export function Minimap(p: { bridge: UiBridge; rotate: boolean; idle: boolean })
           N
         </span>
       ) : null}
+      <OutsideBadge on={hud.outsideArea} />
     </div>
+  );
+}
+
+/** 상세 구역 밖 표식(그곳은 지도 타일도 거의 없다 — 빈 원이 고장처럼 보이지 않게, 12 §2.1). */
+function OutsideBadge(p: { on: boolean }) {
+  if (!p.on) return null;
+  return (
+    <span id="sanpo-minimap-outside" class="outside" role="status">
+      {t('hud.outsideArea')}
+    </span>
   );
 }
