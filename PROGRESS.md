@@ -1,17 +1,19 @@
 # PROGRESS
-Updated: 2026-11-30 (M12-T10 A2 파사드 부착물 production ✅ — 다음 태스크는 사용자 선택)
+Updated: 2026-11-30 (M12-T10 A2 파사드 부착물 production ✅, `pipeline current` KV 읽기 지연 대응 — 다음 태스크는 사용자 선택)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
 ## Current Task: 없음 — M12-T10 production 완료(2026-11-30, 아래 Recently Completed). 다음 태스크는 사용자 선택.
 - Done: M12-T10 코드(PR #68)·staging·production 모두 끝(기록 = docs/13 §8, M12.md T10).
 - In progress: 없음.
-- Next step (정확히 한 걸음): 사용자가 다음 태스크를 고른다 — ① B1 지붕 알베도 아틀라스(아래 다음 후보) ② `pipeline current` KV 읽기 지연 대응(publish 직후 약 2분 `is not published` — docs/13 §8 production M12-T10) ③ T10 GPU 추가 절감(ADR-0113 Consequences). 롤백 = `pnpm pipeline current --env prod --build-id 20261128-c87b196-8d96b9f4`.
+- Next step (정확히 한 걸음): 사용자가 다음 태스크를 고른다 — ① B1 지붕 알베도 아틀라스(아래 다음 후보) ② T10 GPU 추가 절감(ADR-0113 Consequences). 롤백 = `pnpm pipeline current --env prod --build-id 20261128-c87b196-8d96b9f4`.
 - 다음 후보(서버 요청 증가 0 원칙): B1 지붕 알베도 아틀라스(PLATEAU 지붕 텍스처 0.25 m/px → 셀 섹션, L0 셀당 +0.1 MB(+12%)). 기존 과제: 근경 반경 축소(ADR-0039), 포토 DOF 첫 켜기 지연. T10 GPU를 더 줄일 곳 = ADR-0113 Consequences.
 - ⚠️ 로컬 빌드 `20261018-82db354-aa09c5ca`에 landcover를 설치해 시험함(world.json 수정) — 배포는 새 빌드로만(같은 id 재게시 금지). 중간 빌드 `20261128-126582c-8d96b9f4`(T09 해시 상관 그대로)는 로컬에만 — 배포 금지.
 - Blockers: 🔶 측량법 제30조 사용 승인 — **2026-11-27 온라인 신청 완료**(원스톱 서비스 「申請を受け付けました」, 신청 ID는 메일) → 심사 7–14 영업일, 2주 넘게 회신 없으면 원스톱 페이지의 연락처 메일 → 승인 메일의 承認番号·표시 문구를 받으면 상시 출처 줄(`apps/game/src/credits.ts`)·지도·크레딧·ATTRIBUTION에 추가 + 배포 + 성과 제출(URL 메일). 신청 내용·실제 선택값 = `docs/legal/gsi-30/README.md` §신청 기록. 신청 뒤 GSI 로그인 ID 변경·삭제 금지. ODPT 키 없음.
 - ⚠️ 발견(2026-11-26): ① 원경 지형 미표시 → M12-T02에서 수정. ② ✅ M12-T08에서 수정 — 상공(300 m+)에서 군중 처음 채우기가 끝나지 않았다(`crowd-sim.ts` spawnCandidate `halfExtents.y = 150` — 플레이어 높이 기준) → 항공 골든뷰 ready 안 됨·원경 군중 0. ③ 골든 ready가 HLOD 도착 전에 나는 경우가 있다(aerial-shinjuku-400m 1회 원경 0).
 
 ## Recently Completed
+- `pipeline current` KV 읽기 지연 대응(2026-11-30, 브랜치 `claude/pipeline-current-kv-lag`, ADR-0026 Amendment 1): T09·T10 production 첫 전환 실패(`is not published`)의 원인은 publish 직후 REST로 읽은 `BUILDS:v1`이 약 2분 옛 목록이었던 것.
+  → 목록에 없으면 `BUILD_FILES:<id>`(publish가 검증 뒤 목록보다 먼저 쓰는 키, 경로 ≥ 1)로 확인해 경고와 함께 전환, 없거나 비었거나 깨졌으면 그대로 거부(`tools/pipeline/test/current.test.ts` 3개).
 - M12-T10 A2 파사드 부착물(2026-11-29–30, PR #68, ADR-0113) — production ✅(2026-11-30, 사용자 승인): 벽 실외기(지면 받침·층 바닥 브래킷 — 창 아래)·배관 커버·선홈통 = 파이프라인 배치(props.inst 19–21, core `facadeFloors` = 셰이더 층 격자, 비상계단 변·벽 앞 막힘·보도 제외, 별도 예산 4,000) → 렌더 `attach/` 종류별 풀(셀 컬링 채우기·precompileLate 뒤 보임),
   맨션 발코니 빨래·이불(낮·마른 날, 셰이더 끝 실제 분기). 빌드 `20261129-cf653e0-8d96b9f4` validate 0, L0 +1.1 %, 골든 9뷰 `docs/screenshots/M12/T10/`, GPU +0.23–0.33 ms ⚠️(M12.md T10 Result). 서버 요청 수 불변.
   배포: staging(11-30) 골든 11뷰 → production(11-30) 코드 Deploy 승인(사용자) → prod publish 511파일 423.2 MB 77.1 s(불일치 0) → current 전환(publish 직후 KV 목록이 약 2분 옛 값 → 보인 뒤 재실행 573 ms, API 반영 ≈ 1분) → earthaimap.com 골든 6뷰 콘솔 오류 0·부착물 수 = staging과 같음·첫 로드 26.86 MB·첫 표시 9.9–11.1 s(docs/13 §8). R2 = dev 7빌드·prod 5빌드 ≈ 4.9 GB.
