@@ -1,5 +1,5 @@
 # PROGRESS
-Updated: 2026-11-30 (M12-T10 A2 파사드 부착물 production ✅, `pipeline current` KV 읽기 지연 대응 — 다음 태스크는 사용자 선택)
+Updated: 2026-11-30 (M12-T10 A2 파사드 부착물 production ✅, `pipeline current` KV 읽기 지연 대응, Deploy supersede 경쟁 수정 — 다음 태스크는 사용자 선택)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
 ## Current Task: 없음 — M12-T10 production 완료(2026-11-30, 아래 Recently Completed). 다음 태스크는 사용자 선택.
@@ -12,6 +12,8 @@ Updated: 2026-11-30 (M12-T10 A2 파사드 부착물 production ✅, `pipeline cu
 - ⚠️ 발견(2026-11-26): ① 원경 지형 미표시 → M12-T02에서 수정. ② ✅ M12-T08에서 수정 — 상공(300 m+)에서 군중 처음 채우기가 끝나지 않았다(`crowd-sim.ts` spawnCandidate `halfExtents.y = 150` — 플레이어 높이 기준) → 항공 골든뷰 ready 안 됨·원경 군중 0. ③ 골든 ready가 HLOD 도착 전에 나는 경우가 있다(aerial-shinjuku-400m 1회 원경 0).
 
 ## Recently Completed
+- Deploy supersede 경쟁 수정(2026-11-30, 브랜치 `claude/deploy-supersede-race`, ADR-0103 Amendment 1): 34초 간격 머지 두 개(#76·#74)에서 staging 중이던 옛 실행이 나중에 승인 게이트·`deploy-production` 그룹을 잡아 최신 실행의 production이 pending에 묶였다(손으로 취소).
+  → `supersede`가 끝나지 않은 옛 main 실행을 모두 취소(production 배포 중만 유지, main 실행에서만) + staging 끝 `latest` 확인으로 밀린 실행은 production 건너뜀. 가짜 gh로 분기 7가지·실제 API 읽기 모의 실행(취소는 가로챔)으로 확인.
 - `pipeline current` KV 읽기 지연 대응(2026-11-30, 브랜치 `claude/pipeline-current-kv-lag`, ADR-0026 Amendment 1): T09·T10 production 첫 전환 실패(`is not published`)의 원인은 publish 직후 REST로 읽은 `BUILDS:v1`이 약 2분 옛 목록이었던 것.
   → 목록에 없으면 `BUILD_FILES:<id>`(publish가 검증 뒤 목록보다 먼저 쓰는 키, 경로 ≥ 1)로 확인해 경고와 함께 전환, 없거나 비었거나 깨졌으면 그대로 거부(`tools/pipeline/test/current.test.ts` 3개).
 - M12-T10 A2 파사드 부착물(2026-11-29–30, PR #68, ADR-0113) — production ✅(2026-11-30, 사용자 승인): 벽 실외기(지면 받침·층 바닥 브래킷 — 창 아래)·배관 커버·선홈통 = 파이프라인 배치(props.inst 19–21, core `facadeFloors` = 셰이더 층 격자, 비상계단 변·벽 앞 막힘·보도 제외, 별도 예산 4,000) → 렌더 `attach/` 종류별 풀(셀 컬링 채우기·precompileLate 뒤 보임),
