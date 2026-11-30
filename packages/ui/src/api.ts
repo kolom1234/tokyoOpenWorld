@@ -99,6 +99,8 @@ export interface HudModel {
   /** 효과음 자막(M11-T04 — 12 §6): 게임이 중요 효과음을 낼 때마다 seq 증가, 표시는 설정 captions일 때만. */
   caption: Msg | null;
   captionSeq: number;
+  /** posWF가 상세 구역(L0 셀이 있는 곳) 밖 — 원경 단순 모델만 있는 곳. 미니맵에 표식(12 §2.1). */
+  outsideArea: boolean;
 }
 
 export type PoiCategory = 'landmark' | 'street' | 'park' | 'shrine' | 'view';

@@ -17,9 +17,10 @@ import {
   type UiHandle,
 } from '@sanpo/ui';
 import type { WorldView } from '../world-view.ts';
+import { createAreaEdge, detailAreaOf } from './area-edge.ts';
 import { createCommands, startPoints, travelToPos } from './commands.ts';
 import { loadCredits } from './credits.ts';
-import { hudStateOf, topPrompt } from './hud-state.ts';
+import { hudStateOf, pushNotice, topPrompt } from './hud-state.ts';
 import { INITIAL_LOADING, isEndStage, loadingOfBoot } from './loading.ts';
 import { createMapSource, worldToMerc } from './map-source.ts';
 import { createPause } from './pause.ts';
@@ -52,8 +53,8 @@ export interface Shell {
   readonly settings: Signal<SettingsModel>;
   /** createWorldView 직후: 설정 적용·HUD·열기 단축키 배선. 반환 = 등록할 시스템. */
   attach(world: WorldView): GameSystem[];
-  /** 월드 로드 뒤: 빌드 루트(지도 global/map.pmtiles·크레딧). */
-  setWorld(baseUrl: string, buildId: string): void;
+  /** 월드 로드 뒤: 빌드 루트(지도 global/map.pmtiles·크레딧), 상세 구역 판정용 cells.idx(L0 셀 — shell/area-edge). */
+  setWorld(baseUrl: string, buildId: string, cells?: ReadonlyMap<CellKey, unknown>): void;
   /** setWorld로 받은 빌드 id(오류 보고 — M11-T03), 전에는 null. */
   readonly buildId: string | null;
   readonly travel: TravelState;
@@ -82,9 +83,10 @@ const EMPTY_HUD: HudModel = {
   posWF: { x: 0, y: 0, z: 0 },
   yawRad: 0,
   gamepad: false,
+  outsideArea: false,
 };
 
-function hudOf(doc: Document, w: WorldView, groundS: number, places: PlaceIndex): HudModel {
+function hudOf(doc: Document, w: WorldView, groundS: number, places: PlaceIndex, outside: boolean): HudModel {
   const s = hudStateOf(doc);
   const t = w.traversal;
   const p = t.player.posWF;
@@ -108,6 +110,7 @@ function hudOf(doc: Document, w: WorldView, groundS: number, places: PlaceIndex)
     posWF: { x: p.x, y: p.y, z: p.z },
     yawRad: t.player.yawRad,
     gamepad: w.input.gamepadConnected,
+    outsideArea: outside,
   };
 }
 
@@ -136,17 +139,34 @@ function watchPlaces(w: WorldView, places: PlaceIndex): true {
 }
 
 /** HUD 시그널을 10 Hz로(바뀐 값만) + 로딩 단계 + 열기 단축키(지도·포토·일시정지). */
-function hudSystem(doc: Document, w: WorldView, shell: Shell, hud: Signal<HudModel>): GameSystem {
+/** setWorld로 받은 월드 정보(크레딧·오류 보고·상세 구역 판정). */
+interface LoadedRefs {
+  buildId: string | null;
+  base: string | null;
+  /** 이 위치(WF m)에 상세(L0) 셀이 있는가 — setWorld 전에는 null(구역 밖 안내 없음). */
+  detailAt: ((x: number, z: number) => boolean) | null;
+}
+
+function hudSystem(
+  doc: Document,
+  w: WorldView,
+  shell: Shell,
+  hud: Signal<HudModel>,
+  detailAt: () => LoadedRefs['detailAt'],
+): GameSystem {
   let acc = HUD_INTERVAL_S;
   let groundS = 0;
   let prevTop = '';
   let sig = '';
   const places = createPlaceIndex();
+  const edge = createAreaEdge();
+  let clockMs = 0;
   let watching = false;
   return {
     id: 'shell.hud',
     phase: 96,
     update(f) {
+      clockMs += f.dtReal * 1000;
       groundS = w.traversal.hud.groundLoading ? groundS + f.dtReal : 0;
       if (!watching && w.wiring && w.streaming) watching = watchPlaces(w, places);
       const p = w.traversal.player.posWF;
@@ -168,7 +188,10 @@ function hudSystem(doc: Document, w: WorldView, shell: Shell, hud: Signal<HudMod
       acc += f.dtReal;
       if (acc < HUD_INTERVAL_S) return;
       acc = 0;
-      const h = hudOf(doc, w, groundS, places);
+      // 상세 구역 밖(L0 셀 없음 — 원경 단순 모델만): 나가는 순간 알림 1번, 밖에 있는 동안 미니맵 표식(shell/area-edge).
+      const outside = detailAt()?.(p.x, p.z) === false;
+      if (edge.update(outside, clockMs)) pushNotice(doc, { key: 'hud.notice.outsideArea' });
+      const h = hudOf(doc, w, groundS, places, outside);
       // 위치·시각은 매번 바뀐다 — 미니맵용 0.1 m·0.01 rad·1분 단위만 비교(움직이면 10 Hz, 멈추면 갱신 없음).
       const key = JSON.stringify({
         ...h,
@@ -222,9 +245,15 @@ function createParts(doc: Document, settings: Signal<SettingsModel>, world: () =
 }
 
 /** attach 때 등록하는 시스템(HUD·빠른 이동 발견·명소 발견). */
-function systemsOf(doc: Document, w: WorldView, shell: Shell, hud: Signal<HudModel>): GameSystem[] {
+function systemsOf(
+  doc: Document,
+  w: WorldView,
+  shell: Shell,
+  hud: Signal<HudModel>,
+  detailAt: () => LoadedRefs['detailAt'],
+): GameSystem[] {
   return [
-    hudSystem(doc, w, shell, hud),
+    hudSystem(doc, w, shell, hud, detailAt),
     shell.travel.system(() => w.traversal.player.posWF),
     shell.discovery.system({
       player: () => w.traversal.player.posWF,
@@ -257,7 +286,7 @@ export function createShell(doc: Document, root: HTMLElement, opts: ShellOptions
     signal(false),
   );
   void save.init();
-  const loaded = { buildId: null as string | null, base: null as string | null };
+  const loaded: LoadedRefs = { buildId: null, base: null, detailAt: null };
   const bridge: UiBridge = {
     hud,
     loading,
@@ -290,10 +319,10 @@ export function createShell(doc: Document, root: HTMLElement, opts: ShellOptions
       world = w;
       offs.push(settingsEffect(w, settings, opts), pause.autoPause(ui, opts.menus));
       const extra = store ? [autosaveSystem(w, parts, store, () => ui.screen.peek() === 'hud')] : [];
-      return [...systemsOf(doc, w, shell, hud), ...extra];
+      return [...systemsOf(doc, w, shell, hud, () => loaded.detailAt), ...extra];
     },
-    setWorld(baseUrl, id) {
-      Object.assign(loaded, { buildId: id, base: baseUrl });
+    setWorld(baseUrl, id, cells) {
+      Object.assign(loaded, { buildId: id, base: baseUrl, detailAt: cells ? detailAreaOf(cells) : null });
       map.setBase(baseUrl);
     },
     dispose() {

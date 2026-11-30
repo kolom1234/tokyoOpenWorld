@@ -36,6 +36,7 @@ export const MOCK_HUD: HudModel = {
   posWF: { x: 0, y: 15, z: 0 },
   yawRad: 0,
   gamepad: false,
+  outsideArea: false,
 };
 
 const MOCK_CREDITS: CreditsModel = {

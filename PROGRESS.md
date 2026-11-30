@@ -1,5 +1,5 @@
 # PROGRESS
-Updated: 2026-11-30 (M12-T10 A2 파사드 부착물 production ✅, `pipeline current` KV 읽기 지연 대응, Deploy supersede 경쟁 수정 — 다음 태스크는 사용자 선택)
+Updated: 2026-11-30 (M12-T10 A2 파사드 부착물 production ✅, 의존성 배포 ✅, 상세 구역 밖 안내(브랜치 `claude/out-of-area-notice` — production은 Deploy 승인 뒤) — 다음 태스크는 사용자 선택)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
 ## Current Task: 없음 — M12-T10 production 완료(2026-11-30, 아래 Recently Completed). 다음 태스크는 사용자 선택.
@@ -12,6 +12,10 @@ Updated: 2026-11-30 (M12-T10 A2 파사드 부착물 production ✅, `pipeline cu
 - ⚠️ 발견(2026-11-26): ① 원경 지형 미표시 → M12-T02에서 수정. ② ✅ M12-T08에서 수정 — 상공(300 m+)에서 군중 처음 채우기가 끝나지 않았다(`crowd-sim.ts` spawnCandidate `halfExtents.y = 150` — 플레이어 높이 기준) → 항공 골든뷰 ready 안 됨·원경 군중 0. ③ 골든 ready가 HLOD 도착 전에 나는 경우가 있다(aerial-shinjuku-400m 1회 원경 0).
 
 ## Recently Completed
+- 상세 구역 밖 안내(2026-11-30, 브랜치 `claude/out-of-area-notice`): 사용자가 earthaimap.com에서 MVP 구역 밖(원경 HLOD — 64 m 격자 블록 매스, ADR-0024)을 가까이 보고 "복붙한 건물"로 오인 → 사용자 결정 = 안내만(카메라 제한 없음).
+  게임 `shell/area-edge`: 위치(걷기 = 몸, freecam = 카메라)에 cells.idx L0 셀이 없으면 HUD `outsideArea` → 미니맵 표식, 나가는 순간 알림 1번(쿨다운 30 s). 문구 ko·ja·en(UI 배율 150 %·1024 폭에서 도움말과 안 겹치게 짧게 — e2e `ui-scale` 변형 추가).
+  확인: 단위 테스트 3개, 로컬 dev freecam 안 → 밖 → 안 → 밖(쿨다운) DOM·스크린샷, 150 % 영어·일본어 미니맵 표식이 원 안.
+- 의존성 production 배포(2026-11-30, 사용자 승인 — Deploy #56 = acc29ba: #74 Dependabot 5건 + #75–#77): 새 supersede가 대기 중이던 Deploy #55를 자동 취소(첫 실제 동작). earthaimap.com 확인 = 운전 6개(0→100 km/h 12.8 s·제동 17.7/27.0 m·자전거 23.4 km/h·보행자 접촉 0)·역 계단 걷기·골든 2뷰·부트(26.9–28.0 MB, 9.8–12.5 s)·한국어 UI 글꼴(Noto Sans KR) 모두 통과.
 - Deploy supersede 경쟁 수정(2026-11-30, 브랜치 `claude/deploy-supersede-race`, ADR-0103 Amendment 1): 34초 간격 머지 두 개(#76·#74)에서 staging 중이던 옛 실행이 나중에 승인 게이트·`deploy-production` 그룹을 잡아 최신 실행의 production이 pending에 묶였다(손으로 취소).
   → `supersede`가 끝나지 않은 옛 main 실행을 모두 취소(production 배포 중만 유지, main 실행에서만) + staging 끝 `latest` 확인으로 밀린 실행은 production 건너뜀. 가짜 gh로 분기 7가지·실제 API 읽기 모의 실행(취소는 가로챔)으로 확인.
 - `pipeline current` KV 읽기 지연 대응(2026-11-30, 브랜치 `claude/pipeline-current-kv-lag`, ADR-0026 Amendment 1): T09·T10 production 첫 전환 실패(`is not published`)의 원인은 publish 직후 REST로 읽은 `BUILDS:v1`이 약 2분 옛 목록이었던 것.
@@ -56,6 +60,7 @@ Updated: 2026-11-30 (M12-T10 A2 파사드 부착물 production ✅, `pipeline cu
 - [markings] 스크램블 외 OSM만 있는 횡단(≈ 950)의 ≤ 0.5 m 검증·보정(고해상도 정사영상 필요, ADR-0058).
 
 ## Known Issues
+- [ui] (2026-11-30 발견) 걷기 모드의 긴 알림은 UI 배율 150 %·폭 1024에서 가운데 512 px 두 줄이 되어 왼쪽 아래 도움말(ja 오른쪽 끝 290 px)과 겹칠 수 있다(예: 카셰어 `hud.notice.carNoCurb` ja — e2e 변형은 짧은 알림만). 알림 위치·폭 규칙을 도움말 폭에 맞추는 수정 필요.
 - [network] (2026-11-08) 서울 회선에서 earthaimap.com·staging이 LAX PoP로 라우팅 — 캐시 HIT도 0.12 MB/s, 첫 로드 26 MB면 첫 화면까지 수 분(같은 시각 speed.cloudflare.com ICN 18.8 MB/s, 10-31엔 HKG). 배포 회귀 아님. 대응 후보: 다른 회선·시간대 재측정 → 지속되면 첫 로드 축소(셀·텍스처 지연 로드), Cloudflare 플랜(Pro)·Argo 검토, ADR-0105(R2 커스텀 도메인)는 PoP 문제를 못 푼다.
 - [launch] 배포·새 빌드 직후 엣지 캐시가 비어 첫 방문이 느리다(공개 URL 14.9–33 s, HIT 뒤 8.5–12.1 s). 대안: publish 뒤 공개 URL로 셀·공유 에셋을 한 번 GET(가까운 PoP만 데워짐)·R2 커스텀 도메인 CDN(§5). 첫 표시는 셰이더 컴파일(노트북 발열 시 7.7–8.9 s)이 대부분.
 - [render] 숨겨진 탭·크기 0 캔버스에서 선컴파일하면 SSR 블러 텍스처(1×1, mip 5)로 비동기 파이프라인 생성 오류 1건(실제 창에서는 없음) — 캔버스 크기 0이면 선컴파일을 늦추거나 SSR 최소 크기 검토.
