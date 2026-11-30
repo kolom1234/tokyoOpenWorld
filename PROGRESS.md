@@ -1,12 +1,13 @@
 # PROGRESS
-Updated: 2026-11-30 (M12-T10 A2 파사드 부착물 — 브랜치 `claude/m12-t10-attachments`)
+Updated: 2026-11-30 (M12-T10 A2 파사드 부착물 — staging ✅, production 승인 대기, 기록 브랜치 `claude/m12-t10-release`)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1 ✅ production(2026-11-30). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
 ## Current Task: M12-T10 파사드 부착물(A2, ADR-0113) — 코드 PR(옛 월드와 호환) → 병합·staging Deploy 뒤 staging 월드 publish·골든 → production은 사용자 승인(코드 Deploy 먼저, 그다음 prod 월드 publish·current).
 - Done: 벽 실외기(지면 받침·층 바닥 브래킷 — 창 아래)·배관 커버·선홈통 = 파이프라인 배치(props.inst 19–21, core `facadeFloors` = 셰이더 층 격자, 비상계단 변·벽 앞 막힘·보도 제외, 별도 예산 4,000) → 렌더 `attach/` 종류별 풀(셀 컬링 채우기·precompileLate 뒤 보임),
   맨션 발코니 빨래·이불(낮·마른 날, 셰이더 끝 실제 분기). 로컬 빌드 `20261129-cf653e0-8d96b9f4` validate 0, L0 +1.1 %, 골든 9뷰 `docs/screenshots/M12/T10/`, GPU +0.23–0.33 ms ⚠️(M12.md T10 Result).
-- In progress: PR(auto-merge) → main → staging Deploy.
-- Next step (정확히 한 걸음): staging Deploy가 이 코드로 끝나면 `pnpm pipeline publish --build-id 20261129-cf653e0-8d96b9f4 --env dev --set-current --verify-url https://staging.earthaimap.com/world` → staging 골든(attach 3뷰 + 항공·서신주쿠·스크램블 밤) → 사용자에게 production 승인 요청(롤백 = `pnpm pipeline current --env prod --build-id 20261128-c87b196-8d96b9f4`).
+  staging(2026-11-30): PR #68 병합(ba51278) → staging Deploy → publish 511파일 423.2 MB 78.6 s(불일치 0) → 골든 11뷰 콘솔 오류 0·부착물 수 = 로컬과 같음·첫 로드 26.9 MB·첫 표시 9.95–12.0 s(docs/13 §8 — 이날 회선이 느려 뷰 ready ≈ 35 s, production도 같음).
+- In progress: production 승인 대기 — GitHub Deploy run 46296790122(ba51278)의 `production` 잡. 기록은 브랜치 `claude/m12-t10-release`(PR은 production 뒤 — 먼저 main에 병합하면 supersede가 대기 중 Deploy를 취소).
+- Next step (정확히 한 걸음): 사용자가 Deploy `production` 승인 → earthaimap.com 번들에 `_iatt` 확인 → (사용자 확인 뒤) `pnpm pipeline publish --build-id 20261129-cf653e0-8d96b9f4 --env prod --verify-url https://earthaimap.com/world` → `pnpm pipeline current --env prod --build-id 20261129-cf653e0-8d96b9f4` → earthaimap.com 골든(attach 3뷰 + 항공·서신주쿠·스크램블 밤) + boot → docs/13 §8 production 기록 → PR. 롤백 = `pnpm pipeline current --env prod --build-id 20261128-c87b196-8d96b9f4`.
 - 다음 후보(서버 요청 증가 0 원칙): B1 지붕 알베도 아틀라스(PLATEAU 지붕 텍스처 0.25 m/px → 셀 섹션, L0 셀당 +0.1 MB(+12%)). 기존 과제: 근경 반경 축소(ADR-0039), 포토 DOF 첫 켜기 지연. T10 GPU를 더 줄일 곳 = ADR-0113 Consequences.
 - ⚠️ 로컬 빌드 `20261018-82db354-aa09c5ca`에 landcover를 설치해 시험함(world.json 수정) — 배포는 새 빌드로만(같은 id 재게시 금지). 중간 빌드 `20261128-126582c-8d96b9f4`(T09 해시 상관 그대로)는 로컬에만 — 배포 금지.
 - Blockers: 🔶 측량법 제30조 사용 승인 — **2026-11-27 온라인 신청 완료**(원스톱 서비스 「申請を受け付けました」, 신청 ID는 메일) → 심사 7–14 영업일, 2주 넘게 회신 없으면 원스톱 페이지의 연락처 메일 → 승인 메일의 承認番号·표시 문구를 받으면 상시 출처 줄(`apps/game/src/credits.ts`)·지도·크레딧·ATTRIBUTION에 추가 + 배포 + 성과 제출(URL 메일). 신청 내용·실제 선택값 = `docs/legal/gsi-30/README.md` §신청 기록. 신청 뒤 GSI 로그인 ID 변경·삭제 금지. ODPT 키 없음.
