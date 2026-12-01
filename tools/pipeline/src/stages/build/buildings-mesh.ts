@@ -1,11 +1,14 @@
 // buildings.mesh 섹션 + meta.buildings: 건물 면 삼각분할(평면 법선) → u16 양자화(균일 스케일) → glb. see docs/04-data-pipeline.md §4.4-2, docs/05-tile-format.md §4
 // 벽 UV0 = (면 시작점부터 수평 거리, 건물 바닥부터 높이), TEXCOORD_1 = (면 폭, 건물 높이), `_FACADE` = facade-params(M03-T04).
+import { packCellKey } from '@sanpo/core';
 import type { MetaBuilding, Vec3Tuple } from '@sanpo/tile-format';
 import { MeshoptEncoder } from 'meshoptimizer';
 import { encodeGlb } from '../../lib/gltf.ts';
 import { triangulateRings, type Vec3 } from '../../lib/triangulate.ts';
 import type { BuildingRecord, SurfaceKind } from '../../readers/plateau/types.ts';
-import { facadeParams } from './facade-params.ts';
+import { CELL_SIZE_M } from './dem-window.ts';
+import { FACADE_FLAG, facadeParams } from './facade-params.ts';
+import { isRoofPhoto } from './roof-photos.ts';
 import { remapVertices } from './terrain-mesh.ts';
 import { coplanarWithAny, type WallSpan, wallSpans } from './wall-planes.ts';
 
@@ -205,10 +208,12 @@ export async function buildBuildings(
   /** 렌더에는 넣고 충돌에서 뺄 s.idx 구간(선로 위 건물, M07-T04). */
   const noCol: [number, number][] = [];
   let tris = 0;
+  const key = packCellKey(0, Math.round(originWF[0] / CELL_SIZE_M), Math.round(originWF[2] / CELL_SIZE_M));
   for (const [i, b] of sorted.entries()) {
     const h = heightOf(b);
     meta.push(metaOf(b, h));
     const facade = facadeParams({ id: b.gmlId, usage: b.usage, heightM: h, floors: floorsOf(b, h) });
+    if (isRoofPhoto(b.gmlId, key)) facade[3] |= FACADE_FLAG.roofPhoto; // 지붕 사진 지도(M12-T11) — L0만
     const ctx: BuildingCtx = { index: i, facade, baseY: minY(b) - originWF[1], heightM: h };
     const col = !colliderSkip.has(b.gmlId);
     if (renderSkip.has(b.gmlId)) {

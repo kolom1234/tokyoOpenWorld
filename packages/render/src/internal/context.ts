@@ -28,6 +28,7 @@ import { createQualityManager, type QualityManager } from './quality.ts';
 import { type CompileScope, routeCompileToScenePass } from './renderer/compile-scope.ts';
 import { createGpuTimer, type GpuTimer } from './renderer/gpu-timer.ts';
 import { initRenderer } from './renderer/init.ts';
+import { createRoofMaps, type RoofMaps } from './roofs/roof-maps.ts';
 import { type Avatar, createAvatar } from './scene/avatar.ts';
 import { type CellSet, createCellSet } from './scene/cell-node.ts';
 import { createHlodSwitch, type HlodSwitch } from './scene/hlod-switch.ts';
@@ -85,6 +86,8 @@ export interface RenderContext {
   readonly signMaterials: Material[];
   /** 파사드 부착물(prop 루트, M12-T10) — precompileLate 뒤 보인다. */
   readonly attach: AttachField;
+  /** 지붕 사진 지도 배열(M12-T11) — 셀 roofs.map → 층, 건물 메시 userData.roofMap. */
+  readonly roofs: RoofMaps;
   readonly atmosphere: AtmosphereRig;
   readonly env: EnvProbe;
   /** 전역 환경 유니폼(젖음 등, 07 §3). */
@@ -317,6 +320,7 @@ export async function createRenderContext(deps: RenderDeps): Promise<RenderConte
   const library = createMaterialLibrary(cfg.basisPath);
   const envUniforms = createEnvUniforms();
   const materials = createMaterialRegistry(library, envUniforms, cfg.facade);
+  const roofs = createRoofMaps(renderer, cfg.basisPath, log);
   const [hlod, view] = [createHlodSwitch(), createRenderView(cfg, deps.bus, log)];
   renderer.toneMappingExposure = cfg.exposure;
   // 하드웨어 = 후처리 + 환경 프로브 + 그림자, 소프트웨어(SwiftShader — CI) = 직접 렌더 + 하늘 배경(ADR-0028). `debugForcePost` = CI 정지 떨림 e2e.
@@ -348,7 +352,8 @@ export async function createRenderContext(deps: RenderDeps): Promise<RenderConte
     materials,
     view,
     hlod,
-    cells: createCellSet(materials, graph.roots, hlod),
+    cells: createCellSet(materials, graph.roots, hlod, roofs),
+    roofs,
     ...actors,
     ...late,
     atmosphere,

@@ -26,7 +26,7 @@ export type V3 = TslNode<'vec3'>;
 export const FACADE_CLASS = { office: 0, mansion: 1, house: 2, commercial: 3, public: 4, industrial: 5 } as const;
 export const FACADE_CLASS_COUNT = 6;
 /** L0 `_FACADE.flags`. */
-export const FACADE_FLAG = { retail: 1, curtainWall: 2 } as const;
+export const FACADE_FLAG = { retail: 1, curtainWall: 2, roofPhoto: 4 } as const;
 
 /**
  * 클래스별 기본값 (x 층고 m, y 베이 폭 m, z 창 폭 비, w 창 높이 비) — 07 §5: 오피스 3.8/1.8, 주거 2.9, 맨션 베이 3.0, 주택 1.8(창 드문드문).
@@ -60,6 +60,8 @@ export interface FacadeInputs {
   seed: F;
   retail: B;
   curtain: B;
+  /** 지붕이 셀 roofs.map 사진 지도에 있음(M12-T11 — 파이프라인 buildings-mesh가 L0에서만 켠다). */
+  roofPhoto: B;
   isRoof: B;
   u: F;
   v: F;
@@ -85,6 +87,7 @@ export function facadeInputs(): FacadeInputs {
     seed: flags.div(16).floor(),
     retail: bit(flags, FACADE_FLAG.retail),
     curtain: bit(flags, FACADE_FLAG.curtainWall),
+    roofPhoto: bit(flags, FACADE_FLAG.roofPhoto),
     isRoof: normalWorld.y.abs().greaterThan(0.7),
     u: uv0.x,
     v: uv0.y,

@@ -62,6 +62,7 @@ function statsOf(ctx: RenderContext): RenderStats {
     trees: ctx.trees.stats(),
     signs: ctx.signs.stats(),
     attach: ctx.attach.stats(),
+    roofs: ctx.roofs.stats(),
     crowd: { ...ctx.crowd.stats(), far: ctx.farCrowd.stats() },
     vehicles: ctx.vehicles.stats(),
     trains: ctx.trains.stats(),

@@ -67,6 +67,7 @@ function syncProps(ctx: RenderContext, rebased: boolean): boolean {
   ctx.players.update(o);
   const vehicles = cars || trains || ctx.players.count > 0;
   ctx.farCrowd.update(camera, o, performance.now() / 1000);
+  ctx.roofs.update(scratchCam); // 지붕 사진 지도 층 배정·설치(M12-T11) — 그림자·인스턴스와 무관
   return ctx.trees.update(scratchCam, o, rebased) || props || signs || attach || crowd || vehicles;
 }
 
@@ -111,7 +112,7 @@ function finishCapture(ctx: RenderContext): void {
 }
 
 export function createFrameSystems(ctx: RenderContext): { prep: GameSystem; draw: GameSystem } {
-  const { renderer, view, cells, library, hlod, counters } = ctx;
+  const { renderer, view, cells, hlod, counters } = ctx;
   const moved = createMotionProbe(view.camera);
   let sceneVersion = -1;
   const prep: GameSystem = {
@@ -125,7 +126,7 @@ export function createFrameSystems(ctx: RenderContext): { prep: GameSystem; draw
         ctx.atmosphere.setOrigin(origin);
         rebased = true;
       });
-      library.setOrigin(view.renderOriginWF);
+      ctx.library.setOrigin(view.renderOriginWF);
       if (syncProps(ctx, rebased)) counters.sceneVersion++;
       ctx.avatar.update(f.dtReal, view.renderOriginWF);
       syncWeather(ctx, f.dtReal, rebased);
@@ -149,26 +150,30 @@ export function createFrameSystems(ctx: RenderContext): { prep: GameSystem; draw
       ctx.gpuTimer.afterFrame();
       counters.frames++;
     },
-    dispose() {
-      cells.dispose();
-      ctx.props.dispose();
-      ctx.trees.dispose();
-      ctx.signs.dispose();
-      ctx.attach.dispose();
-      ctx.crowd.dispose();
-      ctx.vehicles.dispose();
-      ctx.players.dispose();
-      ctx.trains.dispose();
-      ctx.avatar.dispose();
-      ctx.quality.dispose();
-      ctx.post.dispose();
-      ctx.env.dispose();
-      ctx.shadows?.dispose();
-      ctx.atmosphere.dispose();
-      ctx.materials.dispose();
-      library.dispose();
-      renderer.dispose();
-    },
+    dispose: () => disposeContext(ctx),
   };
   return { prep, draw };
+}
+
+/** 렌더 컨텍스트 전체 해제(셀 → 필드 → 후처리 → 머티리얼 → 렌더러 순). */
+function disposeContext(ctx: RenderContext): void {
+  ctx.cells.dispose();
+  ctx.props.dispose();
+  ctx.trees.dispose();
+  ctx.signs.dispose();
+  ctx.attach.dispose();
+  ctx.roofs.dispose();
+  ctx.crowd.dispose();
+  ctx.vehicles.dispose();
+  ctx.players.dispose();
+  ctx.trains.dispose();
+  ctx.avatar.dispose();
+  ctx.quality.dispose();
+  ctx.post.dispose();
+  ctx.env.dispose();
+  ctx.shadows?.dispose();
+  ctx.atmosphere.dispose();
+  ctx.materials.dispose();
+  ctx.library.dispose();
+  ctx.renderer.dispose();
 }

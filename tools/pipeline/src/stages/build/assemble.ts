@@ -40,7 +40,7 @@ import {
   yRange,
 } from './assemble-util.ts';
 import { type Aabb, BUILDING_MATERIAL, buildBuildings, type SkyFn } from './buildings-mesh.ts';
-import { audioOf, encodeMeta, lightsOf } from './cell-extras.ts';
+import { encodeMeta, extraSections } from './cell-extras.ts';
 import { type CellBuildStats, cellStats } from './cell-stats.ts';
 import { buildCollision } from './collision.ts';
 import { encodeDecals } from './decals-mesh.ts';
@@ -63,6 +63,7 @@ import { type PropCellOutput, propsCell } from './props-cell.ts';
 import { trackBuildings } from './rail-buildings.ts';
 import { cutRailWalls, railCorridorOf } from './rail-walls.ts';
 import { buildRoads } from './roads-mesh.ts';
+import { loadRoofPhotos } from './roof-photos.ts';
 import { cellSky } from './sky-cell.ts';
 import { buildTerrainGeometry, encodeTerrainMesh, TERRAIN_MATERIAL } from './terrain-mesh.ts';
 
@@ -210,10 +211,7 @@ async function cellSections(input: CellBuildInput, p: CellParts): Promise<TkcSec
   const propSources = [...new Set([OSM_SOURCE, TERRAIN_SOURCE, ...roadSources(own), ...bld.sources])].sort();
   if (props?.inst) sections.push({ type: 'props.inst', sources: propSources, data: props.inst });
   if (props?.trees) sections.push({ type: 'trees.inst', sources: propSources, data: props.trees });
-  const lights = await lightsOf(input, p);
-  if (lights) sections.push({ type: 'lights.bin', sources: propSources, data: lights });
-  const audio = await audioOf(input, p);
-  if (audio) sections.push({ type: 'audio.json', sources: propSources, data: audio });
+  sections.push(...(await extraSections(input, p, propSources, bld.sources)));
   if (p.nav?.bytes) sections.push({ type: 'nav.bin', sources: propSources, data: p.nav.bytes });
   if (p.lanes?.bytes) sections.push({ type: 'lanes.bin', sources: [OSM_SOURCE, TERRAIN_SOURCE], data: p.lanes.bytes });
   if (col.data) {
@@ -346,6 +344,7 @@ export async function buildArea(input: AreaBuildInput): Promise<CellBuildStats[]
       join(outDir, '.work'),
     ));
   loadFacadeMeasures(join(input.normalizedDir, '..', 'derived'), log); // PLATEAU 텍스처 실측 → tintIdx(M12-T06)
+  loadRoofPhotos(join(input.normalizedDir, '..', 'derived'), log); // 지붕 사진 지도 → roofs.map·roofPhoto(M12-T11)
   const files = aroundReader(input.normalizedDir);
   const places = readPlaces(input.normalizedDir);
   rmSync(outDir, { recursive: true, force: true });
