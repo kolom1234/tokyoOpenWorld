@@ -4,6 +4,7 @@ import type { CellPayload, DecodedMesh, MeshSlot } from '@sanpo/tile-format';
 import { Box3, BufferAttribute, BufferGeometry, Group, Mesh, Sphere, Vector3, type Vector4 } from 'three/webgpu';
 import { createHlodFades } from '../materials/hlod.ts';
 import type { MaterialRegistry } from '../materials/registry.ts';
+import type { RoofMaps } from '../roofs/roof-maps.ts';
 import type { HlodSwitch } from './hlod-switch.ts';
 import { toRender } from './origin.ts';
 import { releaseRenderObjects } from './release.ts';
@@ -141,7 +142,10 @@ export function createCellNode(
       meshes.push(m);
       group.add(m);
       if (hlod) m.userData.hlodMaterialId = prim.materialId;
-      if (slot === 'buildings' && prim.materialId === 'facade_default') group.add(prepassTwin(m, materials));
+      if (slot === 'buildings' && prim.materialId === 'facade_default') {
+        m.userData.roofTarget = true; // 지붕 사진 지도 대상(M12-T11 — roofs.attach가 userData.roofMap을 단다)
+        group.add(prepassTwin(m, materials));
+      }
     }
     roots[SLOT_ROOT[slot]].add(group);
     groups.push(group);
@@ -190,6 +194,7 @@ export function createCellSet(
   materials: MaterialRegistry,
   roots: Readonly<Record<LayerRoot, Group>>,
   hlod?: HlodSwitch,
+  roofs?: RoofMaps,
 ): CellSet {
   const cells = new Map<CellKey, CellRenderNode>();
   const dithering = new Set<CellKey>();
@@ -197,6 +202,7 @@ export function createCellSet(
     const node = cells.get(key);
     if (node === undefined) return;
     if (node.hlodFades) hlod?.detach(key);
+    roofs?.detach(key);
     disposeCellNode(node);
     cells.delete(key);
     dithering.delete(key);
@@ -216,6 +222,12 @@ export function createCellSet(
       const node = createCellNode(p, materials, roots, origin);
       cells.set(p.key, node);
       if (node.hlodFades) hlod?.attach(p.key, node.hlodFades);
+      roofs?.attach(
+        p.key,
+        p.roofMap,
+        p.originWF,
+        node.meshes.filter((m) => m.userData.roofTarget === true),
+      );
     },
     remove,
     groupsOf: (key) => cells.get(key)?.groups ?? [],

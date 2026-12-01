@@ -13,6 +13,8 @@ export const FACADE_FLAG = {
   retail: 1,
   /** 유리 커튼월 위주(초고층 오피스) — 유리·반사는 M03-T05. */
   curtainWall: 2,
+  /** 지붕 면이 셀 roofs.map 지붕 사진 지도에 구워짐(M12-T11, ADR-0114) — buildings-mesh가 L0에서만 켠다(facadeParams는 켜지 않음). */
+  roofPhoto: 4,
 } as const;
 
 /** 건물 용도 코드(PLATEAU Building_usage, 建物利用現況) → 클래스. 없는 코드는 높이로 판단. */

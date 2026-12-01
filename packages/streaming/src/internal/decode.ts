@@ -10,6 +10,7 @@ import {
   parseHeightfield,
   parseLights,
   parseProps,
+  parseRoofMap,
   parseTrees,
   readTkc,
   type SectionType,
@@ -43,9 +44,10 @@ export const DEFAULT_SECTIONS: readonly SectionType[] = [
   'trees.inst',
   'lights.bin',
   'audio.json',
+  'roofs.map',
 ];
 
-/** 이 디코더가 아는 섹션. lights.bin = M09-T03, audio.json = M09-T04. */
+/** 이 디코더가 아는 섹션. lights.bin = M09-T03, audio.json = M09-T04, roofs.map = M12-T11. */
 export const DECODABLE: ReadonlySet<SectionType> = new Set([
   ...DEFAULT_SECTIONS,
   'collision.bin',
@@ -103,6 +105,10 @@ async function decodeSection(tkc: TkcReader, type: SectionType, out: CellPayload
     const lights = parseLights(raw.value);
     if (!lights.ok) return fail(lights.error.code, `${type}: ${lights.error.message}`);
     out.lights = lights.value;
+  } else if (type === 'roofs.map') {
+    const roof = parseRoofMap(raw.value);
+    if (!roof.ok) return fail(roof.error.code, `${type}: ${roof.error.message}`);
+    out.roofMap = roof.value;
   } else if (type === 'audio.json') {
     const a = parseAudioZones(raw.value);
     if (!a) return fail('corrupt', 'audio.json: shape');

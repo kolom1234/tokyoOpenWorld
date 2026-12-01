@@ -3,6 +3,7 @@
 import { FACADE_PALETTE, FACADE_WALL_CHOICES } from '@sanpo/core';
 import { float, hash, int, mix, normalize, normalWorld, select, uniformArray, vec2, vec3 } from 'three/tsl';
 import { Vector3 } from 'three/webgpu';
+import { roofPhoto } from '../../roofs/nodes.ts';
 import { MATERIAL_GROUPS, type MaterialGroup, type MaterialLibrary } from '../library.ts';
 import { type LayerSample, sampleLayer } from '../textured.ts';
 import type { B, F, FacadeInputs, I, V3 } from './grid.ts';
@@ -67,7 +68,9 @@ export function facadeWall(lib: MaterialLibrary, i: FacadeInputs): WallSample {
   const tWall = normalize(vec3(n.z, 0, n.x.negate()));
   const t = select(i.isRoof, vec3(1, 0, 0), tWall);
   const b = select(i.isRoof, vec3(0, 0, -1), vec3(0, 1, 0));
-  return { albedo: s.albedo.mul(tint), normalTS: s.normalTS, orm: s.orm, t, b };
+  // 지붕 사진(M12-T11, ADR-0114): 사진 지붕 건물의 위를 보는 면만 셀 지도 알베도(실제 분기) — 나머지는 절차 지붕·벽 그대로.
+  const photo = roofPhoto(uv0, i.roofPhoto.and(n.y.greaterThan(0.7)));
+  return { albedo: mix(s.albedo.mul(tint), photo.xyz, photo.w), normalTS: s.normalTS, orm: s.orm, t, b };
 }
 
 /** 벽 알베도 밝기 안정화: 아주 어두운 텍스처(검은 타일)가 건물 전체를 검게 만들지 않게 하한. */

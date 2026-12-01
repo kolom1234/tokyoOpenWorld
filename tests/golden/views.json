@@ -363,6 +363,42 @@
       "time": "2026-05-15T10:00:00+09:00",
       "weather": "clear",
       "seed": 1
+    },
+    {
+      "id": "roof-shibuya-station-250m",
+      "core": false,
+      "title": "지붕 사진: 시부야역 일대 상공 250 m(동남쪽에서)",
+      "purpose": "M12-T11 PLATEAU 사진 지붕(역·스크램블 스퀘어·히카리에) ↔ 절차 지붕 혼재, 셀 경계 이음새·검은 테두리",
+      "eyeWF": [260, 280, 330],
+      "lookWF": [-30, 30, -40],
+      "fovDeg": 60,
+      "time": "2026-05-15T11:00:00+09:00",
+      "weather": "clear",
+      "seed": 1
+    },
+    {
+      "id": "roof-shinjuku-station-250m",
+      "core": false,
+      "title": "지붕 사진: 신주쿠역 승강장·역 빌딩 상공 250 m",
+      "purpose": "M12-T11 역 상옥·승강장 지붕 사진, 선로 위 건물",
+      "eyeWF": [180, 290, -3150],
+      "lookWF": [-150, 40, -3480],
+      "fovDeg": 60,
+      "time": "2026-05-15T11:00:00+09:00",
+      "weather": "clear",
+      "seed": 1
+    },
+    {
+      "id": "roof-nishi-shinjuku-290m",
+      "core": false,
+      "title": "지붕 사진: 니시신주쿠 초고층 옥상 상공 290 m",
+      "purpose": "M12-T11 초고층 옥상(헬리포트·설비) 사진, 절차 옥상 설비와 겹침",
+      "eyeWF": [-600, 330, -3200],
+      "lookWF": [-1100, 150, -3650],
+      "fovDeg": 60,
+      "time": "2026-05-15T11:00:00+09:00",
+      "weather": "clear",
+      "seed": 1
     }
   ]
 }

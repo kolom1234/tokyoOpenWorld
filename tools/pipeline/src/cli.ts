@@ -1,7 +1,6 @@
 // 데이터 빌드 CLI 엔트리(`pnpm pipeline <stage> …`). see docs/04-data-pipeline.md §2, docs/modules/pipeline.md
 // 구현된 단계: normalize(--layer plateau: 건물·도로, terrain: dem_1m.tif), build(L0: 지형·건물·meta → TKC),
-// hlod-prep(23구 원경 건물·원경 DEM 타일), hlod(L1–L3 → TKC, cells.idx 병합), materials(KTX2 배열)·characters(Rocketbox → 플레이어 아바타·군중 팩)·trees(수종 에셋)·audio(앰비언스·발소리 Opus — cli-assets.ts), validate, publish·gc(R2 + KV).
-// TODO: fetch | derive.
+// hlod-prep(23구 원경 건물·원경 DEM 타일), hlod(L1–L3 → TKC, cells.idx 병합), materials(KTX2 배열)·characters(Rocketbox → 플레이어 아바타·군중 팩)·trees(수종 에셋)·audio(앰비언스·발소리 Opus — cli-assets.ts), validate, publish·gc(R2 + KV), facades·roofs(PLATEAU 텍스처 실측·지붕 사진 지도 — 컨테이너).
 import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -14,6 +13,7 @@ import { landcover } from './cli-landcover.ts';
 import * as mapStages from './cli-map.ts';
 import * as railStages from './cli-rail.ts';
 import * as releaseStages from './cli-release.ts';
+import { roofs } from './cli-roofs.ts';
 import { createPlateauReader } from './readers/plateau/index.ts';
 import { buildArea, unionBounds } from './stages/build/assemble.ts';
 import { type AreaDef, makeBuildId } from './stages/build/manifest.ts';
@@ -375,6 +375,7 @@ const STAGES: Record<string, (args: string[]) => Promise<void>> = {
   'hlod-prep': hlodPrep,
   facades: (args) => facades({ repoRoot: REPO_ROOT, log: log.child('facades'), readArea, lockSources }, args),
   landcover: (args) => landcover({ repoRoot: REPO_ROOT, log: log.child('landcover'), readArea, lockSources }, args),
+  roofs: (args) => roofs({ repoRoot: REPO_ROOT, log: log.child('roofs'), readArea, lockSources }, args),
   hlod,
   materials: (args) => assetStages.materials(assets, args),
   characters: (args) => assetStages.characters(assets, args),

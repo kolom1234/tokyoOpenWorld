@@ -53,23 +53,38 @@ function areaBuildings(ctx: FacadesCtx, area: AreaDef): BuildingRecord[] {
   return keys.flatMap((k) => readLayer<BuildingRecord>(dir, 'buildings', k));
 }
 
-/** 원천별로 필요한 appearance 폴더만 풀고 256 px PPM으로 변환(병렬). 반환 = 원천 → 작업 폴더. */
-async function extract(ctx: FacadesCtx, buildings: readonly BuildingRecord[]): Promise<Map<string, string>> {
+/**
+ * 원천별로 건물들이 쓰는 appearance 폴더만 PLATEAU zip에서 푼다(컨테이너 임시 폴더 `<tmp>/<tag>/<source>` — 호스트 바인드 마운트에
+ * 수천 개를 풀면 입출력이 매우 느리다, Windows Docker 실측). 반환 = 원천 → [작업 폴더, 폴더 수]. 텍스처 경로 = `<작업>/udx/bldg/<tex>`.
+ */
+export async function unzipAppearance(
+  ctx: Pick<FacadesCtx, 'repoRoot' | 'lockSources'>,
+  buildings: readonly BuildingRecord[],
+  tag: string,
+): Promise<Map<string, [string, number]>> {
   const dirs = new Map<string, Set<string>>();
   for (const b of buildings)
     for (const s of b.surfaces)
       if (s.tex)
         (dirs.get(b.source) ?? dirs.set(b.source, new Set()).get(b.source))?.add(s.tex.split('/')[0] as string);
-  const out = new Map<string, string>();
+  const out = new Map<string, [string, number]>();
   for (const [source, set] of dirs) {
     const lock = ctx.lockSources().find((s) => s.id === source);
     if (!lock) continue;
     const zip = join(ctx.repoRoot, 'data/raw', source, lock.url.split('/').pop() as string);
-    // 컨테이너 안 임시 폴더(호스트 바인드 마운트에 수천 개를 풀면 입출력이 매우 느리다 — Windows Docker 실측).
-    const work = join(tmpdir(), 'sanpo-facades', source);
+    const work = join(tmpdir(), tag, source);
     mkdirSync(work, { recursive: true });
-    const t0 = performance.now();
     await run('unzip', ['-q', '-o', zip, ...[...set].map((d) => `udx/bldg/${d}/*`), '-d', work], BIG);
+    out.set(source, [work, set.size]);
+  }
+  return out;
+}
+
+/** 원천별로 필요한 appearance 폴더만 풀고 256 px PPM으로 변환(병렬). 반환 = 원천 → 작업 폴더. */
+async function extract(ctx: FacadesCtx, buildings: readonly BuildingRecord[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (const [source, [work, dirCount]] of await unzipAppearance(ctx, buildings, 'sanpo-facades')) {
+    const t0 = performance.now();
     await run(
       'sh',
       [
@@ -78,7 +93,7 @@ async function extract(ctx: FacadesCtx, buildings: readonly BuildingRecord[]): P
       ],
       BIG,
     );
-    ctx.log.info(`${source}: ${set.size} appearance dirs → ppm in ${Math.round((performance.now() - t0) / 1000)} s`);
+    ctx.log.info(`${source}: ${dirCount} appearance dirs → ppm in ${Math.round((performance.now() - t0) / 1000)} s`);
     out.set(source, work);
   }
   return out;

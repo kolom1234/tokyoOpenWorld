@@ -1,4 +1,4 @@
-// 셀 조립 보조(assemble.ts 400줄 제한): meta.json 인코딩·lights.bin(M09-T03)·audio.json(M09-T04). see docs/05-tile-format.md §4
+// 셀 조립 보조(assemble.ts 400줄 제한): meta.json 인코딩·lights.bin(M09-T03)·audio.json(M09-T04)·roofs.map(M12-T11). see docs/05-tile-format.md §4
 import { type CellKey, unpackCellKey } from '@sanpo/core';
 import {
   type CellMeta,
@@ -6,6 +6,7 @@ import {
   gzip,
   parseTrees,
   type RailNetwork,
+  type TkcSectionInput,
   treeRecordAt,
   writeLights,
 } from '@sanpo/tile-format';
@@ -15,6 +16,7 @@ import type { OsmRecord } from '../normalize-osm.ts';
 import { CELL_SIZE_M } from './dem-window.ts';
 import { buildLights } from './lights-cell.ts';
 import type { PropCellOutput } from './props-cell.ts';
+import { roofMapSection } from './roof-photos.ts';
 
 export async function encodeMeta(meta: CellMeta): Promise<Uint8Array> {
   const ordered: CellMeta = {
@@ -73,4 +75,21 @@ export async function audioOf(
   });
   if (z.zones.length === 0 && z.emitters.length === 0) return null;
   return gzip(new TextEncoder().encode(JSON.stringify(z)));
+}
+
+/** 부가 섹션: lights.bin·audio.json(소품 출처) + roofs.map(건물 출처, 지붕 사진 지도가 있는 셀만). */
+export async function extraSections(
+  input: { key: CellKey; buildings: readonly BuildingRecord[]; osm?: readonly OsmRecord[]; rail?: RailNetwork },
+  p: { props: PropCellOutput | null },
+  propSources: string[],
+  buildingSources: string[],
+): Promise<TkcSectionInput[]> {
+  const out: TkcSectionInput[] = [];
+  const lights = await lightsOf(input, p);
+  if (lights) out.push({ type: 'lights.bin', sources: propSources, data: lights });
+  const audio = await audioOf(input, p);
+  if (audio) out.push({ type: 'audio.json', sources: propSources, data: audio });
+  const roofs = await roofMapSection(input.key);
+  if (roofs) out.push({ type: 'roofs.map', sources: buildingSources, data: roofs });
+  return out;
 }

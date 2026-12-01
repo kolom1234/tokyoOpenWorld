@@ -44,7 +44,7 @@ scene
 | `M_ROAD` | 차도/보도/연석 | 아스팔트 변형 노이즈(보수 패치·균열·유분), 보도 타일 패턴, 젖음·물웅덩이 |
 | `M_DECAL` | 노면 표시 | 도료 마모 마스크, polygonOffset, 약간의 재귀반사 느낌(시선각 스페큘러). **구현(M05-T02, ADR-0050)** `materials/decal.ts` `road_marking`: `_PAINT` 흰·황, 노이즈 3축척 마모 = 알파 테스트, 지형 위 2 cm 기하 오프셋(깊이 편향 없음), 재귀반사 미구현 |
 | `M_FACADE` | 건물 벽 (핵심) | §5 절차적 파사드 |
-| `M_ROOF` | 지붕 | 콘크리트/방수시트/금속 변형, 옥상 설비 인스턴스는 별도 |
+| `M_ROOF` | 지붕 | 콘크리트/방수시트/금속 변형, 옥상 설비 인스턴스는 별도. **PLATEAU 사진 지붕**(M12-T11, ADR-0114): 셀 `roofs.map` 지도 → 배열 32층(BC1/ETC2), roofPhoto 건물의 위를 보는 면만 사진 알베도(`roofs/`) |
 | `M_GLASS` | 커튼월/대형 유리 | 프레넬 반사(SSR + 환경 프로브), 내부 매핑, 멀리언 패턴 — 셰이딩 함수 `materials/glass.ts`(파사드 창·커튼월·상점 유리 공유, M03-T05) |
 | `M_OVERRIDE` | 랜드마크 | **구현(M05-T05, ADR-0053)** `materials/landmark.ts` `landmark`: Standard PBR, `_LMAT` 15종 표(색·거칠기·금속도) + 절차 무늬(멀리언·흰 세로 핀·석재 줄눈·화강암 창 격자·강판 이음·자갈·나뭇결·청동 녹, fwidth 거리 평균) + 화면 가상 영상(색면·원·띠·LED 격자, 글자·로고 없음, `screenExposure`) |
 | `M_PROP` | 소품 | PBR + 텍스처 배열, 발광 마스크(자판기 등). **구현(M05-T03)** `materials/prop.ts` `street_prop` = 정점색 × 인스턴스 색(자판기 가상 브랜드), 텍스처·발광 없음(야간 = M09-T03). 전선 `power_wire` = 중심선 + `_OFF` 거리 비례 최소 폭(≈ 1.5 px) |

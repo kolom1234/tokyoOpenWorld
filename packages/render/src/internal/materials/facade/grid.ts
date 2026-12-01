@@ -26,7 +26,7 @@ export type V3 = TslNode<'vec3'>;
 export const FACADE_CLASS = { office: 0, mansion: 1, house: 2, commercial: 3, public: 4, industrial: 5 } as const;
 export const FACADE_CLASS_COUNT = 6;
 /** L0 `_FACADE.flags`. */
-export const FACADE_FLAG = { retail: 1, curtainWall: 2 } as const;
+export const FACADE_FLAG = { retail: 1, curtainWall: 2, roofPhoto: 4 } as const;
 
 /**
  * 클래스별 기본값 (x 층고 m, y 베이 폭 m, z 창 폭 비, w 창 높이 비) — 07 §5: 오피스 3.8/1.8, 주거 2.9, 맨션 베이 3.0, 주택 1.8(창 드문드문).
@@ -60,6 +60,8 @@ export interface FacadeInputs {
   seed: F;
   retail: B;
   curtain: B;
+  /** 지붕이 셀 roofs.map 사진 지도에 있음(M12-T11 — 파이프라인 buildings-mesh가 L0에서만 켠다). */
+  roofPhoto: B;
   isRoof: B;
   u: F;
   v: F;
@@ -73,7 +75,10 @@ const bit = (flags: F, b: number): B => fract(flags.div(b).floor().div(2)).great
 export function facadeInputs(): FacadeInputs {
   // 면·건물 상수(`_facade`, UV1)는 flat varying: 같은 값을 보간해도 b0+b1+b2 ≠ 1 오차가 생겨, 면 폭/베이 폭 + 0.5가 정수 경계(건축 모듈상 흔함)면
   // 베이 수가 픽셀마다 뒤집혀 창 격자가 흘러내린 줄무늬가 된다(실측). 정수 반올림은 그래도 프래그먼트에서 한 번 더.
-  const f = varying(attribute('_facade', 'vec4').mul(255), 'v_facade').setInterpolation('flat').add(0.5).floor();
+  // 반올림까지 버텍스 단계에서(M12-T11 발견): TSL은 여러 번 쓰는 노드를 처음 만든 자리에서 private 변수로 한 번 대입하는데,
+  // 그 자리가 wallLayer의 select(isRoof, …) 벽 분기 안이라 지붕 조각은 대입 없이 0(클래스·틴트·플래그 = 0)을 읽었다 — 지붕 마감 다양화·지붕 사진이 꺼짐.
+  // 프래그먼트는 varying 멤버를 바로 읽는다(캐시 변수 없음).
+  const f = varying(attribute('_facade', 'vec4').mul(255).add(0.5).floor(), 'v_facade').setInterpolation('flat');
   const uv0 = attribute('uv', 'vec2');
   const uv1 = varying(attribute('uv1', 'vec2'), 'v_uv1').setInterpolation('flat');
   const flags = f.w;
@@ -85,6 +90,7 @@ export function facadeInputs(): FacadeInputs {
     seed: flags.div(16).floor(),
     retail: bit(flags, FACADE_FLAG.retail),
     curtain: bit(flags, FACADE_FLAG.curtainWall),
+    roofPhoto: bit(flags, FACADE_FLAG.roofPhoto),
     isRoof: normalWorld.y.abs().greaterThan(0.7),
     u: uv0.x,
     v: uv0.y,

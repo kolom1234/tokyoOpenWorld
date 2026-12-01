@@ -177,10 +177,14 @@ async function bootOnce(browser: Browser): Promise<Record<string, unknown>> {
   page.on('requestfinished', (r) => {
     const url = r.url();
     const kind = /\/materials\//.test(url) ? 'materials' : /\/(local-world|world)\//.test(url) ? 'world' : 'other';
+    // 첫 표시 뒤에 끝난 요청(지연 워커 스크립트 등)은 컨텍스트를 닫은 뒤 sizes()가 거부된다 — 이미 센 뒤라 무시.
     pending.push(
-      r.sizes().then((s) => {
-        bytes[kind] = (bytes[kind] ?? 0) + s.responseBodySize + s.responseHeadersSize;
-      }),
+      r
+        .sizes()
+        .then((s) => {
+          bytes[kind] = (bytes[kind] ?? 0) + s.responseBodySize + s.responseHeadersSize;
+        })
+        .catch(() => undefined),
     );
   });
   const query = [WORLD.replace(/&$/, ''), EXTRA_QUERY.replace(/^&/, '')].filter((x) => x !== '').join('&');

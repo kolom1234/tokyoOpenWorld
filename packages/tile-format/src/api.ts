@@ -6,7 +6,6 @@ export * from './api-map.ts';
 export * from './api-nav.ts';
 
 // ── 포맷 상수 (05 §3, §5–7) ──
-
 /** TKC 매직 "TKC1"을 u32 LE로 읽은 값. */
 export const TKC_MAGIC = 0x3143_4b54;
 
@@ -60,6 +59,7 @@ export const SECTION_REGISTRY = {
   'overrides.mesh': { codec: 'glb', levels: [0] },
   'props.inst': { codec: 'bin+gzip', levels: [0] },
   'roads.mesh': { codec: 'glb', levels: [0] },
+  'roofs.map': { codec: 'bin+gzip', levels: [0] },
   'terrain.height': { codec: 'bin+gzip', levels: [0] },
   'terrain.mesh': { codec: 'glb', levels: [0, 1, 2, 3] },
   'trees.inst': { codec: 'bin+gzip', levels: [0, 1] },
@@ -273,6 +273,7 @@ export interface CellPayload {
   lights?: LightRecord[];
   audio?: AudioZones;
   meta?: CellMeta;
+  roofMap?: import('./api-roof.ts').RoofMapData; // roofs.map(M12-T11) — onReady payload에 포함, 없으면 사진 지붕 없음
 }
 /** terrain.height 디코드 결과. h(m) = minH + data[iz*size + ix] * step. (ix, iz)=(0,0)은 셀 북서 모서리(로컬 x=0, z=0). */
 export interface HeightfieldData {

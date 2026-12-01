@@ -43,5 +43,6 @@ export function transferList(p: CellPayload): ArrayBuffer[] {
   add(p.lanes);
   for (const b of p.instances?.props ?? []) add(b.transforms.buffer);
   add(p.instances?.trees?.records);
+  add(p.roofMap?.ktx2.buffer);
   return [...out];
 }
