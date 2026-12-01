@@ -22,6 +22,8 @@ function placeholder(): DataArrayTexture {
   t.magFilter = LinearFilter;
   t.minFilter = LinearMipmapLinearFilter;
   t.generateMipmaps = false;
+  // 샘플러는 이 자리표시 기준으로 만들어진다(library.ts와 같은 이유) → 최종 배열과 같은 필터·이방성을 미리.
+  t.anisotropy = 4;
   t.wrapS = ClampToEdgeWrapping;
   t.wrapT = ClampToEdgeWrapping;
   t.colorSpace = SRGBColorSpace;

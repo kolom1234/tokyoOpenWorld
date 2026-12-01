@@ -20,6 +20,7 @@ import {
   step,
   uniformArray,
   uv,
+  varying,
   vec3,
   vec4,
 } from 'three/tsl';
@@ -93,7 +94,8 @@ const glassA = vec3(...GLASS_TINT[0]);
 const glassB = vec3(...GLASS_TINT[1]);
 
 function facadeAttr(): FacadeAttr {
-  const f = attribute('_facade', 'vec4').mul(255).add(0.5).floor();
+  // 반올림은 버텍스 단계 flat varying에서(grid.ts facadeInputs와 같은 이유 — 프래그먼트 연산은 select 분기 안 캐시 변수가 돼 지붕이 0을 읽는다, M12-T11).
+  const f = varying(attribute('_facade', 'vec4').mul(255).add(0.5).floor(), 'v_facade_hlod').setInterpolation('flat');
   return { cls: f.x.min(FACADE_CLASS_COUNT - 1), floors: f.y, tint: f.z, level: f.w.mod(16), seed: floor(f.w.div(16)) };
 }
 

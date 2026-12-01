@@ -45,14 +45,27 @@ async function fetchOk(url: string): Promise<Response> {
   return r;
 }
 
+/** 트랜스코더 JS·WASM 다운로드(경로별 1번) — 로더가 여럿(재질 라이브러리·지붕 사진 M12-T11)이어도 같은 바이트를 쓴다. */
+const transcoderFiles = new Map<string, Promise<[string, ArrayBuffer]>>();
+
+function fetchTranscoder(basisPath: string): Promise<[string, ArrayBuffer]> {
+  let p = transcoderFiles.get(basisPath);
+  if (!p) {
+    p = Promise.all([
+      fetchOk(`${basisPath}basis_transcoder.js`).then((r) => r.text()),
+      fetchOk(`${basisPath}basis_transcoder.wasm`).then((r) => r.arrayBuffer()),
+    ]);
+    p.catch(() => transcoderFiles.delete(basisPath));
+    transcoderFiles.set(basisPath, p);
+  }
+  return p;
+}
+
 /** loader.init()을 부트스트랩 워커 방식으로 교체. basisPath = 트랜스코더·부트스트랩이 있는 경로('/basis/'). */
 export function useBootstrapWorker(loader: KTX2Loader, basisPath: string): KTX2Loader {
   const l = loader as unknown as LoaderInternals;
   l.init = () => {
-    l.transcoderPending ??= Promise.all([
-      fetchOk(`${basisPath}basis_transcoder.js`).then((r) => r.text()),
-      fetchOk(`${basisPath}basis_transcoder.wasm`).then((r) => r.arrayBuffer()),
-    ]).then(([js, wasm]) => {
+    l.transcoderPending ??= fetchTranscoder(basisPath).then(([js, wasm]) => {
       const source = workerBody(js);
       l.transcoderBinary = wasm;
       l.workerPool.setWorkerCreator(() => {

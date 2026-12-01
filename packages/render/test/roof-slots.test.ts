@@ -47,3 +47,15 @@ describe('roof map slot plan (M12-T11)', () => {
     expect(plan).toMatchObject({ install: null, evict: null });
   });
 });
+
+describe('facade inputs stay branch-safe (M12-T11 finding)', () => {
+  it('reads class·floors·tint·flags straight from the flat varying (no fragment math to cache inside a branch)', async () => {
+    const { facadeInputs } = await import('../src/internal/materials/facade/grid.ts');
+    const i = facadeInputs();
+    // `f.z` 등은 VaryingNode를 직접 가리켜야 한다 — 프래그먼트에서 연산(add·floor)을 붙이면 TSL이 그 결과를 처음 쓰인 select 분기 안
+    // private 변수로 캐시해, 분기 밖 조각(지붕)이 0을 읽는다.
+    for (const n of [i.tint, i.flags, i.floors]) {
+      expect((n as unknown as { node?: { isVaryingNode?: boolean } }).node?.isVaryingNode).toBe(true);
+    }
+  });
+});

@@ -23,6 +23,7 @@ setStationFixtures(f: StationFixtures { boxes: f64 × 8(cx,cy,cz,hx,hy,hz,yaw,�
 RenderStats += night: { level, cells, lights, active, sprites }  // M09-T03 밤 정도·lights.bin 셀·광원 수·켠 클러스터 광원(풀 1024)·발광 스프라이트, ADR-0078
 RenderStats += signs: { instances, visible, pools, ready }; RenderService += loadSignage(urls: SignageAssetUrls{atlas}): Promise<void>  // M05-T06 ADR-0054 — 첫 표시 뒤, 파사드 간판 띠도 같은 아틀라스
 RenderStats += attach: { instances, visible, pools, ready }  // M12-T10 ADR-0113 파사드 부착물(props.inst 19–21 실외기·배관 커버·선홈통) — 종류별 풀 ≤ 3, ready = precompileLate 컴파일 뒤(그 전엔 숨김)
+RenderStats += roofs: { cells, slots, pending, gpuMB, mainMs }  // M12-T11 ADR-0114 지붕 사진 지도 — roofs/(nodes 배열 텍스처·객체 uniform, slots 층 계획, roof-maps 전용 KTX2Loader·CompressedArrayTexture 32층·프레임당 설치 1)
 RenderService += setPhoto(PhotoSettings{exposureEv, dof: {focusM, rangeM, bokeh}|null} | null), screenshot(ScreenshotOptions{scale 1|2, settleFrames 8}): Promise<Blob>  // M10-T05(ADR-0095): 노출 유니폼·DOF는 포토 모드에서만 출력 노드 교체(post `setDof` — 같은 씬 패스·TAAU, 처음 켤 때 DOF 출력 생성·재사용, 전체 재구성 없음 — M11 세션), 캡처 = 픽셀 비율 × scale로 수렴 프레임 뒤 toBlob
 RenderService += setColorVision(ColorVision 'off'|'protan'|'deutan'|'tritan')  // M11-T04: 출력 단 색 행렬 유니폼(post/color-vision.ts — Machado 2009 + daltonize), 직접 렌더 제외
 RenderService += setQuality(tier), detectQuality(): Promise<QualityTier>  // 버스 'quality/changed'도 적용(되먹임 없음), 자기 변경은 방출. 소프트웨어 래스터 = detect-gpu 생략 → low
@@ -91,6 +92,7 @@ context(초기화·씬·머티리얼·대기·후처리 묶음), frame(renderPre
 M01-T06 최소 구현(초기화·reversed-Z·방향광·셀 메시·원점 재설정) + M02-T05 HLOD 자식 전환·선컴파일(ADR-0025) → M03 본격(머티리얼·대기·후처리). M04-T05 아바타(`setAvatar`, 선컴파일 포함).
 
 ## Gotchas
+- TSL 캐시 변수(M12-T11, ADR-0114 Amendment): 여러 번 쓰는 노드는 **처음 만든 자리**에서 private 변수로 대입된다 — 그 자리가 `select`/`If` 분기 안이면 분기 밖 조각은 0을 읽는다. 정점 속성 가공(반올림 등)은 버텍스 단계 varying에서 끝내고, 프래그먼트는 varying을 직접 읽을 것.
 - GPU 타이머는 풀 `timestamps` 합산(three 반환값은 마지막 frame id만 — ADR-0029 §6). 그림자는 `renderer.shadowMap.enabled` 필수.
 - WebGPU 경로에 `scene.backgroundNode`를 두지 말 것(환경 프로브와 겹치면 배경 머티리얼 매 프레임 재빌드, ADR-0029 §5).
 - three r186 패치(ADR-0040): `getViewPosition` 역-Z 분기 — 없으면 WebGL2(EXT_clip_control)에서 GTAO·TAAU 히스토리 검증이 틀린 위치를 복원(파사드가 어둡다).

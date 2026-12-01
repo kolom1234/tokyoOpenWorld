@@ -1,18 +1,22 @@
 # PROGRESS
-Updated: 2026-11-30 (M12-T10 A2 파사드 부착물 production ✅, 의존성 배포 ✅, 상세 구역 밖 안내(브랜치 `claude/out-of-area-notice` — production은 Deploy 승인 뒤) — 다음 태스크는 사용자 선택)
+Updated: 2026-12-01 (M12-T11 B1 지붕 사진 지도 — 구현·로컬 빌드·골든 ✅, 파사드 입력 셰이더 버그 수정(지붕 마감 다양화 복구), PR·배포 전. 상세 구역 밖 안내 production ✅ Deploy #57)
 
-## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: 없음 — M12-T10 production 완료(2026-11-30, 아래 Recently Completed). 다음 태스크는 사용자 선택.
-- Done: M12-T10 코드(PR #68)·staging·production 모두 끝(기록 = docs/13 §8, M12.md T10).
-- In progress: 없음.
-- Next step (정확히 한 걸음): 사용자가 다음 태스크를 고른다 — ① B1 지붕 알베도 아틀라스(아래 다음 후보) ② T10 GPU 추가 절감(ADR-0113 Consequences). 롤백 = `pnpm pipeline current --env prod --build-id 20261128-c87b196-8d96b9f4`.
-- 다음 후보(서버 요청 증가 0 원칙): B1 지붕 알베도 아틀라스(PLATEAU 지붕 텍스처 0.25 m/px → 셀 섹션, L0 셀당 +0.1 MB(+12%)). 기존 과제: 근경 반경 축소(ADR-0039), 포토 DOF 첫 켜기 지연. T10 GPU를 더 줄일 곳 = ADR-0113 Consequences.
+## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 로컬 ✅(2026-12-01). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
+## Current Task: M12-T11 PLATEAU 지붕 사진 지도(B1, ADR-0114) — 로컬 완료, PR(브랜치 `claude/m12-t11-roof-photos`) → 배포
+- Done: 파이프라인 `roofs --prep`(116셀·7,444동·KTX2 10.2 MB) + build `roofs.map`·`_FACADE` bit2, tile-format·streaming·render(배열 32층·셰이더), 로컬 빌드 `20261201-86b5612-8d96b9f4`(validate 0, L0 +3.5 %, materials·landcover 설치), 골든 `docs/screenshots/M12/T11/`, 파사드 입력 버그 수정(L0·HLOD).
+- In progress: PR(자동 머지) → 코드 Deploy(사용자 승인 — 새 코드 + 옛 월드에서도 지붕 마감 다양화가 보인다) → staging publish 위 빌드 → 골든 → production publish·current(사용자 승인).
+- Next step (정확히 한 걸음): PR 머지 뒤 Deploy production 승인 요청. 월드 롤백 = `pnpm pipeline current --env prod --build-id 20261129-cf653e0-8d96b9f4`.
+- 다음 후보(서버 요청 증가 0 원칙): T11.c L1 원경 지붕 지도(경계 단절이 보이면), 사진 지붕 위 절차 옥상 설비 정리(ADR-0114 Consequences), T10 GPU 추가 절감(ADR-0113). 기존 과제: 근경 반경 축소(ADR-0039), 포토 DOF 첫 켜기 지연.
 - ⚠️ 로컬 빌드 `20261018-82db354-aa09c5ca`에 landcover를 설치해 시험함(world.json 수정) — 배포는 새 빌드로만(같은 id 재게시 금지). 중간 빌드 `20261128-126582c-8d96b9f4`(T09 해시 상관 그대로)는 로컬에만 — 배포 금지.
 - Blockers: 🔶 측량법 제30조 사용 승인 — **2026-11-27 온라인 신청 완료**(원스톱 서비스 「申請を受け付けました」, 신청 ID는 메일) → 심사 7–14 영업일, 2주 넘게 회신 없으면 원스톱 페이지의 연락처 메일 → 승인 메일의 承認番号·표시 문구를 받으면 상시 출처 줄(`apps/game/src/credits.ts`)·지도·크레딧·ATTRIBUTION에 추가 + 배포 + 성과 제출(URL 메일). 신청 내용·실제 선택값 = `docs/legal/gsi-30/README.md` §신청 기록. 신청 뒤 GSI 로그인 ID 변경·삭제 금지. ODPT 키 없음.
 - ⚠️ 발견(2026-11-26): ① 원경 지형 미표시 → M12-T02에서 수정. ② ✅ M12-T08에서 수정 — 상공(300 m+)에서 군중 처음 채우기가 끝나지 않았다(`crowd-sim.ts` spawnCandidate `halfExtents.y = 150` — 플레이어 높이 기준) → 항공 골든뷰 ready 안 됨·원경 군중 0. ③ 골든 ready가 HLOD 도착 전에 나는 경우가 있다(aerial-shinjuku-400m 1회 원경 0).
 
 ## Recently Completed
-- 상세 구역 밖 안내(2026-11-30, 브랜치 `claude/out-of-area-notice`): 사용자가 earthaimap.com에서 MVP 구역 밖(원경 HLOD — 64 m 격자 블록 매스, ADR-0024)을 가까이 보고 "복붙한 건물"로 오인 → 사용자 결정 = 안내만(카메라 제한 없음).
+- M12-T11 지붕 사진 지도(2026-12-01, 브랜치 `claude/m12-t11-roof-photos`, ADR-0114): 실측 MVP 44,292동 중 LOD2 7,600동(지붕 XZ 28 %)만 항공 사진 텍스처(p50 0.15 m/px) → 셀마다 위에서 본 1024² 지도(KTX2 ETC1S) `roofs.map` + L0 `_FACADE` bit2,
+  런타임 배열 32층(BC1, 21.3 MB)·가까운 셀 우선·프레임당 설치 1 → 사진 지붕 건물의 위를 보는 면만 사진 알베도. 첫 골든에서 안 보여 WGSL을 덤프 → **파사드 입력이 select 벽 분기 안 캐시 변수라 지붕에서 0**(M05-T07 지붕 마감 다양화도 꺼져 있었음) → 버텍스 단계 반올림으로 수정(L0·HLOD).
+  골든 before / coat-fix-only / after(`docs/screenshots/M12/T11/`), 장면 패스 GPU ABBA 평균 −0.28 ms(증가 측정 안 됨), 배열 21.3 MB, 설치 메인 ≤ 1.4 ms(첫 배열 생성 2.1 ms), 첫 로드 +2.1 MB(≈ 29.0 MB 예상). 트랜스코더 다운로드는 두 KTX2 로더가 공유.
+- 상세 구역 밖 안내 production(2026-11-30 Deploy #57 = dead875, 사용자 승인): earthaimap.com 확인(2026-12-01) = 번들에 ko·ja·en 문구, freecam 안 → 밖 → 안 → 밖(30 s 안)에서 알림 1번·미니맵 표식(밖에서만), 타이틀 → 새 산책 → 시부야 스크램블 HUD 12.4 s, 콘솔 오류 0.
+- 상세 구역 밖 안내(2026-11-30, PR #78): 사용자가 earthaimap.com에서 MVP 구역 밖(원경 HLOD — 64 m 격자 블록 매스, ADR-0024)을 가까이 보고 "복붙한 건물"로 오인 → 사용자 결정 = 안내만(카메라 제한 없음).
   게임 `shell/area-edge`: 위치(걷기 = 몸, freecam = 카메라)에 cells.idx L0 셀이 없으면 HUD `outsideArea` → 미니맵 표식, 나가는 순간 알림 1번(쿨다운 30 s). 문구 ko·ja·en(UI 배율 150 %·1024 폭에서 도움말과 안 겹치게 짧게 — e2e `ui-scale` 변형 추가).
   확인: 단위 테스트 3개, 로컬 dev freecam 안 → 밖 → 안 → 밖(쿨다운) DOM·스크린샷, 150 % 영어·일본어 미니맵 표식이 원 안.
 - 의존성 production 배포(2026-11-30, 사용자 승인 — Deploy #56 = acc29ba: #74 Dependabot 5건 + #75–#77): 새 supersede가 대기 중이던 Deploy #55를 자동 취소(첫 실제 동작). earthaimap.com 확인 = 운전 6개(0→100 km/h 12.8 s·제동 17.7/27.0 m·자전거 23.4 km/h·보행자 접촉 0)·역 계단 걷기·골든 2뷰·부트(26.9–28.0 MB, 9.8–12.5 s)·한국어 UI 글꼴(Noto Sans KR) 모두 통과.

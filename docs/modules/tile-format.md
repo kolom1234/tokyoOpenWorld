@@ -48,6 +48,7 @@ writeHeightfield(hf: HeightfieldData): Uint8Array;  parseHeightfield(bytes): Res
 quantizeHeightfield(heightsM: ArrayLike<number>, size, step = 0.01, minH = HEIGHTFIELD_BASE_M): HeightfieldData  // 범위 밖·비유한 throw
 // props.inst (gzip 해제 후, M05-T03 ADR-0051): 반복 {u16 typeId, u16 pad, u32 count, f32[count×5]} — 길이 부족 = Truncated, count 0·비유한 = Corrupt
 writeProps(batches: PropBatch[]): Uint8Array;  parseProps(bytes): Result<PropBatch[], TkcError>
+writeRoofMap(m: RoofMapData): Uint8Array;  parseRoofMap(bytes): Result<RoofMapData, TkcError>   // roofs.map(M12-T11, ADR-0114 — 타입 src/api-roof.ts, index.ts 재수출): ROOFMAP_MAGIC·ROOFMAP_VERSION, RoofMapData{px, x0, z0, side, ktx2(독립 버퍼)}, CellPayload.roofMap
 // trees.inst (M05-T04 ADR-0052): {u32 count} + 24 B 레코드
 writeTrees(records: TreeRecord[]): Uint8Array;  parseTrees(bytes): Result<TreeBatch, TkcError>;  treeRecordAt(batch, i): TreeRecord;  TREE_RECORD_BYTES = 24
 // audio.json (M09-T04 ADR-0079, api-audio.ts 재수출 — json+gzip): AudioZones { zones: AudioZone { kind: AudioZoneKind; polygonLocal; y0; y1 }[]; emitters: AudioEmitter { kind; pos; code? }[] }

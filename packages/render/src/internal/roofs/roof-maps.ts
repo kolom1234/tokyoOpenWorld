@@ -11,8 +11,10 @@ import {
   LinearFilter,
   LinearMipmapLinearFilter,
   type Mesh,
+  RGB_ETC1_Format,
   RGB_ETC2_Format,
   RGB_S3TC_DXT1_Format,
+  RGBA_S3TC_DXT1_Format,
   Vector4,
   type WebGPURenderer,
 } from 'three/webgpu';
@@ -24,8 +26,13 @@ import { planRoofSlots } from './slots.ts';
 export const ROOF_LAYERS = 32;
 /** 동시 트랜스코드 수. */
 const MAX_BUSY = 2;
-/** 0.5 B/px 블록 형식만 받는다(다른 형식이면 지붕 사진을 끈다 — GPU 2–8배). */
-const FORMATS: ReadonlySet<number> = new Set([RGB_S3TC_DXT1_Format, RGB_ETC2_Format]);
+/** 0.5 B/px 블록 형식만 받는다(BC1 — KTX2Loader는 RGBA_S3TC_DXT1로 표시·ETC2 RGB·ETC1). 다른 형식이면 지붕 사진을 끈다(GPU 2–8배). */
+const FORMATS: ReadonlySet<number> = new Set([
+  RGBA_S3TC_DXT1_Format,
+  RGB_S3TC_DXT1_Format,
+  RGB_ETC2_Format,
+  RGB_ETC1_Format,
+]);
 const ANISOTROPY = 4;
 
 type MipLevel = { data: Uint8Array; width: number; height: number };
@@ -49,6 +56,8 @@ export interface RoofMapStats {
   slots: number;
   pending: number;
   gpuMB: number;
+  /** 메인 스레드 한 번 최대(ms): 트랜스코드 요청(KTX2 머리 읽기) 또는 층 복사. */
+  mainMs: number;
 }
 
 export interface RoofMaps {
@@ -92,6 +101,7 @@ interface State {
   array: CompressedArrayTexture | null;
   /** 형식 불가 등으로 지붕 사진을 끔. */
   off: boolean;
+  mainMs: number;
 }
 
 function loaderOf(s: State): KTX2Loader {
@@ -226,14 +236,21 @@ function update(s: State, cam: Readonly<Vec3d>): number {
     e?.result?.dispose();
     if (e) e.result = null;
   }
-  for (const k of plan.transcode) transcode(s, s.entries.get(k) as Entry);
+  for (const k of plan.transcode) timed(s, () => transcode(s, s.entries.get(k) as Entry));
   if (plan.install === null) return 0;
   if (plan.evict !== null) release(s, s.entries.get(plan.evict) as Entry);
   const slot = s.free.pop();
   if (slot === undefined) return 0;
-  if (install(s, s.entries.get(plan.install) as Entry, slot)) return 1;
+  if (timed(s, () => install(s, s.entries.get(plan.install as CellKey) as Entry, slot))) return 1;
   s.free.push(slot);
   return 0;
+}
+
+function timed<T>(s: State, fn: () => T): T {
+  const t0 = performance.now();
+  const r = fn();
+  s.mainMs = Math.max(s.mainMs, performance.now() - t0);
+  return r;
 }
 
 function stats(s: State): RoofMapStats {
@@ -243,7 +260,8 @@ function stats(s: State): RoofMapStats {
     if (e.slot >= 0) slots++;
     if (e.busy || e.result) pending++;
   }
-  return { cells: s.entries.size, slots, pending, gpuMB: Math.round(bytesOf(s.array) / 104857.6) / 10 };
+  const gpuMB = Math.round(bytesOf(s.array) / 104857.6) / 10;
+  return { cells: s.entries.size, slots, pending, gpuMB, mainMs: Math.round(s.mainMs * 100) / 100 };
 }
 
 export function createRoofMaps(renderer: WebGPURenderer, basisPath: string, log: Logger): RoofMaps {
@@ -256,6 +274,7 @@ export function createRoofMaps(renderer: WebGPURenderer, basisPath: string, log:
     loader: null,
     array: null,
     off: false,
+    mainMs: 0,
   };
   return {
     attach: (key, map, originWF, meshes) => attach(s, key, map, originWF, meshes),
