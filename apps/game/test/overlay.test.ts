@@ -28,7 +28,7 @@ describe('describeDebug', () => {
       trees: { instances: 500, visible: 300, pools: 5, dropped: 0, ready: true },
       signs: { instances: 40, visible: 30, pools: 2, ready: true },
       attach: { instances: 90, visible: 60, pools: 3, ready: true },
-      roofs: { cells: 0, slots: 0, pending: 0, gpuMB: 0, mainMs: 0 },
+      roofs: { cells: 0, slots: 0, pending: 0, gpuMB: 0, mainMs: 0, settled: true },
       crowd: {
         instances: 0,
         visible: 0,

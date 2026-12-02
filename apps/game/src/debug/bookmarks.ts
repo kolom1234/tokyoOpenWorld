@@ -65,16 +65,21 @@ export function viewPose(v: GoldenView, ground: GroundQuery): FreecamParams {
   return { posWF, ...lookAtAngles(posWF, look) };
 }
 
-/** 안정 판정 입력: 스트리밍 진행 중 작업이 없고 HLOD 페이드가 끝났는가. */
-export function isQuiet(st: StreamingStats | undefined, r: Pick<RenderStats, 'hlodFading'>): boolean {
+/** 안정 판정에 쓰는 렌더 통계(지붕은 선택 — 단위 테스트 편의). */
+type QuietRender = Pick<RenderStats, 'hlodFading'> & { roofs?: Pick<RenderStats['roofs'], 'settled'> };
+
+/** 안정 판정 입력: 스트리밍 진행 중 작업이 없고 HLOD 페이드가 끝났고 지붕 사진 층 설치가 끝났는가(M12-T11 — 늦은 선컴파일 뒤 설치). */
+export function isQuiet(st: StreamingStats | undefined, r: QuietRender): boolean {
   if (st === undefined) return false;
-  return st.queued + st.fetching + st.decoding + st.pendingReady === 0 && r.hlodFading === 0;
+  return (
+    st.queued + st.fetching + st.decoding + st.pendingReady === 0 && r.hlodFading === 0 && (r.roofs?.settled ?? true)
+  );
 }
 
 export interface GoldenWatchDeps {
   root: HTMLElement;
   streaming: () => StreamingStats | undefined;
-  render: () => Pick<RenderStats, 'hlodFading'>;
+  render: () => QuietRender;
   /** 추가 안정 조건(텍스처 적재·노출 수렴 등 — 각 태스크가 추가). */
   extra?: () => boolean;
   now?: () => number;

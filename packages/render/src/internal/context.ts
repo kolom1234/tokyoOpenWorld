@@ -320,7 +320,7 @@ export async function createRenderContext(deps: RenderDeps): Promise<RenderConte
   const library = createMaterialLibrary(cfg.basisPath);
   const envUniforms = createEnvUniforms();
   const materials = createMaterialRegistry(library, envUniforms, cfg.facade);
-  const roofs = createRoofMaps(renderer, cfg.basisPath, log);
+  const roofs = createRoofMaps(renderer, cfg.basisPath, log, backend === 'webgpu');
   const [hlod, view] = [createHlodSwitch(), createRenderView(cfg, deps.bus, log)];
   renderer.toneMappingExposure = cfg.exposure;
   // 하드웨어 = 후처리 + 환경 프로브 + 그림자, 소프트웨어(SwiftShader — CI) = 직접 렌더 + 하늘 배경(ADR-0028). `debugForcePost` = CI 정지 떨림 e2e.
