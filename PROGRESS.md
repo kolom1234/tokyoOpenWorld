@@ -1,18 +1,19 @@
 # PROGRESS
-Updated: 2026-12-03 (M12-T11 — production ✅: 지붕 메인 스레드 수정 Deploy #59(5b17db5, 사용자 승인) → prod 월드 `20261201-86b5612-8d96b9f4` 게시·current(사용자 승인). ⚠️ 지붕 메인 스레드 드문 튀는 값 2.5–4.8 ms 3/28회)
+Updated: 2026-12-03 (M12-T11 후속 — 지붕 튀는 값 원인 = 밉 0 writeTexture 막힘 → 128 KB 띠·프레임당 한 걸음(PR #81, ADR-0114 Amendment 3). 프리뷰 24회 ≥ 4 ms 0, ⚠️ ≥ 2 ms 2회 = GC·선점)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: M12-T11 후속 — 지붕 메인 스레드 튀는 값 계측(ADR-0114 Amendment 3, 브랜치 `claude/m12-t11-roof-spike-probe`)
-- Done: M12-T11 지붕 사진 지도 production(2026-12-03) — earthaimap.com·staging = 코드 5b17db5(PR #80) + 월드 `20261201-86b5612-8d96b9f4`. 골든 지붕 3 + 항공 2 콘솔 오류 0, 지붕 층 9–23·배열 GPU 21.3 MB, 첫 로드 30.09 MB·첫 표시 9.65–10.58 s(docs/13 §8, M12.md T11 Result).
-  계측 코드: `roof-maps` 단계별(request·create·write) 시간, 한 번 ≥ 2 ms면 `roof maps slow:` info 로그(준비 뒤 시각·직전 프레임 간격·설치 순번·가장 느린 writeTexture 밉) → 골든 `first.notes`. 로컬(임계 0.3 ms 한 번) 층 쓰기 0.31–0.75 ms·밉 0 0.20–0.44 ms.
-- In progress: PR 프리뷰(staging Worker 버전 = staging 월드)에서 지붕 4뷰 반복 → 느린 한 번의 단계·세부 수집.
-- Next step (정확히 한 걸음): 프리뷰 결과로 원인 판정 → 대응(층 쓰기 막힘 = 밉 0 띠 나눠 프레임 분산 / 배열 생성 = 로그·할당을 구간 밖으로 / 둘 다 아니면 GC·OS 선점으로 기록) → 같은 PR에서 확인 뒤 머지. 월드 롤백 = `pnpm pipeline current --env prod --build-id 20261129-cf653e0-8d96b9f4`.
+## Current Task: M12-T11 후속 — 지붕 메인 스레드 튀는 값(ADR-0114 Amendment 3, PR #81 브랜치 `claude/m12-t11-roof-spike-probe`) — 수정·프리뷰 확인 끝, 머지 → Deploy 승인 대기
+- Done: 단계별 계측(`roof maps slow:` info 로그 → 골든 `first.notes`) → PR 프리뷰 24회 중 3회 ≥ 2 ms = 층 쓰기 2회 밉 0(512 KB) writeTexture 막힘(1.39·3.24 ms, 바쁜 프레임 34–42 ms) + 트랜스코드 요청 1회(GC·선점).
+  수정: `packages/render/src/internal/roofs/layer-write.ts`(planLayerWrite·writeStep — 블록 행 띠 ≤ 128 KB, 1024² BC1 = 6걸음) + `roof-maps.ts`(진행 중 쓰기 `write`, 프레임당 한 걸음, 마지막 걸음 뒤 vec.x, 쓰는 중 settled 아님, 배열 로그 측정 구간 밖).
+  확인: 단위 테스트 `packages/render/test/roof-layer-write.test.ts` 3개, 로컬 staging 월드 12회, 프리뷰 24회 = 최대의 중앙값 1.43 → 0.81 ms·≥ 4 ms 0·⚠️ ≥ 2 ms 2회(writeTexture 0.13 ms — 일 아닌 멈춤)·SSIM 0.995–0.999·골든 ready +1.2 s.
+- Next step (정확히 한 걸음): PR #81 머지 → Deploy(staging 자동 → production 사용자 승인) → staging·production 지붕 4뷰 반복으로 같은 결과인지 확인(월드 변경 없음). 월드 롤백 = `pnpm pipeline current --env prod --build-id 20261129-cf653e0-8d96b9f4`.
 - 다음 후보(서버 요청 증가 0 원칙): T11.c L1 원경 지붕 지도(경계 단절이 보이면), 사진 지붕 위 절차 옥상 설비 정리(ADR-0114 Consequences), T10 GPU 추가 절감(ADR-0113). 기존 과제: 근경 반경 축소(ADR-0039), 포토 DOF 첫 켜기 지연.
 - ⚠️ 로컬 빌드 `20261018-82db354-aa09c5ca`에 landcover를 설치해 시험함(world.json 수정) — 배포는 새 빌드로만(같은 id 재게시 금지). 중간 빌드 `20261128-126582c-8d96b9f4`(T09 해시 상관 그대로)는 로컬에만 — 배포 금지.
 - Blockers: 🔶 측량법 제30조 사용 승인 — **2026-11-27 온라인 신청 완료**(원스톱 서비스 「申請を受け付けました」, 신청 ID는 메일) → 심사 7–14 영업일, 2주 넘게 회신 없으면 원스톱 페이지의 연락처 메일 → 승인 메일의 承認番号·표시 문구를 받으면 상시 출처 줄(`apps/game/src/credits.ts`)·지도·크레딧·ATTRIBUTION에 추가 + 배포 + 성과 제출(URL 메일). 신청 내용·실제 선택값 = `docs/legal/gsi-30/README.md` §신청 기록. 신청 뒤 GSI 로그인 ID 변경·삭제 금지. ODPT 키 없음.
 - ⚠️ 발견(2026-11-26): ① 원경 지형 미표시 → M12-T02에서 수정. ② ✅ M12-T08에서 수정 — 상공(300 m+)에서 군중 처음 채우기가 끝나지 않았다(`crowd-sim.ts` spawnCandidate `halfExtents.y = 150` — 플레이어 높이 기준) → 항공 골든뷰 ready 안 됨·원경 군중 0. ③ 골든 ready가 HLOD 도착 전에 나는 경우가 있다(aerial-shinjuku-400m 1회 원경 0).
 
 ## Recently Completed
+- M12-T11 지붕 튀는 값 후속(2026-12-03, PR #81, ADR-0114 Amendment 3): GitHub Actions 장애로 PR 워크플로가 안 떠 빈 커밋으로 재트리거. 원인 = 늦은 부착물과 겹친 바쁜 프레임에서 한 층 0.7 MB를 한 번에 writeTexture → 128 KB 띠·프레임당 한 걸음.
 - M12-T11 production(2026-12-03, 사용자 승인): Deploy #59(PR #80 = 지붕 메인 스레드 수정 ADR-0114 Amendment 2 + ws 8.23.1 override, GHSA-37g9-w4hg-h9qr) → 두 번들에 새 roof-maps 확인 → prod publish `20261201-86b5612-8d96b9f4`(511파일 433.3 MB, 44.0 s, 검증 통과)
   → current 전환(publish 직후 KV 목록이 옛 값 → ADR-0026 Amendment 1 `BUILD_FILES` 대체가 첫 실제 동작, 975 ms, 공개 API ≈ 18 s) → earthaimap.com 골든 5뷰 × 2 콘솔 오류 0·첫 로드 30.09 MB × 3·첫 표시 9.65–10.58 s.
   지붕 메인 스레드(staging 20회 + production 8회) 25회 0.65–1.81 ms, ⚠️ 2.49·2.95·4.81 ms 각 1회. 첫 로드 30 MB 초과 0.09 MB = 나무·임포스터 PNG(≈ 1.0 MB)가 첫 표시 ≈ 0.85 s 뒤 끝나는 측정 경쟁(고정분 29.08 MB). R2 prod 6·dev 8빌드 ≈ 5.8 GB(gc 후보 prod 2·dev 4 — 삭제 안 함).
