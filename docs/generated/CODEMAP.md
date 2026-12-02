@@ -3,7 +3,7 @@
 <!-- 자동 생성 파일 — `pnpm codemap`(tools/codemap)으로만 갱신한다. 직접 편집 금지. see docs/16-context-protocol.md §5 -->
 
 > 형식: `경로 — 책임(파일 첫 줄 주석) | exports: 심볼…`. **grep으로만 사용**(전체 read 금지). 테스트 파일은 제외.
-> 파일 638개.
+> 파일 639개.
 
 ## apps/game
 - `apps/game/src/boot-flags.ts` — URL 플래그 보조 파서(boot.ts 400줄 제한으로 분리): 태양·군중·오디오. see docs/15-conventions.md §8 | exports: sunFlag, crowdFlag, audioFlagsOf
@@ -247,6 +247,7 @@
 - `packages/render/src/internal/renderer/dynamic-resolution.ts` — 동적 해상도(07 §9, M03-T08): 프레임 시간 EMA로 렌더 스케일 ±0.05(0.5–1.0) — 목표 16.6 ms. | exports: DynResConfig, DYNRES_DEFAULTS, DynamicResolution, createDynamicResolution
 - `packages/render/src/internal/renderer/gpu-timer.ts` — GPU 타이머(M03 성능 표): WebGPU timestamp-query(three `trackTimestamp`)로 렌더 패스 GPU 시간을 모아 프레임당 평균(ms). | exports: GpuTimerStats, GpuTimer, createGpuTimer
 - `packages/render/src/internal/renderer/init.ts` — WebGPURenderer 초기화(WebGL2 폴백) + 깊이 전략 결정(reversed-Z 우선, 불가 시 logarithmic — ADR-0006). see docs/07-rendering.md §1 | exports: InitializedRenderer, resolveDepthMode, initRenderer
+- `packages/render/src/internal/roofs/layer-write.ts` — 지붕 사진 배열 층 쓰기(M12-T11, ADR-0114 Amendment 3): 셀 밉을 배열 GPU 텍스처 층에 writeTexture로 — 한 층(0.7 MB)을 한 번에 쓰면 | exports: STEP_BYTES, MipLevel, StripWrite, LayerWrite, planLayerWrite, gpuTextureOf, sameLayout, writeStep
 - `packages/render/src/internal/roofs/nodes.ts` — 지붕 사진 지도 셰이더 노드(M12-T11, ADR-0114): 배열 텍스처(자리표시 1×1 → 첫 설치 때 roof-maps가 `.value` 교체 — 파생 노드는 | exports: ROOF_NONE, roofTexture, roofMap, roofPhoto
 - `packages/render/src/internal/roofs/roof-maps.ts` — 지붕 사진 지도 관리(M12-T11, ADR-0114): 셀 roofs.map KTX2 → 전용 KTX2Loader(워커 1개, BC7 끔 → ETC1S가 BC1·ETC2 = 0.5 B/px로) | exports: ROOF_LAYERS, RoofMapStats, RoofMaps, createRoofMaps
 - `packages/render/src/internal/roofs/slots.ts` — 지붕 사진 지도 배열 층(슬롯) 계획(M12-T11, ADR-0114) — 순수 함수: 카메라에 가까운 셀 capacity개가 층을 원한다(이미 가진 셀은 거리 0.8배 — | exports: RoofSlotState, RoofSlotPlan, planRoofSlots
