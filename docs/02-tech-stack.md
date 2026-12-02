@@ -28,7 +28,7 @@
 | 패키지 매니저 | pnpm (workspaces) | 10.34.5 (`packageManager` 필드 고정) |
 | 언어 | TypeScript | 6.0.3 (`typescript-eslint` 호환 범위 < 6.1. TS 7 전환은 별도 ADR — TS 7은 JS 컴파일러 API(`scripts/lib/size-rules.ts`·codemap이 사용)가 없어 Dependabot major 무시) |
 | 번들러 | Vite | 8.3.8 (보안 권고 대응 2026-10-31 — ≥ 8.3.3, ADR-0103) |
-| CF 배포 | `wrangler` (선택: `@cloudflare/vite-plugin` 1.60.2 — 도입 시 ADR) | 4.166.0 (miniflare 5.20261119.0-beta → sharp 0.35.5·undici 7.30.2, ADR-0103) |
+| CF 배포 | `wrangler` (선택: `@cloudflare/vite-plugin` 1.60.2 — 도입 시 ADR) | 4.166.0 (miniflare 5.20261119.0-beta → sharp 0.35.5·undici 7.30.2, ADR-0103; ws 8.21.0 고정 → `pnpm-workspace.yaml` overrides 8.23.1, GHSA-37g9-w4hg-h9qr — miniflare가 올리면 제거) |
 | 린트/포맷 | Biome | 2.6.8 (2.6부터 Markdown·YAML도 검사 — Markdown 포매터는 끔(문서는 손 서식·줄 예산), YAML은 작은따옴표) |
 | 의존 규칙 | dependency-cruiser | 18.9.0 |
 | 단위 테스트 | Vitest | 5.1.1 (`@vitest/mocker` 5.1.1) |

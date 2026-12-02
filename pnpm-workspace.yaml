@@ -13,3 +13,8 @@ patchedDependencies:
   '@takram/three-atmosphere@0.19.1': patches/@takram__three-atmosphere@0.19.1.patch
   '@takram/three-geospatial@0.9.1': patches/@takram__three-geospatial@0.9.1.patch
   three@0.186.1: patches/three@0.186.1.patch
+
+# 보안 권고(dev 도구 경로만 — wrangler > miniflare > ws): miniflare가 ws 8.21.0을 정확히 고정(최신 miniflare도 같음).
+# GHSA-37g9-w4hg-h9qr(자동 pong 응답 무제한 → 메모리 고갈 DoS, 8.23.0에서 수정) → 같은 메이저 패치로 덮어쓴다. miniflare가 올리면 제거.
+overrides:
+  'ws@>=8.0.0 <8.23.0': 8.23.1
