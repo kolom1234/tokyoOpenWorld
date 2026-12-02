@@ -46,6 +46,9 @@ describe('bookmarks', () => {
     expect(isQuiet(quietStats, { hlodFading: 0 })).toBe(true);
     expect(isQuiet(quietStats, { hlodFading: 1 })).toBe(false);
     expect(isQuiet({ ...(quietStats as object), fetching: 1 } as never, { hlodFading: 0 })).toBe(false);
+    // 지붕 사진 층 설치 중(M12-T11)이면 아직.
+    expect(isQuiet(quietStats, { hlodFading: 0, roofs: { settled: false } })).toBe(false);
+    expect(isQuiet(quietStats, { hlodFading: 0, roofs: { settled: true } })).toBe(true);
   });
 
   it('marks ready after the settle time and resets when activity resumes', () => {

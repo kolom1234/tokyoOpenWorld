@@ -135,7 +135,7 @@ export interface RenderStats {
   signs: { instances: number; visible: number; pools: number; ready: boolean };
   /** 파사드 부착물(M12-T10): 적재 인스턴스(실외기·배관 커버·선홈통)·보이는 인스턴스·그리는 풀(≤ 3)·선컴파일 끝남. */
   attach: { instances: number; visible: number; pools: number; ready: boolean };
-  roofs: { cells: number; slots: number; pending: number; gpuMB: number; mainMs: number }; // 지붕 사진 지도(M12-T11): 지도 있는 셀·배정 층·트랜스코드 대기·배열 GPU MB·메인 한 번 최대 ms
+  roofs: { cells: number; slots: number; pending: number; gpuMB: number; mainMs: number; settled: boolean }; // 지붕 사진 지도(M12-T11): 지도 있는 셀·배정 층·트랜스코드 대기·배열 GPU MB·메인 한 번 최대 ms·가까운 셀 모두 설치(골든)
   /** 군중(M06-T01): sim 인스턴스 수·그린 수·쓰는 풀(드로우콜)·용량 초과·그림자 드리우는 수(LOD0)·에셋 준비. */
   crowd: {
     instances: number;

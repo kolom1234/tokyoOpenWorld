@@ -194,6 +194,7 @@ async function precompileAll(ctx: RenderContext, onProgress?: (p: PrecompileProg
 async function precompileLate(ctx: RenderContext, onProgress?: (p: PrecompileProgress) => void): Promise<void> {
   if (ctx.software) {
     ctx.attach.setReady();
+    ctx.roofs.setReady();
     return;
   }
   const t0 = performance.now();
@@ -209,6 +210,7 @@ async function precompileLate(ctx: RenderContext, onProgress?: (p: PrecompilePro
     restoreAttach();
   }
   ctx.attach.setReady();
+  ctx.roofs.setReady(); // 지붕 사진 층 설치도 이제부터(M12-T11 Amendment 2 — 부팅 컴파일 중 writeTexture 막힘)
   ctx.log.info(`precompile (late) materials ${Math.round(performance.now() - t0)} ms`);
 }
 

@@ -1,6 +1,10 @@
 // 지붕 사진 지도 관리(M12-T11, ADR-0114): 셀 roofs.map KTX2 → 전용 KTX2Loader(워커 1개, BC7 끔 → ETC1S가 BC1·ETC2 = 0.5 B/px로)
-// → CompressedArrayTexture(ROOF_LAYERS층 × 1024² + 밉, 첫 설치 때 만들어 nodes.roofTexture 값 교체) 층에 복사(addLayerUpdate — 그 층만 업로드).
-// 층 배정 = slots.planRoofSlots(가까운 셀 우선, 프레임당 설치 1개 — 메인 스레드 복사 ≈ 0.7 MB). 건물 메시 userData.roofMap = 셀 Vector4(층, x0, z0, 1/한 변).
+// → GPU 배열 텍스처(ROOF_LAYERS층 × 1024² + 밉) 층. CPU 쪽 전체 배열은 두지 않는다(Amendment 2 — 21 MB 할당이 메인 스레드 3–6 ms):
+// 첫 설치 = 그 셀의 밉 데이터(한 층 크기)로 배열을 만들고 0층만 올린다(layerUpdates — 업로드는 다음 렌더), 이후 = 셀 밉을 배열 GPU 텍스처의
+// 층에 바로 writeTexture(three 백엔드 핸들 — 임시 텍스처·복사 인코더 없음). WebGPU 전용 — WebGL2 폴백은 끈다(절차 지붕).
+// 모든 작업은 setReady(늦은 선컴파일 뒤 — 부착물과 같은 때) 뒤에: 부팅 컴파일 중엔 GPU 프로세스가 밀려 writeTexture가 수 ms–2 s 막혔고(실측),
+// 트랜스코더 다운로드(0.27 MB)도 첫 표시 전 전송에서 빠진다. setReady가 로더를 만들고 init(트랜스코더 받기)을 시작한다 — 첫 요청이 프레임에서 2–4 ms이던 몫.
+// 층 배정 = slots.planRoofSlots(가까운 셀 우선, 프레임당 설치 1개). 건물 메시 userData.roofMap = 셀 Vector4(층, x0, z0, 1/한 변).
 import type { CellKey, Logger, Vec3d } from '@sanpo/core';
 import type { RoofMapData } from '@sanpo/tile-format';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
@@ -34,6 +38,8 @@ const FORMATS: ReadonlySet<number> = new Set([
   RGB_ETC1_Format,
 ]);
 const ANISOTROPY = 4;
+/** 블록 압축 한 변(텍셀) — 2×2·1×1 밉도 쓰기는 물리 크기(4×4)로. */
+const BLOCK = 4;
 
 type MipLevel = { data: Uint8Array; width: number; height: number };
 
@@ -56,51 +62,39 @@ export interface RoofMapStats {
   slots: number;
   pending: number;
   gpuMB: number;
-  /** 메인 스레드 한 번 최대(ms): 트랜스코드 요청(KTX2 머리 읽기) 또는 층 복사. */
+  /** 메인 스레드 한 번 최대(ms): 트랜스코드 요청(KTX2 머리 읽기) 또는 층 설치(셀 밉 → 배열 층 writeTexture). */
   mainMs: number;
+  /** 원하는 셀(가까운 ROOF_LAYERS개)이 모두 층에 있음(꺼짐·지도 없음 = true) — 골든뷰 안정 조건. */
+  settled: boolean;
 }
 
 export interface RoofMaps {
   /** 셀 추가: 지도가 있으면 건물 메시에 userData.roofMap(층 −1로 시작)을 달고 등록. */
   attach(key: CellKey, map: RoofMapData | undefined, originWF: Readonly<Vec3d>, meshes: readonly Mesh[]): void;
   detach(key: CellKey): void;
-  /** renderPrep: 층 계획 → 트랜스코드 시작·설치(≤ 1). 반환 = 설치 수. */
+  /** renderPrep(setReady 뒤): 층 계획 → 트랜스코드 시작·설치(≤ 1). 반환 = 설치 수. */
   update(cameraWF: Readonly<Vec3d>): number;
+  /** 시작(늦은 선컴파일 뒤): 로더 생성·트랜스코더 받기, 이후 update가 트랜스코드·설치. */
+  setReady(): void;
   stats(): RoofMapStats;
   dispose(): void;
 }
-
-function arrayFrom(tex: CompressedTexture): CompressedArrayTexture {
-  const mips = (tex.mipmaps as MipLevel[]).map((m) => ({
-    data: new Uint8Array(m.data.byteLength * ROOF_LAYERS),
-    width: m.width,
-    height: m.height,
-  }));
-  const a = new CompressedArrayTexture(mips, tex.image.width, tex.image.height, ROOF_LAYERS, tex.format, tex.type);
-  a.colorSpace = tex.colorSpace;
-  a.wrapS = ClampToEdgeWrapping;
-  a.wrapT = ClampToEdgeWrapping;
-  a.magFilter = LinearFilter;
-  a.minFilter = LinearMipmapLinearFilter;
-  a.anisotropy = ANISOTROPY;
-  a.generateMipmaps = false;
-  return a;
-}
-
-const bytesOf = (a: CompressedArrayTexture | null): number =>
-  a ? (a.mipmaps as MipLevel[]).reduce((s, m) => s + m.data.byteLength, 0) : 0;
 
 interface State {
   renderer: WebGPURenderer;
   basisPath: string;
   log: Logger;
   entries: Map<CellKey, Entry>;
-  /** 빈 층(pop = 작은 번호부터). */
+  /** 빈 층(pop = 작은 번호부터 — 첫 설치는 0층). */
   free: number[];
   loader: KTX2Loader | null;
   array: CompressedArrayTexture | null;
-  /** 형식 불가 등으로 지붕 사진을 끔. */
+  /** 한 층(밉 포함) 바이트. */
+  layerBytes: number;
+  /** WebGL2·형식 불가 등으로 지붕 사진을 끔. */
   off: boolean;
+  /** setReady 뒤. */
+  ready: boolean;
   mainMs: number;
 }
 
@@ -115,6 +109,12 @@ function loaderOf(s: State): KTX2Loader {
     s.loader = l;
   }
   return s.loader;
+}
+
+/** 로더 생성·트랜스코더 받기 시작(setReady — 프레임 밖 한 번) — 첫 트랜스코드 요청이 프레임에서 2–4 ms 걸리던 몫(재질 라이브러리와 같은 다운로드). */
+function prewarm(s: State): void {
+  const l = loaderOf(s) as unknown as { init(): Promise<void> };
+  l.init().catch(() => undefined); // 실패는 첫 트랜스코드가 다시 받아 경고한다.
 }
 
 function transcode(s: State, e: Entry): void {
@@ -134,40 +134,88 @@ function transcode(s: State, e: Entry): void {
   );
 }
 
-/** 첫 설치 = 배열 생성(형식 검사). 실패 = null(지붕 사진 끔). */
-function ensureArray(s: State, tex: CompressedTexture): CompressedArrayTexture | null {
-  if (s.array) return s.array;
+/** 첫 설치(0층): 셀 밉 데이터(한 층)로 배열을 만들고 0층만 올린다 — three는 layerUpdates의 층 구간만 읽는다(WebGPU writeTexture 오프셋 = 층 × 층 크기). */
+function createArray(s: State, tex: CompressedTexture, slot: number): boolean {
   if (!FORMATS.has(tex.format)) {
     s.off = true;
     s.log.warn(`roof maps off: transcoded format ${tex.format} is not 0.5 B/px`);
-    return null;
+    return false;
   }
-  s.array = arrayFrom(tex);
-  roofTexture.value = s.array;
-  s.log.info(`roof maps: ${ROOF_LAYERS} × ${tex.image.width}² = ${(bytesOf(s.array) / 1048576).toFixed(1)} MB`);
-  return s.array;
+  if (slot !== 0) return false;
+  const mips = (tex.mipmaps as MipLevel[]).map((m) => ({ data: m.data, width: m.width, height: m.height }));
+  const a = new CompressedArrayTexture(mips, tex.image.width, tex.image.height, ROOF_LAYERS, tex.format, tex.type);
+  a.colorSpace = tex.colorSpace;
+  a.wrapS = ClampToEdgeWrapping;
+  a.wrapT = ClampToEdgeWrapping;
+  a.magFilter = LinearFilter;
+  a.minFilter = LinearMipmapLinearFilter;
+  a.anisotropy = ANISOTROPY;
+  a.generateMipmaps = false;
+  a.addLayerUpdate(0);
+  a.needsUpdate = true; // 이후 needsUpdate 금지 — 전체 층 업로드는 한 층 크기 데이터로 실패한다.
+  s.array = a;
+  s.layerBytes = mips.reduce((n, m) => n + m.data.byteLength, 0);
+  roofTexture.value = a;
+  s.log.info(
+    `roof maps: ${ROOF_LAYERS} × ${tex.image.width}² = ${((s.layerBytes * ROOF_LAYERS) / 1048576).toFixed(1)} MB GPU`,
+  );
+  return true;
 }
 
-/** 트랜스코드 결과 → 배열 층(그 층만 업로드). */
+/** three WebGPU 백엔드 내부(r186): 장치 큐와 객체별 GPU 자원. 버전을 올리면 WebGPUTextureUtils.createTexture와 대조할 것. */
+interface GpuBackend {
+  device: {
+    queue: {
+      writeTexture(
+        dst: { texture: unknown; mipLevel: number; origin: { x: number; y: number; z: number } },
+        data: Uint8Array,
+        layout: { offset: number; bytesPerRow: number; rowsPerImage: number },
+        size: { width: number; height: number; depthOrArrayLayers: number },
+      ): void;
+    };
+  };
+  get(o: object): { texture?: unknown };
+}
+
+/** 배열의 GPU 텍스처(첫 렌더가 만든다 — 그 전엔 undefined). */
+const gpuOf = (s: State, a: CompressedArrayTexture): unknown =>
+  (s.renderer.backend as unknown as GpuBackend).get(a).texture;
+
+/** 셀 밉 → 배열 GPU 텍스처의 층(밉마다 writeTexture — 셀 데이터 그대로, 0.7 MB). */
+function writeLayer(s: State, a: CompressedArrayTexture, tex: CompressedTexture, slot: number): boolean {
+  const src = tex.mipmaps as MipLevel[];
+  const have = a.mipmaps as MipLevel[];
+  const same =
+    tex.format === a.format &&
+    src.length === have.length &&
+    src.every((m, l) => m.width === have[l]?.width && m.height === have[l]?.height);
+  const backend = s.renderer.backend as unknown as GpuBackend;
+  const gpu = gpuOf(s, a);
+  if (!same || !gpu) return false;
+  for (const [l, m] of src.entries()) {
+    const bw = Math.ceil(m.width / BLOCK);
+    const bh = Math.ceil(m.height / BLOCK);
+    backend.device.queue.writeTexture(
+      { texture: gpu, mipLevel: l, origin: { x: 0, y: 0, z: slot } },
+      m.data,
+      { offset: 0, bytesPerRow: m.data.byteLength / bh, rowsPerImage: bh },
+      { width: bw * BLOCK, height: bh * BLOCK, depthOrArrayLayers: 1 },
+    );
+  }
+  return true;
+}
+
+/** 트랜스코드 결과 → 배열 층. */
 function install(s: State, e: Entry, slot: number): boolean {
   const tex = e.result as CompressedTexture;
   e.result = null;
-  const array = ensureArray(s, tex);
-  const dst = (array?.mipmaps ?? []) as MipLevel[];
-  const src = tex.mipmaps as MipLevel[];
-  const same =
-    !!array &&
-    tex.format === array.format &&
-    src.length === dst.length &&
-    src.every((m, l) => m.data.byteLength * ROOF_LAYERS === dst[l]?.data.byteLength);
-  if (same) for (const [l, m] of src.entries()) (dst[l] as MipLevel).data.set(m.data, slot * m.data.byteLength);
+  const ok = s.array ? writeLayer(s, s.array, tex, slot) : createArray(s, tex, slot);
+  // 셀 텍스처는 GPU에 올린 적이 없다(dispose = 이벤트뿐). 첫 설치의 밉 데이터는 배열이 계속 참조한다.
   tex.dispose();
-  if (!same || !array) {
+  if (!ok) {
     e.failed = true;
     return false;
   }
-  array.addLayerUpdate(slot);
-  array.needsUpdate = true;
   e.slot = slot;
   e.vec.x = slot;
   return true;
@@ -217,7 +265,7 @@ function attach(
 }
 
 function update(s: State, cam: Readonly<Vec3d>): number {
-  if (s.off || s.entries.size === 0) return 0;
+  if (s.off || !s.ready || s.entries.size === 0) return 0;
   const live = [...s.entries.values()].filter((e) => !e.failed);
   const plan = planRoofSlots(
     live.map((e) => ({
@@ -237,7 +285,8 @@ function update(s: State, cam: Readonly<Vec3d>): number {
     if (e) e.result = null;
   }
   for (const k of plan.transcode) timed(s, () => transcode(s, s.entries.get(k) as Entry));
-  if (plan.install === null) return 0;
+  // 설치: 배열이 있으면 GPU 텍스처가 생긴 뒤(첫 설치 다음 렌더).
+  if (plan.install === null || (s.array && !gpuOf(s, s.array))) return 0;
   if (plan.evict !== null) release(s, s.entries.get(plan.evict) as Entry);
   const slot = s.free.pop();
   if (slot === undefined) return 0;
@@ -256,15 +305,19 @@ function timed<T>(s: State, fn: () => T): T {
 function stats(s: State): RoofMapStats {
   let slots = 0;
   let pending = 0;
+  let live = 0;
   for (const e of s.entries.values()) {
     if (e.slot >= 0) slots++;
     if (e.busy || e.result) pending++;
+    if (!e.failed) live++;
   }
-  const gpuMB = Math.round(bytesOf(s.array) / 104857.6) / 10;
-  return { cells: s.entries.size, slots, pending, gpuMB, mainMs: Math.round(s.mainMs * 100) / 100 };
+  const settled = s.off || live === 0 || (s.ready && pending === 0 && slots === Math.min(live, ROOF_LAYERS));
+  const gpuMB = s.array ? Math.round((s.layerBytes * ROOF_LAYERS) / 104857.6) / 10 : 0;
+  return { cells: s.entries.size, slots, pending, gpuMB, mainMs: Math.round(s.mainMs * 100) / 100, settled };
 }
 
-export function createRoofMaps(renderer: WebGPURenderer, basisPath: string, log: Logger): RoofMaps {
+/** `enabled` = WebGPU 백엔드(WebGL2 폴백은 지붕 사진 끔). */
+export function createRoofMaps(renderer: WebGPURenderer, basisPath: string, log: Logger, enabled: boolean): RoofMaps {
   const s: State = {
     renderer,
     basisPath,
@@ -273,7 +326,9 @@ export function createRoofMaps(renderer: WebGPURenderer, basisPath: string, log:
     free: Array.from({ length: ROOF_LAYERS }, (_, i) => ROOF_LAYERS - 1 - i),
     loader: null,
     array: null,
-    off: false,
+    layerBytes: 0,
+    off: !enabled,
+    ready: false,
     mainMs: 0,
   };
   return {
@@ -281,6 +336,11 @@ export function createRoofMaps(renderer: WebGPURenderer, basisPath: string, log:
     detach: (key) => detach(s, key),
     update: (cam) => update(s, cam),
     stats: () => stats(s),
+    setReady() {
+      if (s.off || s.ready) return;
+      s.ready = true;
+      prewarm(s);
+    },
     dispose() {
       for (const k of [...s.entries.keys()]) detach(s, k);
       s.loader?.dispose();

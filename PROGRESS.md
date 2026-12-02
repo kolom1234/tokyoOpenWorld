@@ -1,11 +1,11 @@
 # PROGRESS
-Updated: 2026-12-01 (M12-T11 B1 지붕 사진 지도 — 구현·로컬 빌드·골든 ✅, 파사드 입력 셰이더 버그 수정(지붕 마감 다양화 복구), PR·배포 전. 상세 구역 밖 안내 production ✅ Deploy #57)
+Updated: 2026-12-02 (M12-T11 — 코드 production ✅ Deploy #58(215dbee, 옛 월드), 새 월드 staging ✅, staging에서 지붕 메인 스레드 > 4 ms 발견 → Amendment 2 수정 PR. production 월드 게시는 수정 배포 뒤·사용자 승인)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 로컬 ✅(2026-12-01). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: M12-T11 PLATEAU 지붕 사진 지도(B1, ADR-0114) — 로컬 완료, PR(브랜치 `claude/m12-t11-roof-photos`) → 배포
-- Done: 파이프라인 `roofs --prep`(116셀·7,444동·KTX2 10.2 MB) + build `roofs.map`·`_FACADE` bit2, tile-format·streaming·render(배열 32층·셰이더), 로컬 빌드 `20261201-86b5612-8d96b9f4`(validate 0, L0 +3.5 %, materials·landcover 설치), 골든 `docs/screenshots/M12/T11/`, 파사드 입력 버그 수정(L0·HLOD).
-- In progress: PR(자동 머지) → 코드 Deploy(사용자 승인 — 새 코드 + 옛 월드에서도 지붕 마감 다양화가 보인다) → staging publish 위 빌드 → 골든 → production publish·current(사용자 승인).
-- Next step (정확히 한 걸음): PR 머지 뒤 Deploy production 승인 요청. 월드 롤백 = `pnpm pipeline current --env prod --build-id 20261129-cf653e0-8d96b9f4`.
+## Current Task: M12-T11 PLATEAU 지붕 사진 지도(B1, ADR-0114) — 코드 production(Deploy #58), 새 월드 staging, 메인 스레드 수정(Amendment 2) PR → 배포 → production 월드
+- Done: 파이프라인 `roofs --prep`(116셀·7,444동·KTX2 10.2 MB) + build `roofs.map`·`_FACADE` bit2, tile-format·streaming·render(배열 32층·셰이더), 로컬 빌드 `20261201-86b5612-8d96b9f4`(validate 0, L0 +3.5 %, materials·landcover 설치), 골든 `docs/screenshots/M12/T11/`, 파사드 입력 버그 수정(L0·HLOD). PR #79 머지·Deploy #58 production(사용자 승인, 2026-12-01 — earthaimap.com 번들에 roofs 코드, 콘솔 오류 0, 옛 월드라 지붕 층 0). staging publish `20261201-86b5612-8d96b9f4`(511파일 433.3 MB, current) + 골든 5뷰·첫 로드 30.37 MB(docs/13 §8).
+- In progress: Amendment 2(브랜치 `claude/m12-t11-roof-main-thread`) — staging 지붕 메인 스레드 10회 중 2회 > 4 ms(첫 트랜스코드 로더 init + 21 MB CPU 배열) → CPU 사본 없음·층에 writeTexture·모든 지붕 작업은 precompileLate 뒤(setReady)·골든 `roofs.settled`·WebGL2 끔. 로컬 최대 0.70–1.69 ms.
+- Next step (정확히 한 걸음): Amendment 2 PR 머지 → Deploy production 승인(사용자) → staging·production에서 지붕 mainMs 확인 → production publish `20261201-86b5612-8d96b9f4` + current(사용자 승인). 월드 롤백 = `pnpm pipeline current --env prod --build-id 20261129-cf653e0-8d96b9f4`.
 - 다음 후보(서버 요청 증가 0 원칙): T11.c L1 원경 지붕 지도(경계 단절이 보이면), 사진 지붕 위 절차 옥상 설비 정리(ADR-0114 Consequences), T10 GPU 추가 절감(ADR-0113). 기존 과제: 근경 반경 축소(ADR-0039), 포토 DOF 첫 켜기 지연.
 - ⚠️ 로컬 빌드 `20261018-82db354-aa09c5ca`에 landcover를 설치해 시험함(world.json 수정) — 배포는 새 빌드로만(같은 id 재게시 금지). 중간 빌드 `20261128-126582c-8d96b9f4`(T09 해시 상관 그대로)는 로컬에만 — 배포 금지.
 - Blockers: 🔶 측량법 제30조 사용 승인 — **2026-11-27 온라인 신청 완료**(원스톱 서비스 「申請を受け付けました」, 신청 ID는 메일) → 심사 7–14 영업일, 2주 넘게 회신 없으면 원스톱 페이지의 연락처 메일 → 승인 메일의 承認番号·표시 문구를 받으면 상시 출처 줄(`apps/game/src/credits.ts`)·지도·크레딧·ATTRIBUTION에 추가 + 배포 + 성과 제출(URL 메일). 신청 내용·실제 선택값 = `docs/legal/gsi-30/README.md` §신청 기록. 신청 뒤 GSI 로그인 ID 변경·삭제 금지. ODPT 키 없음.
