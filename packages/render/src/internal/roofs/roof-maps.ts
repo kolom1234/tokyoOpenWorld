@@ -40,6 +40,11 @@ const FORMATS: ReadonlySet<number> = new Set([
 const ANISOTROPY = 4;
 /** 블록 압축 한 변(텍셀) — 2×2·1×1 밉도 쓰기는 물리 크기(4×4)로. */
 const BLOCK = 4;
+/** 이 이상 걸린 한 번은 단계·세부를 로그로 남긴다(T11 수락 2 ms — staging·production에서만 드물게 2.5–4.8 ms, 원인 계측). */
+const SLOW_MS = 2;
+
+/** 메인 스레드 단계: 트랜스코드 요청 · 첫 설치(배열 생성) · 층 쓰기. */
+type Phase = 'request' | 'create' | 'write';
 
 type MipLevel = { data: Uint8Array; width: number; height: number };
 
@@ -96,6 +101,8 @@ interface State {
   /** setReady 뒤. */
   ready: boolean;
   mainMs: number;
+  /** 느린 한 번 계측: setReady 시각·직전 update 시각과 간격(ms)·설치 수·이번 층 쓰기의 가장 느린 writeTexture(ms, 밉). */
+  probe: { readyAt: number; lastUpdate: number; gap: number; installs: number; mipMs: number; mip: number };
 }
 
 function loaderOf(s: State): KTX2Loader {
@@ -195,12 +202,18 @@ function writeLayer(s: State, a: CompressedArrayTexture, tex: CompressedTexture,
   for (const [l, m] of src.entries()) {
     const bw = Math.ceil(m.width / BLOCK);
     const bh = Math.ceil(m.height / BLOCK);
+    const t0 = performance.now();
     backend.device.queue.writeTexture(
       { texture: gpu, mipLevel: l, origin: { x: 0, y: 0, z: slot } },
       m.data,
       { offset: 0, bytesPerRow: m.data.byteLength / bh, rowsPerImage: bh },
       { width: bw * BLOCK, height: bh * BLOCK, depthOrArrayLayers: 1 },
     );
+    const ms = performance.now() - t0;
+    if (ms > s.probe.mipMs) {
+      s.probe.mipMs = ms;
+      s.probe.mip = l;
+    }
   }
   return true;
 }
@@ -266,6 +279,9 @@ function attach(
 
 function update(s: State, cam: Readonly<Vec3d>): number {
   if (s.off || !s.ready || s.entries.size === 0) return 0;
+  const now = performance.now();
+  s.probe.gap = now - s.probe.lastUpdate;
+  s.probe.lastUpdate = now;
   const live = [...s.entries.values()].filter((e) => !e.failed);
   const plan = planRoofSlots(
     live.map((e) => ({
@@ -284,22 +300,38 @@ function update(s: State, cam: Readonly<Vec3d>): number {
     e?.result?.dispose();
     if (e) e.result = null;
   }
-  for (const k of plan.transcode) timed(s, () => transcode(s, s.entries.get(k) as Entry));
+  for (const k of plan.transcode) timed(s, 'request', () => transcode(s, s.entries.get(k) as Entry));
   // 설치: 배열이 있으면 GPU 텍스처가 생긴 뒤(첫 설치 다음 렌더).
   if (plan.install === null || (s.array && !gpuOf(s, s.array))) return 0;
   if (plan.evict !== null) release(s, s.entries.get(plan.evict) as Entry);
   const slot = s.free.pop();
   if (slot === undefined) return 0;
-  if (timed(s, () => install(s, s.entries.get(plan.install as CellKey) as Entry, slot))) return 1;
+  const e = s.entries.get(plan.install) as Entry;
+  if (timed(s, s.array ? 'write' : 'create', () => install(s, e, slot))) return 1;
   s.free.push(slot);
   return 0;
 }
 
-function timed<T>(s: State, fn: () => T): T {
+function timed<T>(s: State, phase: Phase, fn: () => T): T {
+  s.probe.mipMs = 0;
+  s.probe.mip = -1;
   const t0 = performance.now();
   const r = fn();
-  s.mainMs = Math.max(s.mainMs, performance.now() - t0);
+  const ms = performance.now() - t0;
+  s.mainMs = Math.max(s.mainMs, ms);
+  if (phase !== 'request') s.probe.installs++;
+  if (ms >= SLOW_MS) logSlow(s, phase, ms, t0);
   return r;
+}
+
+/** 느린 한 번(측정 구간 밖에서 출력): 단계·준비 뒤 시각·직전 프레임 간격·설치 순번·층 쓰기면 가장 느린 writeTexture. */
+function logSlow(s: State, phase: Phase, ms: number, t0: number): void {
+  const p = s.probe;
+  const mip = phase === 'write' ? `, writeTexture max ${p.mipMs.toFixed(2)} ms (mip ${p.mip})` : '';
+  s.log.info(
+    `roof maps slow: ${phase} ${ms.toFixed(2)} ms at +${((t0 - p.readyAt) / 1000).toFixed(1)} s, ` +
+      `frame gap ${p.gap.toFixed(1)} ms, install #${p.installs}${mip}`,
+  );
 }
 
 function stats(s: State): RoofMapStats {
@@ -330,6 +362,7 @@ export function createRoofMaps(renderer: WebGPURenderer, basisPath: string, log:
     off: !enabled,
     ready: false,
     mainMs: 0,
+    probe: { readyAt: 0, lastUpdate: 0, gap: 0, installs: 0, mipMs: 0, mip: -1 },
   };
   return {
     attach: (key, map, originWF, meshes) => attach(s, key, map, originWF, meshes),
@@ -339,6 +372,8 @@ export function createRoofMaps(renderer: WebGPURenderer, basisPath: string, log:
     setReady() {
       if (s.off || s.ready) return;
       s.ready = true;
+      s.probe.readyAt = performance.now();
+      s.probe.lastUpdate = s.probe.readyAt;
       prewarm(s);
     },
     dispose() {

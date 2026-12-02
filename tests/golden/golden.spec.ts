@@ -39,11 +39,16 @@ interface Capture {
   errors: string[];
 }
 
+/** metrics.json에 남길 콘솔 줄(오류 아님) — 지붕 메인 스레드 느린 한 번(ADR-0114 Amendment 3). */
+const NOTE_LOG = /roof maps slow/;
+
 async function capture(page: Page, id: string): Promise<Capture> {
   const errors: string[] = [];
+  const notes: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text());
+    else if (NOTE_LOG.test(m.text())) notes.push(m.text());
   });
   let bytes = 0;
   const pending: Promise<void>[] = [];
@@ -67,7 +72,7 @@ async function capture(page: Page, id: string): Promise<Capture> {
     return { render: g?.render(), extra: g?.metrics?.() };
   });
   await Promise.all(pending);
-  return { png, errors, metrics: { ...m, readyS: (Date.now() - t0) / 1000, transferMB: bytes / 1e6 } };
+  return { png, errors, metrics: { ...m, readyS: (Date.now() - t0) / 1000, transferMB: bytes / 1e6, notes } };
 }
 
 /** 원본 PNG → 저장용 JPEG(브라우저 캔버스 인코더, 추가 의존성 없음). */

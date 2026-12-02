@@ -48,6 +48,13 @@
   첫 로드 30.09–30.10 MB × 6회(staging·production, 월드 28.20 + 기타 1.89): 첫 표시 전에 끝난 비월드 요청은 0.88 MB(번들·CSS·글꼴)뿐 — 나머지 ≈ 1.0 MB는 나무·임포스터 PNG
   (atlas 0.41·impostor-color 0.68·leaves 0.05 MB)가 첫 표시 ≈ 0.85 s 뒤에 끝나 측정 경쟁으로 세어진다(T09 1.89·T10 0.75 MB와 같은 원인). 트랜스코더는 첫 표시 +1.4 s(수정대로).
 
+## Amendment 3 (2026-12-03, production 뒤) — 느린 한 번 계측
+- 문제: staging·production 지붕 뷰 28회 중 3회 2.49·2.95·4.81 ms(2 ms 수락 초과, 1회 4 ms 규칙 초과), 로컬 0회 — `mainMs`는 최대값 하나라 단계를 못 가른다.
+- 결정: `roof-maps`가 단계(`request` 트랜스코드 요청 · `create` 첫 설치 배열 생성 · `write` 층 쓰기)별로 재고, 한 번이 2 ms(`SLOW_MS`) 이상이면 측정 구간 밖에서
+  `roof maps slow: <단계> <ms> at +<setReady 뒤 s>, frame gap <직전 update 간격 ms>, install #<n>[, writeTexture max <ms> (mip <l>)]`를 info 로그로 남긴다(드물어 콘솔 잡음 없음, 공개 API 변화 없음).
+  골든 하니스는 이 줄을 `metrics.json`의 `first.notes`로 모은다. 로컬 확인(임계 0.3 ms로 한 번): 층 쓰기 0.31–0.75 ms 중 밉 0 writeTexture 0.20–0.44 ms, 첫 설치 1.08 ms.
+- 판정: PR 프리뷰(staging Worker 버전 = staging 월드)에서 반복 → 원인별 대응(층 쓰기 막힘이면 밉 0 띠 나눠 프레임 분산, 배열 생성이면 로그·할당을 구간 밖으로 등).
+
 ## Consequences
 - 비용(2026-12-01 로컬): 배열 GPU 21.3 MB, 장면 패스 GPU ABBA 평균 −0.28 ms(잡음 범위), 설치 메인 0.3–1.4 ms(첫 배열 생성 2.1 ms — Amendment 2 뒤 지붕 작업 최대 ≤ 1.7 ms·CPU 사본 없음), 첫 로드 +2.1 MB(시부야 스폰 반경 15셀). 트랜스코더 JS·WASM은 재질 라이브러리 로더와 같은 다운로드를 쓴다(ktx2-csp).
 - MVP 전체: 116셀·7,444동(텍스처 지붕 7,597동 중 일부 면만 텍스처인 153동 제외)·KTX2 10.2 MB(L0 +3.6 %, 셀당 평균 88 KB, 한 변 256–432 m = 0.25–0.42 m/px). 서버 요청 수 불변(같은 셀 파일).
