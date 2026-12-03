@@ -1,19 +1,23 @@
 # PROGRESS
-Updated: 2026-12-03 (M12-T11 후속 — 지붕 튀는 값 원인 = 밉 0 writeTexture 막힘 → 128 KB 띠·프레임당 한 걸음(PR #81, ADR-0114 Amendment 3). 프리뷰 24회 ≥ 4 ms 0, ⚠️ ≥ 2 ms 2회 = GC·선점)
+Updated: 2026-12-03 (M12-T12 ✅ 로컬 — 상공 검은 금속 벽 = 환경맵 아래 반구 검정 → 지면 휘도 채움(ADR-0115), PR 대기. production = 코드 a236490 + 월드 `20261201-86b5612-8d96b9f4`)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: M12-T11 후속 — 지붕 메인 스레드 튀는 값(ADR-0114 Amendment 3, PR #81 브랜치 `claude/m12-t11-roof-spike-probe`) — 수정·프리뷰 확인 끝, 머지 → Deploy 승인 대기
-- Done: 단계별 계측(`roof maps slow:` info 로그 → 골든 `first.notes`) → PR 프리뷰 24회 중 3회 ≥ 2 ms = 층 쓰기 2회 밉 0(512 KB) writeTexture 막힘(1.39·3.24 ms, 바쁜 프레임 34–42 ms) + 트랜스코드 요청 1회(GC·선점).
-  수정: `packages/render/src/internal/roofs/layer-write.ts`(planLayerWrite·writeStep — 블록 행 띠 ≤ 128 KB, 1024² BC1 = 6걸음) + `roof-maps.ts`(진행 중 쓰기 `write`, 프레임당 한 걸음, 마지막 걸음 뒤 vec.x, 쓰는 중 settled 아님, 배열 로그 측정 구간 밖).
-  확인: 단위 테스트 `packages/render/test/roof-layer-write.test.ts` 3개, 로컬 staging 월드 12회, 프리뷰 24회 = 최대의 중앙값 1.43 → 0.81 ms·≥ 4 ms 0·⚠️ ≥ 2 ms 2회(writeTexture 0.13 ms — 일 아닌 멈춤)·SSIM 0.995–0.999·골든 ready +1.2 s.
-- Next step (정확히 한 걸음): PR #81 머지 → Deploy(staging 자동 → production 사용자 승인) → staging·production 지붕 4뷰 반복으로 같은 결과인지 확인(월드 변경 없음). 월드 롤백 = `pnpm pipeline current --env prod --build-id 20261129-cf653e0-8d96b9f4`.
-- 다음 후보(서버 요청 증가 0 원칙): T11.c L1 원경 지붕 지도(경계 단절이 보이면), 사진 지붕 위 절차 옥상 설비 정리(ADR-0114 Consequences), T10 GPU 추가 절감(ADR-0113). 기존 과제: 근경 반경 축소(ADR-0039), 포토 DOF 첫 켜기 지연.
+## Current Task: M12-T12 상공 검은 금속 벽(환경맵 지평선 아래 지면 휘도) — 로컬 ✅, 브랜치 `claude/m12-t12-env-ground` PR → 머지 뒤 Deploy(사용자 승인)
+- Done: M12-T12(2026-12-03, ADR-0115) — `lighting/env-probe.ts` 하늘 노드 감싸기(아래 반구 = 산란 + 반사율 0.12 / π × 수평면 조도, 날씨 덮임 배율 — `setGroundDirect` 5 % 변화 때만 재굽기). 골든 31뷰 전후 `docs/screenshots/M12/T12/`, 단위 테스트 `env-probe.test.ts`. 이 브랜치는 T11 배포 기록 커밋(bdaab0d)을 포함한다.
+- Next step (정확히 한 걸음): PR 머지 → Deploy staging 골든(상공·지붕 4뷰 + 거리 2뷰) 확인 → production 승인은 사용자. 그다음 후보 = 상공 노출·대기·도로 밝기 보정(이번 변경으로 그늘이 밝아진 상태가 기준).
+  월드 롤백 = `pnpm pipeline current --env prod --build-id 20261129-cf653e0-8d96b9f4`.
+- 남은 관찰: 트랜스코드 요청 2.0–2.7 ms(48회 중 5회, setReady +0.7–1.6 s) — 원인 확정이 필요하면 프리뷰·staging에서 CDP GC 추적(로컬은 재현 안 됨).
+- 다음 후보(서버 요청 증가 0 원칙): 상공 노출·대비·도로 밝기 보정, 성능 재측정(perf-latest = 11-26, T09–T12 뒤) + T10 GPU 추가 절감(ADR-0113), 포토 DOF 첫 켜기 2.9 s, T11.c L1 원경 지붕 지도(경계 단절이 보이면), 사진 지붕 위 절차 옥상 설비 정리(ADR-0114 Consequences), 골든 `road-ground-30m` 차량 가림. 기존 과제: 근경 반경 축소(ADR-0039).
 - ⚠️ 로컬 빌드 `20261018-82db354-aa09c5ca`에 landcover를 설치해 시험함(world.json 수정) — 배포는 새 빌드로만(같은 id 재게시 금지). 중간 빌드 `20261128-126582c-8d96b9f4`(T09 해시 상관 그대로)는 로컬에만 — 배포 금지.
 - Blockers: 🔶 측량법 제30조 사용 승인 — **2026-11-27 온라인 신청 완료**(원스톱 서비스 「申請を受け付けました」, 신청 ID는 메일) → 심사 7–14 영업일, 2주 넘게 회신 없으면 원스톱 페이지의 연락처 메일 → 승인 메일의 承認番号·표시 문구를 받으면 상시 출처 줄(`apps/game/src/credits.ts`)·지도·크레딧·ATTRIBUTION에 추가 + 배포 + 성과 제출(URL 메일). 신청 내용·실제 선택값 = `docs/legal/gsi-30/README.md` §신청 기록. 신청 뒤 GSI 로그인 ID 변경·삭제 금지. ODPT 키 없음.
 - ⚠️ 발견(2026-11-26): ① 원경 지형 미표시 → M12-T02에서 수정. ② ✅ M12-T08에서 수정 — 상공(300 m+)에서 군중 처음 채우기가 끝나지 않았다(`crowd-sim.ts` spawnCandidate `halfExtents.y = 150` — 플레이어 높이 기준) → 항공 골든뷰 ready 안 됨·원경 군중 0. ③ 골든 ready가 HLOD 도착 전에 나는 경우가 있다(aerial-shinjuku-400m 1회 원경 0).
 
 ## Recently Completed
-- M12-T11 지붕 튀는 값 후속(2026-12-03, PR #81, ADR-0114 Amendment 3): GitHub Actions 장애로 PR 워크플로가 안 떠 빈 커밋으로 재트리거. 원인 = 늦은 부착물과 겹친 바쁜 프레임에서 한 층 0.7 MB를 한 번에 writeTexture → 128 KB 띠·프레임당 한 걸음.
+- M12-T12 상공 검은 금속 벽(2026-12-03, 브랜치 `claude/m12-t12-env-ground`, ADR-0115): 진단(AO 끔 → 파사드 발광 빨강 → 알베도만 → 금속도 0) = 금속 벽 그룹이 takram 하늘의 지면 복사 없는 아래 반구(≈ 검정)를 비춤 →
+  환경 큐브맵 아래 반구에 지면 휘도. 골든 31뷰 전후: 검은 화소 `roof-shibuya-station-250m` 4.27 → 0 %, 평균 휘도 +0.5–+15(그늘 벽이 덜 파랗다), 야간 불변, 콘솔 오류 0. 프레임당 비용 불변(큐브 굽기만).
+- M12-T11 지붕 튀는 값 후속(2026-12-03, PR #81, ADR-0114 Amendment 3) — production ✅(Deploy a236490, 사용자 승인): 단계별 계측 → PR 프리뷰 24회 중 층 쓰기 2회 = 밉 0 writeTexture 막힘(1.39·3.24 ms) →
+  `roofs/layer-write.ts` 128 KB 띠·프레임당 한 걸음 + 배열 로그 측정 구간 밖. 프리뷰 24회 최대의 중앙값 1.43 → 0.81 ms, staging·production 24회 0.87 ms·≥ 4 ms 0·층 쓰기 ≥ 2 ms 0, ⚠️ 트랜스코드 요청 3회 2.02–2.67 ms(GC 추정),
+  SSIM 0.994–0.999·골든 ready +1.2 s. GitHub Actions 장애(webhook)로 PR 워크플로가 안 떠 빈 커밋으로 재트리거.
 - M12-T11 production(2026-12-03, 사용자 승인): Deploy #59(PR #80 = 지붕 메인 스레드 수정 ADR-0114 Amendment 2 + ws 8.23.1 override, GHSA-37g9-w4hg-h9qr) → 두 번들에 새 roof-maps 확인 → prod publish `20261201-86b5612-8d96b9f4`(511파일 433.3 MB, 44.0 s, 검증 통과)
   → current 전환(publish 직후 KV 목록이 옛 값 → ADR-0026 Amendment 1 `BUILD_FILES` 대체가 첫 실제 동작, 975 ms, 공개 API ≈ 18 s) → earthaimap.com 골든 5뷰 × 2 콘솔 오류 0·첫 로드 30.09 MB × 3·첫 표시 9.65–10.58 s.
   지붕 메인 스레드(staging 20회 + production 8회) 25회 0.65–1.81 ms, ⚠️ 2.49·2.95·4.81 ms 각 1회. 첫 로드 30 MB 초과 0.09 MB = 나무·임포스터 PNG(≈ 1.0 MB)가 첫 표시 ≈ 0.85 s 뒤 끝나는 측정 경쟁(고정분 29.08 MB). R2 prod 6·dev 8빌드 ≈ 5.8 GB(gc 후보 prod 2·dev 4 — 삭제 안 함).
