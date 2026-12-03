@@ -89,6 +89,8 @@ function syncWeather(ctx: RenderContext, dtS: number, rebased: boolean): void {
   // 태양 가림(M09-T02): 태양 방향 구름 덮임(셰이더와 같은 잡음) + 흐림 정도 → 직사광(흐름에 따라 구름 그림자가 지나간다).
   const occl = Math.max(cloudAlphaCpu(ctx.sky.u, ctx.weather.sun, ctx.sky.camWF.value), ctx.weather.cover ** 2);
   ctx.atmosphere.light.color.setScalar(1 - 0.88 * occl);
+  // 환경맵 지면(ADR-0115): 넓은 면적 평균 가림(≈ 덮임) — 지나가는 구름 그림자마다 다시 굽지 않게.
+  ctx.env.setGroundDirect(1 - 0.88 * Math.min(Math.max(ctx.weather.cover, 0), 1));
   // 야간 광원(M09-T03): 가까운 켜진 광원 → 클러스터 풀, 1.5 km 안 → 발광 스프라이트.
   const cam = ctx.sky.camWF.value;
   ctx.stations.sync(o);

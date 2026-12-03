@@ -358,7 +358,7 @@ export async function createRenderContext(deps: RenderDeps): Promise<RenderConte
     ...late,
     atmosphere,
     envUniforms,
-    env: post ? attachEnvProbe(graph.scene, atmosphere.light) : { dispose() {} },
+    env: post ? attachEnvProbe(graph.scene, atmosphere.light) : { setGroundDirect() {}, dispose() {} },
     shadows: post && cfg.shadows ? enableSunShadows(renderer, atmosphere.light, cfg.quality, casters) : undefined,
     post: makePost(cfg.quality),
     photo,

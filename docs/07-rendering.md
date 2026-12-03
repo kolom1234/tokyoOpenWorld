@@ -79,7 +79,7 @@ scene
 |---|---|
 | 태양/달 | takram `AtmosphereLight`(DirectionalLight) + takram `CascadedShadowMapsNode`(three CSM 확장, 캐스케이드 페이드). High: 4 캐스케이드×2048², 그림자 거리 600 m, cast = 건물·랜드마크, HLOD 제외. 방향은 **sim이 계산**(suncalc + 수렴각, 1 km 격자 관측점)해 `EnvironmentState.sunDirWF`로 전달, render는 소비만(ADR-0029) |
 | 하늘/대기 | `@takram/three-atmosphere/webgpu` 0.19.1(+ r186 호환 패치) — `AtmosphereContext`(WF→ECEF: 원점 위치·NUE·수렴각 γ·지오이드 36.7 m) + `AtmosphereLight`(직사·하늘 간접) + `skyBackground()` + 후처리 `aerialPerspective`(ADR-0028) |
-| 환경 조명 | `SkyEnvironmentNode`(하늘 64² 큐브 → PMREM) = `scene.environmentNode`, 라이트 간접 끔. 갱신 = 카메라 1 km 이동 또는 태양 각도 변화(라이브러리 임계값, 분할 렌더 안 함 — ADR-0028) |
+| 환경 조명 | `SkyEnvironmentNode`(하늘 64² 큐브 → PMREM) = `scene.environmentNode`, 라이트 간접 끔. 갱신 = 카메라 1 km 이동 또는 태양 각도 변화(라이브러리 임계값, 분할 렌더 안 함 — ADR-0028). 지평선 아래 = 산란 + 지면 휘도(도시 유효 반사율 0.12 / π × 수평면 조도(직사 × 날씨 덮임 배율 + 하늘), 내려본 각 sin 0–0.08에서 페이드 — takram 하늘은 지면 복사가 없어 아래 반구가 검정이었고, 위에서 본 금속 벽이 검게 비쳤다, ADR-0115) |
 | 간접광 | `SSGINode`(High+), `GTAONode`(Medium+). `LightProbeGrid`는 **불채택**(ADR-0078 — 시각·스트리밍마다 재굽기 비용). 밤 = 반구 산란광(상공 페이드) |
 | 야간 광원 | `ClusteredLightsNode` — 반경 300 m 내 최대 1024개(가로등 4000 K LED, 편의점풍 5500 K, 주거 2700 K). 원거리는 발광 스프라이트 + 블룸. 구현(M09-T03, ADR-0078): lights.bin 규칙 배치 → 고정 풀 1024(티어별 켜는 수), 상점·간판 1차 감쇠, 스프라이트 1.5 km |
 | 신호/차량등 | 발광 머티리얼 + 근거리만 실제 광원. 신호 렌즈 = 소품 풀 `_ptype.y`(렌즈 표식) × 인스턴스 `_itype.y`(램프 값, `setSignalLamps`) 일치 시 정점색 × 6 발광(M06-T02, ADR-0062) |
