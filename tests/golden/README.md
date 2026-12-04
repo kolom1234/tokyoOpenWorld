@@ -7,7 +7,8 @@
 - 게임: `?view=<id>`(+ `world=local`) → 해당 시점에서 부팅 대기(384 m L0) → 포즈 고정 →
   스트리밍 큐·HLOD 페이드·추가 조건(머티리얼·나무·간판·군중 팩 + 처음 채우기 — M06-T07)이 1.5 s 조용하면 `#app[data-golden=ready]`. 핸들 `globalThis.__SANPO_GOLDEN__`.
   시각·날씨는 sim 시계(M03-T03)가 생기면 적용한다(그 전에는 고정 태양).
-- 캡처: 실제 GPU Chrome(`channel: 'chrome'`, headed), 2560×1440, DPR 1. CI에서는 돌리지 않는다(GPU 없음).
+- 캡처: 실제 GPU Chrome(`channel: 'chrome'`), 2560×1440, DPR 1. CI에서는 돌리지 않는다(GPU 없음).
+  기본 **headless**(창 없음 — 하드웨어 WebGPU·High 그대로, headed와 SSIM 0.997, 2026-12-04). 창을 보려면 `GOLDEN_HEADED=1`. GPU·성능 수치를 비교할 땐 양쪽 모드를 같게.
 
 ```bash
 pnpm golden                                   # core 4장 → test-results/golden/latest/*.png + metrics.json
@@ -16,6 +17,7 @@ GOLDEN_REPEAT=1 pnpm golden                   # 새 컨텍스트로 두 번 캡�
 GOLDEN_BOOT=1 pnpm golden                     # 스폰 부팅 첫 표시까지 전송 MB(world/materials/other)
 GOLDEN_VIEWS=all|id1,id2  GOLDEN_LABEL=name   # 대상·출력 폴더
 GOLDEN_QUERY='quality=high&gpuTiming=1'       # 추가 URL 쿼리
+GOLDEN_HEADED=1 pnpm golden                   # 창을 띄워 실행(기본 headless)
 GOLDEN_BASE_URL=https://tokyo-sanpo-staging.kolom1357.workers.dev GOLDEN_WORLD=api pnpm golden   # staging(실제 배포 월드)
 ```
 

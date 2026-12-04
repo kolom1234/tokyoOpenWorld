@@ -4,7 +4,7 @@ Updated: 2026-12-04 (M12-T13 ✅ 로컬 — 상공 지면 밝기·대비: 지면
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
 ## Current Task: M12-T13 상공 지면 밝기·대비(지면 알베도 보정 + 상공 그림자 거리) — 로컬 ✅, 브랜치 `claude/m12-t13-aerial-tone` PR → 머지 뒤 Deploy(사용자 승인)
 - Done: M12-T13(2026-12-04, ADR-0116) — `materials/ground-albedo.ts`(지형·landcover 지면 용도 배율) + `lighting/shadows.ts shadowFarFor`(카메라 높이 비례, High ≤ 1.4 km). 골든 31뷰 `docs/screenshots/M12/T13/`. 이 브랜치는 T12 배포 기록 커밋을 포함한다.
-- Next step (정확히 한 걸음): PR 머지 → Deploy staging 골든(상공 4뷰 + 거리 2뷰) 확인 → production 승인은 사용자. 그다음 후보 = 성능 재측정(perf-latest = 11-26) 또는 요요기 숲 수관 색.
+- Next step (정확히 한 걸음): PR 머지 → Deploy staging 골든(상공 4뷰 + 거리 2뷰) 확인 → production 승인은 사용자. 그다음 후보 = 성능 재측정(perf-latest = 11-26) 또는 요요기 숲 수관 색. 골든 Playwright 기본 headless(브랜치 `claude/golden-headless-default` — 다음 기능 PR의 기반, 사용자 요청 2026-12-04: 창이 떠서 노트북 작업을 막음).
   월드 롤백 = `pnpm pipeline current --env prod --build-id 20261129-cf653e0-8d96b9f4`.
 - 남은 관찰: 트랜스코드 요청 2.0–2.7 ms(48회 중 5회, setReady +0.7–1.6 s) — 원인 확정이 필요하면 프리뷰·staging에서 CDP GC 추적(로컬은 재현 안 됨).
 - 다음 후보(서버 요청 증가 0 원칙): 성능 재측정(perf-latest = 11-26, T09–T13 뒤) + T10 GPU 추가 절감(ADR-0113), 나무 수관 색·자기 그늘(요요기 숲이 옅은 연두), 포토 DOF 첫 켜기 2.9 s, 골든 비결정성(`class-commercial` 돌출 간판·`road-ground-30m` 차량 가림), 상공 측광(그늘 벽 위주 → ≈ +0.4 EV 밝음), 벽 재질 매니페스트 반사율 보정(재빌드 때, ADR-0116 Alternatives), T11.c L1 원경 지붕 지도, 사진 지붕 위 절차 옥상 설비 정리. 기존 과제: 근경 반경 축소(ADR-0039).
