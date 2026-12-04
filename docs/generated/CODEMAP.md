@@ -3,7 +3,7 @@
 <!-- 자동 생성 파일 — `pnpm codemap`(tools/codemap)으로만 갱신한다. 직접 편집 금지. see docs/16-context-protocol.md §5 -->
 
 > 형식: `경로 — 책임(파일 첫 줄 주석) | exports: 심볼…`. **grep으로만 사용**(전체 read 금지). 테스트 파일은 제외.
-> 파일 639개.
+> 파일 640개.
 
 ## apps/game
 - `apps/game/src/boot-flags.ts` — URL 플래그 보조 파서(boot.ts 400줄 제한으로 분리): 태양·군중·오디오. see docs/15-conventions.md §8 | exports: sunFlag, crowdFlag, audioFlagsOf
@@ -201,7 +201,7 @@
 - `packages/render/src/internal/lighting/night-lights.ts` — 야간 광원(M09-T03 — ADR-0078, 07 §6 "야간 광원"): 셀 lights.bin → (1) 카메라 300 m 안 켜진 광원 중 가까운 N개를 고정 PointLight 풀에 배정(ClusteredLighting — | exports: SPRITE_CAPACITY, LIGHT_SCENE_K, NIGHT_FILL, NightLights, createNightLights
 - `packages/render/src/internal/lighting/night.ts` — 야간 공유 유니폼(M09-T03 — ADR-0078): 밤 정도·파사드 클래스별 창 점등 비율·광원 밝기 배율. 파사드·HLOD·간판·소품 머티리얼이 같은 값을 읽는다(전역 — glass.ts interiorExposure와 같은 방식). | exports: nightU, litA, litB, NIGHT_LIT_GAIN, NIGHT_OFF_GAIN, updateNight, litFractionOf, windowNightGain
 - `packages/render/src/internal/lighting/schedule.ts` — 야간 점등 일정(M09-T03 — ADR-0078, 07 §5-5): 시각(JST)·요일 유형 → 파사드 클래스별 창 점등 비율, lights.bin 일정 → 켜짐 비율, 태양 고도 → 밤 정도. | exports: DayKind, hourJst, windowLitFractions, nightOf, scheduleOn, kelvinRgb
-- `packages/render/src/internal/lighting/shadows.ts` — 태양 그림자(07 §6·§9): 대기 라이트(DirectionalLight)에 CSM(takram `CascadedShadowMapsNode` ⊃ three CSMShadowNode), 캐스케이드 경계 페이드. | exports: ShadowSettings, SHADOW_TIERS, STATIC_REFRESH_FRAMES, ShadowFrame, SunShadows, cascadeDue, enableSunShadows
+- `packages/render/src/internal/lighting/shadows.ts` — 태양 그림자(07 §6·§9): 대기 라이트(DirectionalLight)에 CSM(takram `CascadedShadowMapsNode` ⊃ three CSMShadowNode), 캐스케이드 경계 페이드. | exports: ShadowSettings, SHADOW_TIERS, ALT_FAR_CAP_M, shadowFarFor, STATIC_REFRESH_FRAMES, ShadowFrame, SunShadows, cascadeDue, enableSunShadows
 - `packages/render/src/internal/lighting/sun.ts` — 태양 방향 규약(WF: +X 동, +Y 위, −Z 도북) + 기본값. 방향은 계산하지 않고 sim(EnvironmentState.sunDirWF)에서 받는다 — 연결 전 기본 방향만 여기. | exports: DEFAULT_SUN_DIR_WF, DEFAULT_MOON_DIR_WF, sunDirFromAzEl
 - `packages/render/src/internal/materials/decal.ts` — M_DECAL(07 §4, M05-T02): 노면 표시 — 정점 `_PAINT`(0 흰·1 황) 색, 도료 마모 = 노이즈 알파 테스트(벗겨진 곳은 버려 아스팔트가 보임), | exports: createDecalMaterial
 - `packages/render/src/internal/materials/facade/balcony.ts` — 절차 파사드 ⑥ 맨션 발코니(07 §5-7, M05-T07): 맨션 클래스 2층 이상 층마다 — 앞 난간판(층 바닥 0.12–1.1 m, 건물마다 유리풍 또는 콘크리트 판), | exports: LAUNDRY_P, FUTON_P, BalconySample, facadeBalcony, balconyLife
@@ -213,6 +213,7 @@
 - `packages/render/src/internal/materials/facade/walls.ts` — 절차 파사드 ③ 벽 재질(07 §5-3): 클래스 + 건물 해시(tintIdx)로 텍스처 배열 그룹·레이어 선택 × 클래스 팔레트 틴트. 지붕은 평지붕 콘크리트/경사 기와. | exports: WallSample, wallLayer, wallTint, facadeWall, wallFloor
 - `packages/render/src/internal/materials/facade/windows.ts` — 절차 파사드 ② 창(07 §5-2·4 일부): 베이 안 사각 SDF(프레임 두께·화면 공간 안티에일리어싱) + 클래스별 배치(오피스 띠창, 맨션 발코니 문, | exports: GLASS_TINT, WindowMasks, facadeWindows
 - `packages/render/src/internal/materials/glass.ts` — M_GLASS 셰이딩(07 §4·§5-4, M03-T05): 유리 = 어두운 반사 유전체(PBR 스페큘러 — 환경 프로브, SSR은 T07) + 투과로 보이는 실내(발광 채널, | exports: interiorExposure, glassRoughness, BLIND_COLOR, GlassInput, GlassOutput, glassShading
+- `packages/render/src/internal/materials/ground-albedo.ts` — 지면 알베도 보정(M12-T13, ADR-0116): 재질 라이브러리 텍스처(ambientCG)는 절대 반사율이 맞춰져 있지 않다 — 지형이 쓰는 그룹 첫 레이어의 | exports: GROUND_TARGET, linearLuma, groundScaleOf
 - `packages/render/src/internal/materials/hlod-facade.ts` — HLOD 건물 파사드(07 §3·§5, M12-T01): L0 절차 파사드(facade/*)를 단순화 원경 메시에 근사 — 원경 전환 때 색·창 크기가 이어지게. | exports: HLOD_NIGHT_GAIN, HLOD_CURTAIN_MIN_FLOORS, HlodFacadeNodes, hlodFacade
 - `packages/render/src/internal/materials/hlod.ts` — HLOD 머티리얼: 기본 단색 PBR + 자식 16영역 표시·디더 페이드. 셀별 페이드 16개는 per-object uniform(vec4 × 4, objectGroup)으로, | exports: HlodFadeData, createHlodFades, createHlodMaterial
 - `packages/render/src/internal/materials/ktx2-csp.ts` — KTX2Loader 워커를 CSP 호환으로(M03-T06, ADR-0032): 기본 init()은 트랜스코더 본문을 Blob 워커로 띄운다 → blob 워커는 페이지 CSP를 물려받고 | exports: KTX2_BOOTSTRAP_FILE, workerBody, useBootstrapWorker

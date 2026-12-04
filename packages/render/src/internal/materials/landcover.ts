@@ -45,21 +45,26 @@ export interface LandcoverMeta {
 }
 
 const groupLayer = (lib: MaterialLibrary, g: MaterialGroup) => lib.layerOf(g, float(0));
+/** L0 지형과 같은 레이어·같은 지면 보정(ADR-0116)의 평균색 — 원경 전환 때 지면 밝기가 튀지 않게. */
+const groundAvg = (lib: MaterialLibrary, g: MaterialGroup): V3 => {
+  const l = groupLayer(lib, g);
+  return lib.avgColor(l).mul(lib.groundScale(l));
+};
 
 /** HLOD 지형 색·거칠기 노드. */
 export function landcoverNodes(lib: MaterialLibrary): { color: V3; roughness: F } {
   const wf = positionWorld.add(landcoverOriginU);
   const uv = vec2(wf.x.sub(rectU.x).mul(rectU.z), wf.z.sub(rectU.y).mul(rectU.w));
   const w = texNode.sample(uv).mul(onU);
-  const asphalt = lib.avgColor(groupLayer(lib, 'asphalt'));
-  const urban = mix(lib.avgColor(groupLayer(lib, 'concrete')), asphalt, URBAN_ASPHALT);
+  const asphalt = groundAvg(lib, 'asphalt');
+  const urban = mix(groundAvg(lib, 'concrete'), asphalt, URBAN_ASPHALT);
   const rest = float(1).sub(w.r).sub(w.g).sub(w.b).sub(w.a).max(0);
   const color = urban
     .mul(rest)
     .add(WATER_ALBEDO.mul(w.r))
-    .add(lib.avgColor(groupLayer(lib, 'grass')).mul(w.g))
+    .add(groundAvg(lib, 'grass').mul(w.g))
     .add(asphalt.mul(w.b))
-    .add(mix(lib.avgColor(groupLayer(lib, 'gravel')), urban, RAIL_URBAN).mul(w.a));
+    .add(mix(groundAvg(lib, 'gravel'), urban, RAIL_URBAN).mul(w.a));
   const roughness = mix(float(0.92), float(WATER_ROUGHNESS), w.r);
   return { color, roughness };
 }

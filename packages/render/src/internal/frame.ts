@@ -137,7 +137,13 @@ export function createFrameSystems(ctx: RenderContext): { prep: GameSystem; draw
       cells.syncHlodMaterials();
       const sceneChanged = counters.sceneVersion !== sceneVersion || counters.fading > 0;
       sceneVersion = counters.sceneVersion;
-      counters.shadowUpdates = ctx.shadows?.schedule({ moved: moved(), sceneChanged, rebased }) ?? 0;
+      counters.shadowUpdates =
+        ctx.shadows?.schedule({
+          moved: moved(),
+          sceneChanged,
+          rebased,
+          cameraY: view.renderOriginWF.y + view.camera.position.y,
+        }) ?? 0;
     },
     dispose() {},
   };

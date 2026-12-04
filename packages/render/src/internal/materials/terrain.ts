@@ -174,8 +174,9 @@ export function createTerrainMaterial(lib: MaterialLibrary, env: EnvUniforms, op
   const pOrm = p.orm;
   const asphalt = asphaltVariation(nb);
   const paving = pavingVariation(nb);
-  const a = varied(pAlbedo, pOrm.y, variationOf(top.c1, asphalt, paving));
-  const b = varied(q.albedo, q.orm.y, variationOf(top.c2, asphalt, paving));
+  // 지면 알베도 보정(ADR-0116): 레이어 평균을 실측 목표로.
+  const a = varied(pAlbedo.mul(lib.groundScale(l1)), pOrm.y, variationOf(top.c1, asphalt, paving));
+  const b = varied(q.albedo.mul(lib.groundScale(l2)), q.orm.y, variationOf(top.c2, asphalt, paving));
   // 법선: 주 클래스 위 투영만(보조 몫·경사면 몫은 기하 법선으로 옅게).
   const t = select(vertical, vec3(tH.x, 0, tH.y), vec3(1, 0, 0).sub(n.mul(n.x)).normalize());
   const flat = opts.triplanar ? top.s.add(side.w).min(1) : top.s;
