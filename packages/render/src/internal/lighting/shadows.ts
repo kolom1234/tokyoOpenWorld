@@ -21,10 +21,26 @@ export const SHADOW_TIERS: Readonly<Record<QualityTier, ShadowSettings>> = {
   ultra: { cascades: 4, mapSize: 4096, maxFarM: 800 },
 };
 
+/**
+ * 상공 그림자 거리(M12-T13, ADR-0116): 카메라가 높으면 보이는 지면이 600 m보다 멀어 L0 건물 그림자가 화면에서 사라졌다(상공 조망이 밋밋한 주원인).
+ * 거리 = 티어 값 + ALT_FAR_PER_M × (카메라 WF y − ALT_GROUND_Y_M), 100 m 단위, 티어 상한까지. 고고도 L0 = 카메라 아래 3×3 셀(06 §3)이라
+ * 1.4 km면 L0 전부를 덮는다(그 너머는 그림자를 던지지 않는 HLOD). Low·Medium은 늘리지 않는다.
+ */
+export const ALT_FAR_CAP_M: Readonly<Record<QualityTier, number>> = { low: 150, medium: 300, high: 1400, ultra: 1600 };
+const ALT_FAR_PER_M = 2;
+/** MVP 지면 높이 근사(WF y, m) — 이 위로 올라간 만큼 늘린다. */
+const ALT_GROUND_Y_M = 40;
 /** 그림자 카메라를 캐스케이드 상자 앞으로 당기는 여유(m): 초고층(≈ 250 m) 그림자가 캐스케이드 밖에서 잘리지 않게. */
 const LIGHT_MARGIN_M = 400;
-/** 캐스케이드 깊이 범위(m): 여유 + 600 m 절두체 대각선. */
-const SHADOW_FAR_M = 3000;
+/** 캐스케이드 깊이 범위(m): 여유 + 가장 먼 캐스케이드(1.6 km, 16:9 60° — 폭 ≈ 3.3 km) 대각선. */
+const SHADOW_FAR_M = 6000;
+
+/** 카메라 WF y → 그림자 거리(m, 순수). */
+export function shadowFarFor(tier: QualityTier, cameraY: number): number {
+  const base = SHADOW_TIERS[tier].maxFarM;
+  const want = base + ALT_FAR_PER_M * Math.max(0, cameraY - ALT_GROUND_Y_M);
+  return Math.min(Math.max(Math.round(want / 100) * 100, base), Math.max(ALT_FAR_CAP_M[tier], base));
+}
 /** 정지 상태: 이 프레임 간격마다 캐스케이드 하나를 다시 그린다(High 4개 = 캐스케이드당 ≈ 1 s @60). */
 export const STATIC_REFRESH_FRAMES = 15;
 
@@ -35,10 +51,13 @@ export interface ShadowFrame {
   sceneChanged: boolean;
   /** 원점 재설정(렌더 좌표가 바뀜 — 이전 맵의 행렬이 무효). */
   rebased: boolean;
+  /** 카메라 WF y(m) — 상공 그림자 거리(없으면 지면). */
+  cameraY?: number;
 }
 
 export interface SunShadows {
   readonly node: CascadedShadowMapsNode;
+  /** 티어 설정 — maxFarM = 지금 쓰는 거리(상공이면 늘어난 값). */
   readonly settings: Readonly<ShadowSettings>;
   /** 캐스케이드 수가 같으면 제자리(맵 크기·거리), 다르면 노드 교체 + 받는 머티리얼 재빌드. */
   setTier(tier: QualityTier): void;
@@ -84,6 +103,29 @@ function configureLight(light: DirectionalLight): void {
   light.shadow.autoUpdate = false;
 }
 
+/** 캐스케이드 수가 같은 티어 전환: 제자리에서 맵 크기·거리만. */
+function retune(node: CascadedShadowMapsNode, light: DirectionalLight, next: ShadowSettings): void {
+  light.shadow.mapSize.set(next.mapSize, next.mapSize);
+  for (const l of node.lights) l.shadow?.mapSize.set(next.mapSize, next.mapSize);
+  node.maxFar = next.maxFarM;
+  if (node.lights.length > 0) node.updateFrustums();
+}
+
+/** 이번 프레임에 다시 그릴 캐스케이드 표시(needsUpdate). 반환 = 그릴 수. */
+function markDue(node: CascadedShadowMapsNode, frame: number, active: boolean, all: boolean): number {
+  const lights = node.lights;
+  let n = 0;
+  for (let i = 0; i < lights.length; i++) {
+    const due = all || cascadeDue(i, lights.length, frame, active);
+    const sh = lights[i]?.shadow;
+    if (sh === undefined) continue;
+    sh.autoUpdate = false;
+    sh.needsUpdate = due;
+    if (due) n++;
+  }
+  return n;
+}
+
 export function enableSunShadows(
   renderer: WebGPURenderer,
   light: DirectionalLight,
@@ -92,16 +134,26 @@ export function enableSunShadows(
 ): SunShadows {
   renderer.shadowMap.enabled = true;
   configureLight(light);
+  let current = tier;
   let settings = SHADOW_TIERS[tier];
   let node = makeNode(light, settings);
   let frame = 0;
   let forceAll = true;
+  let cameraY = 0;
+  /** 상공 거리 반영 — 바뀌면 캐스케이드 절두체 재계산 + 전부 다시 그림. */
+  const syncFar = (): void => {
+    const far = shadowFarFor(current, cameraY);
+    if (far === node.maxFar) return;
+    node.maxFar = far;
+    if (node.lights.length > 0) node.updateFrustums();
+    forceAll = true;
+  };
   return {
     get node() {
       return node;
     },
     get settings() {
-      return settings;
+      return { ...settings, maxFarM: node.maxFar };
     },
     setTier(t) {
       const next = SHADOW_TIERS[t];
@@ -110,29 +162,18 @@ export function enableSunShadows(
         node = makeNode(light, next);
         // 그림자 노드는 조명 그래프에 컴파일돼 있다 → 받는 머티리얼 재빌드.
         for (const m of materials()) m.needsUpdate = true;
-      } else {
-        light.shadow.mapSize.set(next.mapSize, next.mapSize);
-        for (const l of node.lights) l.shadow?.mapSize.set(next.mapSize, next.mapSize);
-        node.maxFar = next.maxFarM;
-        if (node.lights.length > 0) node.updateFrustums();
-      }
+      } else retune(node, light, next);
       settings = next;
+      current = t;
       forceAll = true;
+      syncFar();
     },
     schedule(f) {
-      const lights = node.lights;
-      if (lights.length === 0) return settings.cascades;
+      if (node.lights.length === 0) return settings.cascades;
+      cameraY = f.cameraY ?? 0;
+      syncFar();
       if (f.rebased) forceAll = true;
-      const active = f.moved || f.sceneChanged;
-      let n = 0;
-      for (let i = 0; i < lights.length; i++) {
-        const due = forceAll || cascadeDue(i, lights.length, frame, active);
-        const sh = lights[i]?.shadow;
-        if (sh === undefined) continue;
-        sh.autoUpdate = false;
-        sh.needsUpdate = due;
-        if (due) n++;
-      }
+      const n = markDue(node, frame, f.moved || f.sceneChanged, forceAll);
       forceAll = false;
       frame++;
       return n;

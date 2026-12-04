@@ -20,6 +20,7 @@ import {
   Vector3,
   type WebGPURenderer,
 } from 'three/webgpu';
+import { groundScaleOf } from './ground-albedo.ts';
 import { useBootstrapWorker } from './ktx2-csp.ts';
 
 /** 셰이더가 아는 그룹(파이프라인 content/materials/library.json의 group과 같은 이름). 추가 = 끝에만(옛 manifest에 없으면 core MATERIAL_GROUP_FALLBACK). */
@@ -97,6 +98,8 @@ export interface MaterialLibrary {
   /** 레이어 평균 알베도(선형)·평균 ORM·1/tileM. */
   avgColor(layer: I): TslNode<'vec3'>;
   avgOrm(layer: I): TslNode<'vec3'>;
+  /** 지면 용도 알베도 배율(L0 지형·원경 landcover만, ADR-0116 — 적재 전·목표 없는 그룹 1). */
+  groundScale(layer: I): F;
   invTile(layer: I): F;
   setOrigin(originWF: Readonly<Vec3d>): void;
   /** manifest URL → 평균값 적용 → KTX2 3장 적재 → 교체. 실패는 reject(평균색 유지). */
@@ -136,6 +139,7 @@ function createLayerUniforms() {
   const avgColors = Array.from({ length: MAX_LAYERS }, () => new Vector3(0.6, 0.6, 0.6));
   const avgOrms = Array.from({ length: MAX_LAYERS }, () => new Vector3(1, 0.8, 0));
   const invTiles = new Array<number>(MAX_LAYERS).fill(0.5);
+  const groundScales = new Array<number>(MAX_LAYERS).fill(1);
   const ranges = MATERIAL_GROUPS.map(() => new Vector2(0, 1));
   const layerSeed = uniform(0);
   return {
@@ -143,6 +147,7 @@ function createLayerUniforms() {
     uAvg: uniformArray<'vec3'>(avgColors, 'vec3'),
     uOrm: uniformArray<'vec3'>(avgOrms, 'vec3'),
     uInv: uniformArray<'float'>(invTiles, 'float'),
+    uGround: uniformArray<'float'>(groundScales, 'float'),
     uRange: uniformArray<'vec2'>(ranges, 'vec2'),
     apply(m: MaterialsManifest): void {
       if (m.schema !== 1 || m.layerCount > MAX_LAYERS)
@@ -153,6 +158,7 @@ function createLayerUniforms() {
         const [ao = 1, ro = 0.8, me = 0] = l.avgOrm;
         avgOrms[l.index]?.set(ao, ro, me);
         invTiles[l.index] = 1 / l.tileM;
+        groundScales[l.index] = groundScaleOf([srgbToLinear(r), srgbToLinear(g), srgbToLinear(b)], l.group);
       }
       MATERIAL_GROUPS.forEach((g, i) => {
         const [start, count] = materialGroupRange(m.groups, g);
@@ -325,6 +331,7 @@ export function createMaterialLibrary(basisPath: string): MaterialLibrary {
     avgColor: (layer) => vec3(u.uAvg.element(layer)),
     avgOrm: (layer) => vec3(u.uOrm.element(layer)),
     invTile: (layer) => float(u.uInv.element(layer)),
+    groundScale: (layer) => float(u.uGround.element(layer)),
     setOrigin(o) {
       offset.set(o.x % WORLD_UV_PERIOD_M, o.z % WORLD_UV_PERIOD_M);
     },

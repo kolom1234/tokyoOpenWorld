@@ -1,7 +1,13 @@
 // 태양 그림자(M03-T03): CSM 설정(High = 4 × 2048², 600 m, 페이드), 셀 슬롯별 cast/receive. 티어·갱신 스케줄(ADR-0039).
 import { DirectionalLight, Group } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { cascadeDue, enableSunShadows, SHADOW_TIERS, STATIC_REFRESH_FRAMES } from '../src/internal/lighting/shadows.ts';
+import {
+  cascadeDue,
+  enableSunShadows,
+  SHADOW_TIERS,
+  STATIC_REFRESH_FRAMES,
+  shadowFarFor,
+} from '../src/internal/lighting/shadows.ts';
 import { createMaterialLibrary } from '../src/internal/materials/library.ts';
 import { createMaterialRegistry } from '../src/internal/materials/registry.ts';
 import { createCellNode } from '../src/internal/scene/cell-node.ts';
@@ -40,6 +46,28 @@ describe('sun shadows', () => {
       true,
     ]);
     expect(s.settings).toEqual(SHADOW_TIERS.medium);
+    s.dispose();
+  });
+
+  it('stretches the shadow distance with camera height on High/Ultra only (M12-T13)', () => {
+    expect([40, 100, 290, 340, 440, 2000].map((y) => shadowFarFor('high', y))).toEqual([
+      600, 700, 1100, 1200, 1400, 1400,
+    ]);
+    expect(shadowFarFor('ultra', 0)).toBe(800);
+    expect(shadowFarFor('ultra', 2000)).toBe(1600);
+    expect(shadowFarFor('medium', 440)).toBe(300);
+    expect(shadowFarFor('low', 440)).toBe(150);
+    const renderer = { shadowMap: { enabled: false } } as never as Parameters<typeof enableSunShadows>[0];
+    const light = new DirectionalLight();
+    const s = enableSunShadows(renderer, light, 'high', () => []);
+    // 캐스케이드 라이트가 생기기 전(첫 렌더 전)엔 스케줄이 일찍 끝난다 → 가짜 라이트 하나로 경로를 연다.
+    (s.node as unknown as { lights: unknown[] }).lights.push({ shadow: { autoUpdate: true, needsUpdate: false } });
+    (s.node as unknown as { updateFrustums: () => void }).updateFrustums = () => undefined;
+    s.schedule({ moved: false, sceneChanged: false, rebased: false, cameraY: 440 });
+    expect([s.node.maxFar, s.settings.maxFarM]).toEqual([1400, 1400]);
+    s.schedule({ moved: false, sceneChanged: false, rebased: false, cameraY: 45 });
+    expect(s.node.maxFar).toBe(600);
+    (s.node as unknown as { lights: unknown[] }).lights.length = 0;
     s.dispose();
   });
 
