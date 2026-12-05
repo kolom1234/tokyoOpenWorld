@@ -1,10 +1,10 @@
 # PROGRESS
-Updated: 2026-12-04 (M12-T13 ✅ 로컬 — 상공 지면 밝기·대비: 지면 알베도 보정 + 상공 그림자 거리(ADR-0116), PR 대기. production = 코드 f345917 + 월드 `20261201-86b5612-8d96b9f4`)
+Updated: 2026-12-06 (M12-T13 ✅ production — 지면 알베도 보정 + 상공 그림자 거리(ADR-0116), Deploy 1cdd978(PR #85, 사용자 승인). staging·production 골든 6뷰 콘솔 오류 0)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: M12-T13 상공 지면 밝기·대비(지면 알베도 보정 + 상공 그림자 거리) — 로컬 ✅, 브랜치 `claude/m12-t13-aerial-tone` PR → 머지 뒤 Deploy(사용자 승인)
-- Done: M12-T13(2026-12-04, ADR-0116) — `materials/ground-albedo.ts`(지형·landcover 지면 용도 배율) + `lighting/shadows.ts shadowFarFor`(카메라 높이 비례, High ≤ 1.4 km). 골든 31뷰 `docs/screenshots/M12/T13/`. 이 브랜치는 T12 배포 기록 커밋을 포함한다.
-- Next step (정확히 한 걸음): PR 머지 → Deploy staging 골든(상공 4뷰 + 거리 2뷰) 확인 → production 승인은 사용자. 그다음 후보 = 성능 재측정(perf-latest = 11-26) 또는 요요기 숲 수관 색. 골든 Playwright 기본 headless(브랜치 `claude/golden-headless-default` — 다음 기능 PR의 기반, 사용자 요청 2026-12-04: 창이 떠서 노트북 작업을 막음).
+## Current Task: 다음 태스크 선택 대기 — M12-T13(상공 지면 밝기·대비) production ✅
+- Done: M12-T13 production(2026-12-06) — earthaimap.com·staging = 코드 1cdd978(PR #85) + 월드 `20261201-86b5612-8d96b9f4`. 기록 = docs/13 §8, ADR-0116 Consequences, M12.md T13 Result.
+- Next step (정확히 한 걸음): 아래 '다음 후보' 중 하나를 골라 로드맵 태스크 블록으로 만든다(사용자와 정함). 브랜치 `claude/golden-headless-default`(골든 Playwright 기본 headless — 사용자 요청 2026-12-04 + T13 배포 기록)를 다음 기능 PR의 기반으로 쓴다(문서·설정만 PR 금지 — 머지마다 Deploy 승인).
   월드 롤백 = `pnpm pipeline current --env prod --build-id 20261129-cf653e0-8d96b9f4`.
 - 남은 관찰: 트랜스코드 요청 2.0–2.7 ms(48회 중 5회, setReady +0.7–1.6 s) — 원인 확정이 필요하면 프리뷰·staging에서 CDP GC 추적(로컬은 재현 안 됨).
 - 다음 후보(서버 요청 증가 0 원칙): 성능 재측정(perf-latest = 11-26, T09–T13 뒤) + T10 GPU 추가 절감(ADR-0113), 나무 수관 색·자기 그늘(요요기 숲이 옅은 연두), 포토 DOF 첫 켜기 2.9 s, 골든 비결정성(`class-commercial` 돌출 간판·`road-ground-30m` 차량 가림), 상공 측광(그늘 벽 위주 → ≈ +0.4 EV 밝음), 벽 재질 매니페스트 반사율 보정(재빌드 때, ADR-0116 Alternatives), T11.c L1 원경 지붕 지도, 사진 지붕 위 절차 옥상 설비 정리. 기존 과제: 근경 반경 축소(ADR-0039).
@@ -13,6 +13,7 @@ Updated: 2026-12-04 (M12-T13 ✅ 로컬 — 상공 지면 밝기·대비: 지면
 - ⚠️ 발견(2026-11-26): ① 원경 지형 미표시 → M12-T02에서 수정. ② ✅ M12-T08에서 수정 — 상공(300 m+)에서 군중 처음 채우기가 끝나지 않았다(`crowd-sim.ts` spawnCandidate `halfExtents.y = 150` — 플레이어 높이 기준) → 항공 골든뷰 ready 안 됨·원경 군중 0. ③ 골든 ready가 HLOD 도착 전에 나는 경우가 있다(aerial-shinjuku-400m 1회 원경 0).
 
 ## Recently Completed
+- M12-T13 production(2026-12-06, 사용자 승인 — Deploy 1cdd978, PR #85): 두 번들에 `groundScale`, 골든 6뷰 × staging·production(headless) 콘솔 오류 0·로컬과 SSIM 상공·지붕 0.980–0.998·그림자 거리 1.1–1.4 km, 월드 그대로.
 - M12-T13 상공 지면 밝기·대비(2026-12-04, 브랜치 `claude/m12-t13-aerial-tone`, ADR-0116): 지형이 그룹 첫 레이어만 써서 아스팔트 0.024·보도 0.33·광장 0.48·자갈 0.68 → 지면 용도 배율로 실측 목표(벽·지붕 제외, landcover 같은 배율).
   상공 그림자 거리 = 600 m + 2 × (카메라 y − 40)(High ≤ 1.4 km). 노출·연무는 측정 뒤 그대로. 골든 31뷰 광장 193 → 170·차도 검정 → 회색·야간 불변·콘솔 오류 0, GPU 증가 측정 안 됨(잡음).
 - M12-T12 production(2026-12-04, 사용자 승인 — Deploy f345917, PR #84): 두 번들에 `setGroundDirect`, 골든 6뷰 × staging·production 콘솔 오류 0·로컬과 SSIM 지붕·항공 0.994–0.998·검은 화소 0 %, 월드 그대로.
