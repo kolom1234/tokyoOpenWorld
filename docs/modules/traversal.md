@@ -42,6 +42,9 @@ drive 안전: 진행 통로(반폭 + 원 + 0.45 m, 조향 곡률로 휨) 안 위
 **M08-T03**(ADR-0089): cycle 모드 = drive 모드 같은 구현(`createDriveMode(settings, 'bicycle')` — `RIDE_SPECS`(drive-control.ts): 반길이·반폭·조향·휠베이스·1인칭 눈·추적 거리·하차 거리·보도 규칙·후진·방향지시등).
 자전거: S = 브레이크만(후진 없음), 방향지시등 없음, B 벨(`DriveHud.bell` 횟수), 보도 = 보행자 6 m 안일 때만 6 km/h, 탑승 = 왼쪽 0.6 m 안 F. `DriveParams.kind`·`DriveHud.kind`·`EnterableVehicle.kind`·`HudHints.enterable` = 'sedan' | 'bicycle',
 `HazardCircle.kind?: 'ped'`(정지 중 출발 막기는 보행자만).
+**구역 밖 갇힘 수정**(2026-12-06): `TraversalContext += detailAt?(xWF, zWF): boolean`(게임 = cells.idx L0 셀 유무). walk 착지 요청(exact 제외)이 상세 구역 밖이면 착지 탐색 안 함 —
+몸이 있으면 몸으로 복귀(아무것도 안 함), 없으면 다음 프레임 `next: freecam`(같은 자리)으로 되돌림(충돌체가 영영 없어 탐색이 끝나지 않고 입력이 막혔다). walk에서 freecam·열차로 나갈 때 몸 = `hold`(중력 없음 —
+멀리 가면 몸 주변 콜라이더가 내려가 몸이 끝없이 떨어졌다), 돌아오면 drive가 풀고 발밑 셀이 없으면 groundGuard가 다시 잡는다.
 미구현: `interactables` 레지스트리(거점은 게임 vehicles/share-spots), transition 모드, phase 35(traversalPost).
 
 ## Invariants

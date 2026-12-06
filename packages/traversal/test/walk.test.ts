@@ -122,14 +122,21 @@ const frame = (dt: number): FrameContext => ({
 });
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-async function setup() {
+async function setup(detailAt?: (x: number, z: number) => boolean) {
   const inp = fakeInput();
   const phys = fakePhysics();
   const bus = createEventBus(log);
   const changes: string[] = [];
   bus.on('mode/changed', (e) => changes.push(`${e.from}->${e.to}`));
   const t = createTraversal(
-    { input: inp.input, bus, log, ground: { groundHeightAt: () => 2 }, physics: phys.physics },
+    {
+      input: inp.input,
+      bus,
+      log,
+      ground: { groundHeightAt: () => 2 },
+      physics: phys.physics,
+      ...(detailAt ? { detailAt } : {}),
+    },
     // 설정: 헤드밥·시선 스무딩 끔(수치 확인).
     {
       initial: { mode: 'freecam', params: { posWF: { x: 0, y: 80, z: 0 }, yawRad: 0, pitchRad: -1 } },
@@ -273,6 +280,50 @@ describe('walk mode', () => {
     expect(s.spawned()).toBe(1);
     expect(s.t.player.posWF.x).toBeCloseTo(500, 6);
     expect(s.t.player.posWF.z).toBeCloseTo(500, 6);
+  });
+
+  // 상세 구역 밖(2026-12-06 이어하기 버그): 충돌체가 영영 없어 착지 탐색이 끝나지 않고 입력이 막혔다.
+  const inside = (x: number) => Math.abs(x) < 1000;
+  it('outside the detailed area, C from freecam returns to the body instead of searching under the camera', async () => {
+    const s = await setup((x) => inside(x));
+    s.hits.add('freeCam');
+    s.tick();
+    await flush();
+    s.tick();
+    const body = { ...s.t.player.posWF };
+    s.hits.add('freeCam');
+    s.tick();
+    // freecam 동안 몸은 제자리 고정(멀리 가면 콜라이더가 내려가 떨어지지 않게).
+    expect(s.inputs.at(-1)?.hold).toBe(true);
+    s.t.request('freecam', { posWF: { x: 5000, y: 60, z: 0 }, yawRad: 0, pitchRad: 0 });
+    s.tick();
+    const rays = s.rays.length;
+    s.hits.add('freeCam');
+    s.tick();
+    await flush();
+    s.tick();
+    expect(s.t.mode).toBe('walk');
+    expect(s.spawned()).toBe(1);
+    expect(s.rays.length).toBe(rays);
+    expect(s.t.player.posWF.x).toBeCloseTo(body.x, 6);
+    // 몸으로 돌아왔으니 걷는다.
+    s.axes.moveY = 1;
+    for (let i = 0; i < 30; i++) s.tick();
+    expect(Math.abs(s.t.player.posWF.z - body.z)).toBeGreaterThan(0.3);
+  });
+
+  it('outside the detailed area with no body yet, walk bounces back to freecam at the same spot', async () => {
+    const s = await setup((x) => inside(x));
+    await s.t.teleport({ x: 5000, y: 80, z: -700 }, 0);
+    s.tick();
+    s.hits.add('freeCam');
+    s.tick();
+    s.tick();
+    for (let i = 0; i < 10; i++) s.tick();
+    expect(s.t.mode).toBe('freecam');
+    expect(s.spawned()).toBe(0);
+    expect(s.t.player.posWF.x).toBeCloseTo(5000, 6);
+    expect(s.changes.slice(-2)).toEqual(['freecam->walk', 'walk->freecam']);
   });
 
   it('stops at an unloaded cell ahead and holds in place when the cell underfoot is unloaded', async () => {

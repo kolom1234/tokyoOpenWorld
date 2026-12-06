@@ -19,6 +19,11 @@ export interface FastTravelDeps {
   physics: () => Pick<PhysicsService, 'raycast'> | undefined;
   /** 스트리밍이 조용한가(대기·받기·디코드 0) — 막을 걷기 전 주변 셀까지 기다린다(최대 SETTLE_MAX_MS). */
   settled?: () => boolean;
+  /**
+   * 이 위치(WF m)에 상세(L0) 셀이 있는가 — cells.idx(area-edge `detailAreaOf`). false면 걷기로 가지 않는다:
+   * 구역 밖엔 충돌체가 없어 walk 착지 탐색이 끝나지 않고 입력이 영영 막힌다(이어하기 버그 2026-12-06).
+   */
+  detailAt?: ((x: number, z: number) => boolean) | null;
   /** 테스트용 시계·대기. */
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
@@ -33,6 +38,8 @@ const NEAR_M = 30;
 const ARRIVE_M = 12;
 /** 착지 뒤 주변 셀을 기다리는 최대 시간. */
 const SETTLE_MAX_MS = 8000;
+/** 자유 비행으로 이어갈 때 시선(살짝 내려다봄, rad). 세이브엔 피치가 없다. */
+export const RESUME_PITCH_RAD = -0.35;
 
 const horiz = (a: Vec3d, b: Vec3d) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -53,6 +60,7 @@ export async function fastTravel(d: FastTravelDeps, to: TravelTarget): Promise<b
   const sleep = d.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const now = d.now ?? (() => performance.now());
   if (d.traversal.mode === 'walk' && horiz(d.traversal.player.posWF, to.posWF) < NEAR_M) return true;
+  if (d.detailAt?.(to.posWF.x, to.posWF.z) === false) return false;
   setFade(d.doc, true);
   await sleep(FADE_MS);
   if (!d.traversal.request('walk', { posWF: to.posWF, yawRad: to.yawRad, pitchRad: 0 })) {
@@ -85,4 +93,18 @@ async function placeExact(d: FastTravelDeps, to: TravelTarget): Promise<void> {
   const { x, y, z } = to.posWF;
   const hit = await ph.raycast({ x, y: y + 3, z }, { x: 0, y: -1, z: 0 }, 8);
   if (hit && Math.abs(hit.posWF.y - y) <= 1.5) await d.traversal.teleport({ x, y: hit.posWF.y + 0.02, z }, to.yawRad);
+}
+
+/** 자유 비행으로 그 자리(이어하기 — 자유 비행 중 저장·상세 구역 밖): 검은 막 → freecam 진입 → 막 걷기. 지면을 찾지 않는다. */
+export async function flyTo(
+  d: Pick<FastTravelDeps, 'doc' | 'traversal' | 'sleep'>,
+  posWF: Vec3d,
+  yawRad: number,
+): Promise<boolean> {
+  const sleep = d.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  setFade(d.doc, true);
+  await sleep(FADE_MS);
+  const ok = d.traversal.request('freecam', { posWF: { ...posWF }, yawRad, pitchRad: RESUME_PITCH_RAD });
+  setFade(d.doc, false);
+  return ok;
 }

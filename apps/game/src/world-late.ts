@@ -49,6 +49,8 @@ export interface LateState {
   landing?: (cameraWF: Readonly<Vec3d>) => Promise<LandingResult>;
   /** 플레이어 차(M08-T01 — world-extras). traversal `vehicles`가 읽는다. */
   cars?: PlayerCars;
+  /** 이 위치에 상세(L0) 셀이 있는가(cells.idx — showWorld 때). traversal `detailAt`이 읽는다. */
+  detailAt?: (x: number, z: number) => boolean;
   /** AEB 위험물(M08-T02 — world-extras 차량 배선). */
   hazards?: (center: Readonly<Vec3d>, radiusM: number) => HazardCircle[];
 }

@@ -2,8 +2,9 @@
 import { DEFAULT_BINDINGS } from '@sanpo/input';
 import { DEFAULT_KEYS, DEFAULT_SETTINGS, REBIND_ACTIONS } from '@sanpo/ui';
 import { describe, expect, it } from 'vitest';
-import { arrived, fastTravel } from '../src/shell/fast-travel.ts';
+import { arrived, fastTravel, flyTo, RESUME_PITCH_RAD } from '../src/shell/fast-travel.ts';
 import { loadingOfBoot, loadingOfWorld } from '../src/shell/loading.ts';
+import { RESUME_LIFT_M, resumeTarget } from '../src/shell/save.ts';
 import { applySettings, bindingsWithKeys, loadSettings, mixOf, SETTINGS_KEY } from '../src/shell/settings.ts';
 
 describe('settings → services', () => {
@@ -118,6 +119,45 @@ describe('fast travel', () => {
     expect(arrived(far as never, { x: 200, y: 30, z: -1200 })).toBe(true);
     far.hud.groundLoading = true;
     expect(arrived(far as never, { x: 200, y: 30, z: -1200 })).toBe(false);
+  });
+});
+
+describe('continue (resume) — outside the detailed area (2026-12-06)', () => {
+  const inside = (x: number, z: number) => Math.abs(x) < 1000 && Math.abs(z) < 1000;
+  const pos = (x: number, y: number, z: number) => ({ x, y, z });
+  it('resumes a freecam save in freecam where it was, and an outside walk save in freecam lifted', () => {
+    expect(resumeTarget({ posWF: pos(2500, 120, -1000), yawRad: 1, mode: 'freecam' }, inside)).toEqual({
+      mode: 'freecam',
+      posWF: pos(2500, 120, -1000),
+      yawRad: 1,
+    });
+    expect(resumeTarget({ posWF: pos(0, 200, 0), yawRad: 0, mode: 'freecam' }, inside).mode).toBe('freecam');
+    expect(resumeTarget({ posWF: pos(1500, 40, 0), yawRad: 0, mode: 'walk' }, inside)).toEqual({
+      mode: 'freecam',
+      posWF: pos(1500, 40 + RESUME_LIFT_M, 0),
+      yawRad: 0,
+    });
+    expect(resumeTarget({ posWF: pos(10, 40, 10), yawRad: 0, mode: 'walk' }, inside).mode).toBe('walk');
+    expect(resumeTarget({ posWF: pos(5000, 40, 0), yawRad: 0, mode: 'walk' }, null).mode).toBe('walk');
+  });
+
+  it('never re-enters walk outside the detailed area, and flies there instead', async () => {
+    const requested: [string, unknown][] = [];
+    const t = {
+      mode: 'freecam',
+      player: { posWF: pos(0, 0, 0), velWF: pos(0, 0, 0) },
+      hud: {},
+      request(m: string, p: unknown) {
+        requested.push([m, p]);
+        return true;
+      },
+      teleport: () => Promise.resolve(),
+    };
+    const d = { doc: {} as Document, traversal: t as never, physics: () => undefined, sleep: () => Promise.resolve() };
+    expect(await fastTravel({ ...d, detailAt: inside }, { posWF: pos(2500, 30, 0), yawRad: 0 })).toBe(false);
+    expect(requested).toHaveLength(0);
+    expect(await flyTo(d, pos(2500, 120, -1000), 1)).toBe(true);
+    expect(requested).toEqual([['freecam', { posWF: pos(2500, 120, -1000), yawRad: 1, pitchRad: RESUME_PITCH_RAD }]]);
   });
 });
 

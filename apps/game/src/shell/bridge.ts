@@ -18,7 +18,7 @@ import {
 } from '@sanpo/ui';
 import type { WorldView } from '../world-view.ts';
 import { createAreaEdge, detailAreaOf } from './area-edge.ts';
-import { createCommands, startPoints, travelToPos } from './commands.ts';
+import { createCommands, resumeAt, startPoints } from './commands.ts';
 import { loadCredits } from './credits.ts';
 import { hudStateOf, pushNotice, topPrompt } from './hud-state.ts';
 import { INITIAL_LOADING, isEndStage, loadingOfBoot } from './loading.ts';
@@ -27,7 +27,15 @@ import { createPause } from './pause.ts';
 import { createPhoto, type PhotoControl } from './photo.ts';
 import { createPlaceIndex, type PlaceIndex } from './places.ts';
 import { createDiscovery, type DiscoveryState } from './pois.ts';
-import { autosaveSystem, createSaveCommands, createSaveStore, type SaveCommands } from './save.ts';
+import {
+  autosaveSystem,
+  createSaveCommands,
+  createSaveStore,
+  type ResumeTarget,
+  type SaveCommands,
+  type SaveParts,
+  type SaveStore,
+} from './save.ts';
 import { applySettings, loadSettings, saveSettings } from './settings.ts';
 import { createTravelState, type TravelState } from './travel.ts';
 
@@ -270,6 +278,18 @@ function initialSettings(doc: Document, storage: Storage | undefined): SettingsM
   return loadSettings(storage, win?.navigator.languages, win?.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 }
 
+/** 세이브 명령 — 이어하기 = 저장 모드 그대로, 구역 판정(cells.idx)은 월드 적재 뒤. */
+function saveCommandsOf(
+  doc: Document,
+  store: SaveStore | null,
+  parts: SaveParts,
+  world: () => WorldView | undefined,
+  loaded: LoadedRefs,
+): SaveCommands {
+  const resume = (t: ResumeTarget) => resumeAt(doc, world(), t, loaded.detailAt);
+  return createSaveCommands(store, parts, world, resume, signal(false), () => loaded.detailAt);
+}
+
 export function createShell(doc: Document, root: HTMLElement, opts: ShellOptions): Shell {
   const settings = signal(initialSettings(doc, opts.storage));
   const loading = signal<LoadingModel>(INITIAL_LOADING);
@@ -278,15 +298,9 @@ export function createShell(doc: Document, root: HTMLElement, opts: ShellOptions
   const { pause, places, travel, map, discoveries, discovery, photo } = createParts(doc, settings, () => world);
   const store = opts.save ? createSaveStore() : null;
   const parts = { discovery, travel, photo, settings };
-  const save = createSaveCommands(
-    store,
-    parts,
-    () => world,
-    (pos, yaw) => travelToPos(doc, world, pos, yaw),
-    signal(false),
-  );
-  void save.init();
   const loaded: LoadedRefs = { buildId: null, base: null, detailAt: null };
+  const save = saveCommandsOf(doc, store, parts, () => world, loaded);
+  void save.init();
   const bridge: UiBridge = {
     hud,
     loading,

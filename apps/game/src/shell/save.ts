@@ -18,6 +18,30 @@ import type { DiscoveryState } from './pois.ts';
 import type { TravelState } from './travel.ts';
 
 export const SAVE_KEY = 'save/v2';
+/** 상세 구역 밖 걷기 세이브를 자유 비행으로 이어갈 때 띄우는 높이(m) — 카메라가 땅·건물에 묻히지 않게. */
+export const RESUME_LIFT_M = 30;
+
+/** 이어하기 목표: 저장한 모드 그대로(자유 비행 = 그 자리 공중), 걷기인데 상세 구역 밖이면 자유 비행. */
+export interface ResumeTarget {
+  mode: 'walk' | 'freecam';
+  posWF: SaveData['posWF'];
+  yawRad: number;
+}
+
+/** 위치 → 상세(L0) 셀이 있는가(area-edge `detailAreaOf`). 모르면 null. */
+export type DetailAt = (x: number, z: number) => boolean;
+
+/**
+ * 세이브 → 이어하기 목표(순수). 자유 비행 중 자동 저장(60 s·모드 전환)은 카메라 위치를 남긴다 — 예전엔 모드를 무시하고 그 공중 좌표로 걷기를
+ * 요청해, 상세 구역 밖이면 착지 탐색이 끝나지 않아 이동이 영영 막혔다(2026-12-06 사용자 보고).
+ */
+export function resumeTarget(s: Pick<SaveData, 'posWF' | 'yawRad' | 'mode'>, detailAt: DetailAt | null): ResumeTarget {
+  const p = { ...s.posWF };
+  if (s.mode === 'freecam') return { mode: 'freecam', posWF: p, yawRad: s.yawRad };
+  if (detailAt?.(p.x, p.z) === false)
+    return { mode: 'freecam', posWF: { ...p, y: p.y + RESUME_LIFT_M }, yawRad: s.yawRad };
+  return { mode: 'walk', posWF: p, yawRad: s.yawRad };
+}
 const OLD_KEYS = ['save/v1'];
 const AUTOSAVE_S = 60;
 
@@ -197,8 +221,9 @@ export function createSaveCommands(
   store: SaveStore | null,
   p: SaveParts,
   world: () => WorldView | undefined,
-  travelTo: (posWF: SaveData['posWF'], yawRad: number) => Promise<void>,
+  resume: (t: ResumeTarget) => Promise<void>,
   hasSave: Signal<boolean>,
+  detailAt: () => DetailAt | null = () => null,
 ): SaveCommands {
   let loaded: SaveData | null = null;
   return {
@@ -216,7 +241,7 @@ export function createSaveCommands(
       if (!s || !w) return;
       const c = w.sim.clock;
       if (c.mode === 'custom') c.setMode({ kind: 'custom', startMs: s.gameTimeMs, scale: c.timeScale as 1 });
-      await travelTo(s.posWF, s.yawRad);
+      await resume(resumeTarget(s, detailAt()));
     },
     async exportSave() {
       const w = world();
