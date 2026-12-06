@@ -3,10 +3,10 @@ import type { Vec3d } from '@sanpo/core';
 import type { UiCommands } from '@sanpo/ui';
 import { spawnPreset } from '../spawn-presets.ts';
 import type { WorldView } from '../world-view.ts';
-import { fastTravel } from './fast-travel.ts';
+import { fastTravel, flyTo } from './fast-travel.ts';
 import type { PauseControl } from './pause.ts';
 import type { PhotoControl } from './photo.ts';
-import type { SaveCommands } from './save.ts';
+import type { DetailAt, ResumeTarget, SaveCommands } from './save.ts';
 import { START_POINTS, type TravelState } from './travel.ts';
 
 export interface CommandContext {
@@ -39,11 +39,30 @@ export function travelToPreset(ctx: CommandContext, id: string): Promise<void> {
 }
 
 /** 임의 위치로(명소·이어하기 — 지면은 walk가 찾는다, 건물 안이면 가까운 거리로: 착지 반경 120 m). */
-export function travelToPos(doc: Document, w: WorldView | undefined, posWF: Vec3d, yawRad = 0): Promise<void> {
+export function travelToPos(
+  doc: Document,
+  w: WorldView | undefined,
+  posWF: Vec3d,
+  yawRad = 0,
+  detailAt: DetailAt | null = null,
+): Promise<void> {
   if (!w) return Promise.resolve();
-  return fastTravel({ doc, traversal: w.traversal, physics: () => w.physics }, { posWF, yawRad, arriveM: 120 }).then(
-    () => undefined,
-  );
+  return fastTravel(
+    { doc, traversal: w.traversal, physics: () => w.physics, detailAt },
+    { posWF, yawRad, arriveM: 120 },
+  ).then(() => undefined);
+}
+
+/** 이어하기: 걷기 = 빠른 이동(지면 탐색), 자유 비행 = 그 자리로(지면 탐색 없음). */
+export function resumeAt(
+  doc: Document,
+  w: WorldView | undefined,
+  t: ResumeTarget,
+  detailAt: DetailAt | null,
+): Promise<void> {
+  if (!w) return Promise.resolve();
+  if (t.mode === 'freecam') return flyTo({ doc, traversal: w.traversal }, t.posWF, t.yawRad).then(() => undefined);
+  return travelToPos(doc, w, t.posWF, t.yawRad, detailAt);
 }
 
 export function startPoints(): { id: string; name: { ko: string; ja: string; en: string } }[] {

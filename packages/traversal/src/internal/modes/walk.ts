@@ -200,6 +200,17 @@ function holdCamera(rt: Rt): void {
   rigQuat(rt.camera.quat, rt.look.smYaw, rt.look.smPitch);
 }
 
+/** 상세 구역 밖 착지 요청(2026-12-06): 몸이 있으면 몸으로(아무것도 안 함), 없으면 다음 프레임 freecam으로 되돌림. 처리했으면 true. */
+function refuseOutside(rt: Rt, ctx: TraversalContext, p: WalkParams): boolean {
+  if (p.exact || ctx.detailAt?.(p.posWF.x, p.posWF.z) !== false) return false;
+  if (rt.st.handle === undefined)
+    rt.output.next = {
+      mode: 'freecam',
+      params: { posWF: { ...p.posWF }, yawRad: p.yawRad, pitchRad: p.pitchRad ?? 0 },
+    };
+  return true;
+}
+
 function arriveAt(rt: Rt, physics: PhysicsService, p: WalkParams): void {
   const { st } = rt;
   if (p.exact) {
@@ -298,6 +309,12 @@ function handleView(rt: Rt, frame: FrameContext, ctx: TraversalContext): void {
 
 function update(rt: Rt, frame: FrameContext, ctx: TraversalContext): ModeOutput {
   const { st } = rt;
+  // 구역 밖 되돌림(refuseOutside)은 한 프레임만 낸다.
+  if (rt.output.next) {
+    const out = { ...rt.output };
+    delete rt.output.next;
+    return out;
+  }
   handleView(rt, frame, ctx);
   const physics = ctx.physics;
   if (!physics) return rt.output;
@@ -324,9 +341,12 @@ export function createWalkMode(settings: Readonly<TraversalSettings>): WalkMode 
       const physics = ctx.physics;
       if (!physics) return;
       st.physics = physics;
-      if (isWalkParams(params)) arriveAt(rt, physics, params);
-      else if (st.handle === undefined)
-        arriveAt(rt, physics, { posWF: { ...rt.camera.posWF }, yawRad: rt.look.yawRad });
+      const p = isWalkParams(params)
+        ? params
+        : st.handle === undefined
+          ? { posWF: { ...rt.camera.posWF }, yawRad: rt.look.yawRad }
+          : undefined;
+      if (p && !refuseOutside(rt, ctx, p)) arriveAt(rt, physics, p);
     },
     update: (frame, ctx) => update(rt, frame, ctx),
     exit(_ctx: TraversalContext, to: ModeId) {
@@ -336,7 +356,11 @@ export function createWalkMode(settings: Readonly<TraversalSettings>): WalkMode 
       if (to === 'drive' || to === 'cycle') {
         st.physics?.despawn(st.handle);
         st.handle = undefined;
-      } else st.physics?.setCharacterInput(st.handle, { moveWF: { x: 0, y: 0, z: 0 } });
+      } else {
+        // 몸은 제자리 고정(hold — 중력 없음): freecam으로 멀리 가면 몸 주변 셀 콜라이더가 내려가 몸이 땅 밑으로 끝없이 떨어졌다
+        // (C 복귀·구역 밖 몸 복귀 때 드러남, 2026-12-06). 돌아오면 drive가 다음 입력에서 풀고, 발밑 셀이 없으면 groundGuard가 다시 잡는다.
+        st.physics?.setCharacterInput(st.handle, { moveWF: { x: 0, y: 0, z: 0 }, hold: true });
+      }
     },
     teleport(posWF, yawRad) {
       const physics = st.physics;

@@ -12,6 +12,7 @@ import {
   type SystemProvider,
   type Vec3d,
 } from '@sanpo/core';
+import { cellOf } from '@sanpo/geo';
 import { createInput, type InputService } from '@sanpo/input';
 import { createPhysics, type PhysicsService } from '@sanpo/physics';
 import { createRender, type RenderConfig, type RenderService } from '@sanpo/render';
@@ -217,6 +218,8 @@ function createTraversalFor(
       landing: (p) => late.landing?.(p) ?? Promise.resolve({ ok: false, reason: 'not-ready' }),
       vehicles: () => late.cars?.enterables() ?? [], // 탈 수 있는 차·AEB 위험물(M08 — world-extras 차량 배선)
       hazards: (c, r) => late.hazards?.(c, r) ?? [],
+      // 상세 구역(cells.idx L0) — 밖이면 walk가 착지 탐색 대신 몸 복귀·freecam(2026-12-06). 월드 전엔 판정 안 함.
+      detailAt: (x, z) => late.detailAt?.(x, z) ?? true,
     },
     { initial: { mode: 'freecam', params: startPose(ground) }, ...(fov ? { settings: { fovDeg: fov } } : {}) },
   );
@@ -286,6 +289,7 @@ async function showWorldWith(
 ): Promise<number> {
   const { render, traversal, ground, late } = v;
   const wlog = deps.log.child('world');
+  late.detailAt = (x, z) => world.cellsIndex.has(cellOf(0, x, z));
   // 스폰 셀은 대기 그룹에(그리지 않음) → 선컴파일과 겹쳐 셀 파이프라인을 만든 뒤 붙인다(첫 렌더 동기 컴파일 1.4 s 제거).
   render.stageCells(true);
   const pre = v.precompiled;

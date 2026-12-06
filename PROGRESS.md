@@ -1,10 +1,10 @@
 # PROGRESS
-Updated: 2026-12-06 (M12-T13 ✅ production — 지면 알베도 보정 + 상공 그림자 거리(ADR-0116), Deploy 1cdd978(PR #85, 사용자 승인). staging·production 골든 6뷰 콘솔 오류 0)
+Updated: 2026-12-06 (이어하기 이동 막힘 수정 — 자유 비행 중 저장·상세 구역 밖, 브랜치 `claude/continue-mode-restore` PR 대기. production = 코드 1cdd978 + 월드 `20261201-86b5612-8d96b9f4`)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: 다음 태스크 선택 대기 — M12-T13(상공 지면 밝기·대비) production ✅
-- Done: M12-T13 production(2026-12-06) — earthaimap.com·staging = 코드 1cdd978(PR #85) + 월드 `20261201-86b5612-8d96b9f4`. 기록 = docs/13 §8, ADR-0116 Consequences, M12.md T13 Result.
-- Next step (정확히 한 걸음): 아래 '다음 후보' 중 하나를 골라 로드맵 태스크 블록으로 만든다(사용자와 정함). 브랜치 `claude/golden-headless-default`(골든 Playwright 기본 headless — 사용자 요청 2026-12-04 + T13 배포 기록)를 다음 기능 PR의 기반으로 쓴다(문서·설정만 PR 금지 — 머지마다 Deploy 승인).
+## Current Task: 이어하기 이동 막힘 수정(사용자 보고 2026-12-06) — 로컬 ✅, 브랜치 `claude/continue-mode-restore` PR → 머지 뒤 Deploy(사용자 승인)
+- Done: 원인 = 자유 비행 중 자동 저장(카메라 위치·mode freecam)을 이어하기가 모드 무시하고 걷기로 → 상세 구역 밖은 충돌체가 없어 walk 착지 탐색이 영영 재시도·입력 무시. 수정 = 저장 모드 복원(`resumeTarget`·`flyTo`), 빠른 이동 구역 밖 걷기 금지, traversal `detailAt`(구역 밖 착지 = 몸 복귀 또는 freecam), walk 나갈 때 몸 hold(멀리 가면 몸이 땅 밑으로 떨어지던 문제). 이 브랜치는 골든 기본 headless·T13 배포 기록 커밋을 포함한다.
+- Next step (정확히 한 걸음): PR 머지 → Deploy staging에서 이어하기(구역 밖 자유 비행 세이브)·C 복귀 확인 → production 승인은 사용자. 그다음 후보 = 성능 재측정 또는 요요기 숲 수관 색.
   월드 롤백 = `pnpm pipeline current --env prod --build-id 20261129-cf653e0-8d96b9f4`.
 - 남은 관찰: 트랜스코드 요청 2.0–2.7 ms(48회 중 5회, setReady +0.7–1.6 s) — 원인 확정이 필요하면 프리뷰·staging에서 CDP GC 추적(로컬은 재현 안 됨).
 - 다음 후보(서버 요청 증가 0 원칙): 성능 재측정(perf-latest = 11-26, T09–T13 뒤) + T10 GPU 추가 절감(ADR-0113), 나무 수관 색·자기 그늘(요요기 숲이 옅은 연두), 포토 DOF 첫 켜기 2.9 s, 골든 비결정성(`class-commercial` 돌출 간판·`road-ground-30m` 차량 가림), 상공 측광(그늘 벽 위주 → ≈ +0.4 EV 밝음), 벽 재질 매니페스트 반사율 보정(재빌드 때, ADR-0116 Alternatives), T11.c L1 원경 지붕 지도, 사진 지붕 위 절차 옥상 설비 정리. 기존 과제: 근경 반경 축소(ADR-0039).
@@ -13,6 +13,8 @@ Updated: 2026-12-06 (M12-T13 ✅ production — 지면 알베도 보정 + 상공
 - ⚠️ 발견(2026-11-26): ① 원경 지형 미표시 → M12-T02에서 수정. ② ✅ M12-T08에서 수정 — 상공(300 m+)에서 군중 처음 채우기가 끝나지 않았다(`crowd-sim.ts` spawnCandidate `halfExtents.y = 150` — 플레이어 높이 기준) → 항공 골든뷰 ready 안 됨·원경 군중 0. ③ 골든 ready가 HLOD 도착 전에 나는 경우가 있다(aerial-shinjuku-400m 1회 원경 0).
 
 ## Recently Completed
+- 이어하기 이동 막힘(2026-12-06, 사용자 보고, 브랜치 `claude/continue-mode-restore`): 자유 비행 중 구역 밖에서 자동 저장 → 이어하기가 걷기로 들어가 공중 고정·이동 0 m(headless 재현). 저장 모드 복원 + 구역 밖 걷기 금지(빠른 이동·traversal `detailAt`) +
+  walk 나갈 때 몸 hold(C 복귀 때 몸이 지하 −8,600 m로 떨어져 있던 문제). 재현 스크립트 4경우(구역 밖/안 × 자유 비행/걷기) + C 복귀 모두 이동, 단위 테스트(shell 2·walk 2).
 - M12-T13 production(2026-12-06, 사용자 승인 — Deploy 1cdd978, PR #85): 두 번들에 `groundScale`, 골든 6뷰 × staging·production(headless) 콘솔 오류 0·로컬과 SSIM 상공·지붕 0.980–0.998·그림자 거리 1.1–1.4 km, 월드 그대로.
 - M12-T13 상공 지면 밝기·대비(2026-12-04, 브랜치 `claude/m12-t13-aerial-tone`, ADR-0116): 지형이 그룹 첫 레이어만 써서 아스팔트 0.024·보도 0.33·광장 0.48·자갈 0.68 → 지면 용도 배율로 실측 목표(벽·지붕 제외, landcover 같은 배율).
   상공 그림자 거리 = 600 m + 2 × (카메라 y − 40)(High ≤ 1.4 km). 노출·연무는 측정 뒤 그대로. 골든 31뷰 광장 193 → 170·차도 검정 → 회색·야간 불변·콘솔 오류 0, GPU 증가 측정 안 됨(잡음).

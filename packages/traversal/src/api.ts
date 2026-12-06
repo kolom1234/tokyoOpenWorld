@@ -50,6 +50,11 @@ export interface TraversalContext {
    * 없으면 AEB 없음(단위 테스트·물리만).
    */
   hazards?: (centerWF: Readonly<Vec3d>, radiusM: number) => ReadonlyArray<HazardCircle>;
+  /**
+   * 이 위치(WF m)에 상세(L0) 셀이 있는가 — 게임이 cells.idx로. false인 곳에선 walk가 착지 탐색을 하지 않는다(충돌체가 영영 없어
+   * 탐색이 끝나지 않고 입력이 막혔다 — 2026-12-06): 몸이 있으면 몸으로 돌아가고, 없으면 freecam으로 되돌린다. 없으면 판정 안 함.
+   */
+  detailAt?: (xWF: number, zWF: number) => boolean;
 }
 
 /** 위험물 원(WF xz, 반경 m). */
