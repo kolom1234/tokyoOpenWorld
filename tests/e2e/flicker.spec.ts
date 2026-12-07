@@ -4,7 +4,8 @@
 // 게임 루프 직후(같은 프레임) 캔버스를 복사해 연속 8프레임 휘도 차를 잰다.
 // 기준(로컬 SwiftShader, 역-Z GTAO 패치 ADR-0040 뒤): 고정 노이즈 + 블러(현재) 평균 |Δ| 0.095–0.105·>4 단계 0.23–0.32 %,
 // GTAO 시간 노이즈 + 블러 없음(ADR-0038 수정 전) 0.153·0.62 %, 시간 노이즈 + 블러 0.135·0.46 %, TAA 끔 0.001. see docs/14-testing-perf.md §1
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from '../shared/no-pointer-lock.ts';
 
 const HIDE_UI = 'body > :not(#view) { visibility: hidden !important; }';
 const QUERY =

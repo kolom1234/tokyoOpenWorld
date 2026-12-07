@@ -11,6 +11,9 @@
 | 골든뷰(시각 회귀) | Playwright + 스크린샷 비교 | §3 카메라 북마크 6곳, 고정 시각·날씨·시드 | 픽셀 차 임계 2%(SSIM ≥ 0.97). 로컬 WebGPU 머신에서 갱신 |
 | 성능 | `pnpm perf` | §2 예산 | CI 비차단(리포트), 릴리스 전 차단 |
 
+- **가짜 Pointer Lock(2026-12-07)**: 모든 Playwright 스펙(e2e·골든)은 `test`를 `tests/shared/no-pointer-lock.ts`에서 가져온다(biome `noRestrictedImports`). 컨텍스트마다 초기화 스크립트가 `requestPointerLock`·`exitPointerLock`·`pointerLockElement`를 흉내 낸다(잠금 상태·`pointerlockchange`만 — 게임의 자동 일시정지·잠금 중 시점 회전 분기는 그대로).
+  이유: Windows에서는 headless Chrome도 실제 잠금을 걸고, Chrome이 ClipCursor로 사용자의 시스템 커서를 보이지 않는 창 영역에 가둔다. 같은 노트북에서 작업하던 사람의 커서가 테스트 동안 한 구역에서만 움직였다(ETW로 호출자 확인). 실제 잠금 동작 자체는 사람이 브라우저에서 확인한다.
+
 ## 2. 성능 예산 (High 티어, 1440p, RTX 3060급 / M1 Pro급)
 | 지표 | 예산 | 측정 |
 |---|---|---|

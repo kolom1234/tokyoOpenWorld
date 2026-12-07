@@ -3,7 +3,7 @@
 // 캡처는 안정(`data-settled` — 첫 품질 티어·스트리밍·HLOD 페이드) 뒤 게임 루프 직후 캔버스(game.ts). 스크린샷은 test-results/screenshots/. see docs/14-testing-perf.md §1
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../shared/no-pointer-lock.ts';
 import { captureCanvas, OVERLAY, STATE_TIMEOUT_MS, waitSettled } from './game.ts';
 import { decodePng } from './png.ts';
 

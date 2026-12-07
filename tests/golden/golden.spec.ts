@@ -4,7 +4,8 @@
 // 출력: test-results/golden/<LABEL>/<id>.png(원본) + metrics.json. see tests/golden/README.md
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { type Browser, expect, type Page, test } from '@playwright/test';
+import type { Browser, Page } from '@playwright/test';
+import { expect, fakePointerLock, test } from '../shared/no-pointer-lock.ts';
 import { lumaOf, ssimGray } from './ssim.ts';
 
 interface View {
@@ -123,6 +124,7 @@ async function ssimOf(page: Page, a: Buffer, b: Buffer): Promise<number> {
 
 async function freshPage(browser: Browser): Promise<Page> {
   const ctx = await browser.newContext();
+  await ctx.addInitScript(fakePointerLock);
   return ctx.newPage();
 }
 

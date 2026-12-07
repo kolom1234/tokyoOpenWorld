@@ -2,7 +2,8 @@
 // ?spawn=harajuku-gate → W로 개찰구 통과 → 계단 표식 F → 승강장 → 북행(외회) 열차 정차·문 열림 기다림 → 가장 가까운 문 앞까지 걷기 → F 탑승
 // → V 시점 → T 빨리감기(요요기) → T(신주쿠, MVP 경계역 자동 하차) → 신주쿠 승강장 윗면. 단계별 스크린샷 test-results/golden/route/NN-*.png.
 import { mkdirSync } from 'node:fs';
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from '../shared/no-pointer-lock.ts';
 import { st, tap, waitDoor, walkTo } from './route-helpers.ts';
 
 const OUT = 'test-results/golden/route';

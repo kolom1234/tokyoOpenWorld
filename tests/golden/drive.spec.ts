@@ -3,7 +3,7 @@
 // 표본 = 페이지 안 rAF마다(시각·속력·위치·기어·rpm·ABS) → Node에서 계산. 결과 test-results/golden/drive/metrics.json + 콘솔 표. GPU 전력(W)은 nvidia-smi 1 s 표본.
 // 서버 = 골든뷰와 같음(dev `?world=local` 또는 GOLDEN_BASE_URL + GOLDEN_WORLD=api).
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../shared/no-pointer-lock.ts';
 import { buildGraph } from './autopilot.ts';
 import {
   audioStats,

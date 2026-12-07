@@ -2,7 +2,8 @@
 // → 주행 코스 운전 → 상공 자유비행(다른 구역으로 — 스트리밍 적재·해제)] 반복. 30 s마다 JS 힙·GPU 메모리(nvidia-smi)·셀 수·워커 재시작·페이지 오류.
 // 수락(14 §1·M11-T02): 10분 이후 힙·GPU 메모리 증가 기울기 ≈ 0, 워커 재시작 0. 결과 test-results/golden/soak/soak.json + 콘솔 요약. 서버 = 골든뷰와 같음.
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from '../shared/no-pointer-lock.ts';
 import { WORLD } from './drive-helpers.ts';
 import { gpuMemNow, round, slope } from './perf-helpers.ts';
 import { st, tap, waitDoor, walkTo } from './route-helpers.ts';
