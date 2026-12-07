@@ -52,6 +52,26 @@
     {
       "includes": ["**/test/**", "**/*.test.ts"],
       "linter": { "rules": { "complexity": { "noExcessiveLinesPerFunction": "off" } } }
+    },
+    {
+      "includes": ["tests/e2e/**", "tests/golden/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@playwright/test": {
+                    "importNames": ["test"],
+                    "message": "Import test from tests/shared/no-pointer-lock.ts: real pointer lock clips the user's cursor on Windows, even headless."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   ]
 }

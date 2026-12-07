@@ -2,7 +2,7 @@
 // 파이프라인 스냅샷과 정점·인덱스 수 일치, 2차는 캐시, 취소 동작, 메인 긴 작업 없음. 셀당 시간은 테스트 첨부(decode-probe.json). see ADR-0022
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../shared/no-pointer-lock.ts';
 import { STATE_VIEW } from './game.ts';
 
 test.use({ viewport: STATE_VIEW });

@@ -1,6 +1,7 @@
 // M10 UI 셸 e2e: 샌드박스(렌더 없음)에서 키보드·게임패드 메뉴 이동·언어 즉시 전환, world-mini 메뉴 모드에서 타이틀 → 새 산책 → HUD → 일시정지(게임 입력 끔).
 // 판정 = UI 상태(data-top·data-screen·포커스·입력 enabled)로 기다리고, 그림은 Node 쪽 PNG 분석(포커스 강조색·메뉴 어둡게). see docs/14-testing-perf.md §1
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from '../shared/no-pointer-lock.ts';
 import { captureCanvas, STATE_TIMEOUT_MS, STATE_VIEW, waitFrames } from './game.ts';
 import { decodePng, type RgbaImage } from './png.ts';
 

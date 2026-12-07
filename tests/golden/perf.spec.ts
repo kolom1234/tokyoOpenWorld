@@ -1,7 +1,8 @@
 // `pnpm perf`(M11-T01, 14 §2): 실제 GPU Chrome(CI 제외) 2560×1440, High 고정·동적 해상도 끔, vsync·프레임 상한 해제(rAF 간격 = 실제 프레임 비용).
 // 경로 3종: ① 스크램블 도보(달리기, 4방향) ② 시부야 시가지 자동 주행(스크램블 출발 차선 — 교통·군중 켬) ③ 신주쿠 상공 자유비행(서→남→동).
 // + 부팅(새 컨텍스트, 첫 표시·전송 MB). 결과 = perf-results/<날짜>.json, docs/generated/perf-latest.md. 서버 = 골든뷰와 같음(dev `?world=local` 또는 GOLDEN_BASE_URL).
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, fakePointerLock, test } from '../shared/no-pointer-lock.ts';
 import { buildGraph } from './autopilot.ts';
 import { type Dbg, lanesAround, pilot, startLane, WORLD } from './drive-helpers.ts';
 import {
@@ -215,6 +216,7 @@ test('perf photo: DOF toggle hitch', async ({ page }) => {
 
 test('perf boot: first display and transfer (fresh context)', async ({ browser }) => {
   const ctx = await browser.newContext();
+  await ctx.addInitScript(fakePointerLock);
   const page = await ctx.newPage();
   let bytes = 0;
   const pending: Promise<void>[] = [];

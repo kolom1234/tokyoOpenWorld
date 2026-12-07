@@ -1,6 +1,7 @@
 // M11-T04 수락: UI 배율 150 %에서 레이아웃 깨짐 0 — 샌드박스(렌더 없음)에서 모든 메뉴 화면 × 3개 언어 × 1024×768·1280×720,
 // HUD는 운전(경고 전부)·운전 + 알림·열차·알림 변형까지. 판정 = layout-probe.ts(화면 밖·글 잘림·컨트롤 겹침·떠 있는 글 겹침·가로 스크롤).
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from '../shared/no-pointer-lock.ts';
 import { LAYOUT_PROBE } from './layout-probe.ts';
 
 const SCREENS = ['title', 'pause', 'settings', 'credits', 'map', 'log', 'photo'] as const;

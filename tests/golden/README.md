@@ -9,6 +9,7 @@
   시각·날씨는 sim 시계(M03-T03)가 생기면 적용한다(그 전에는 고정 태양).
 - 캡처: 실제 GPU Chrome(`channel: 'chrome'`), 2560×1440, DPR 1. CI에서는 돌리지 않는다(GPU 없음).
   기본 **headless**(창 없음 — 하드웨어 WebGPU·High 그대로, headed와 SSIM 0.997, 2026-12-04). 창을 보려면 `GOLDEN_HEADED=1`. GPU·성능 수치를 비교할 땐 양쪽 모드를 같게.
+  Pointer Lock은 가짜(`tests/shared/no-pointer-lock.ts`, 2026-12-07): Windows에서는 headless Chrome도 실제 잠금을 걸고, Chrome이 ClipCursor로 사용자 커서를 보이지 않는 창 영역에 가둔다(route·stations·soak는 캔버스를 클릭한다). 스펙은 `test`를 그 모듈에서 가져오고(biome `noRestrictedImports`가 강제), `browser.newContext()`로 만든 컨텍스트는 `addInitScript(fakePointerLock)`.
 
 ```bash
 pnpm golden                                   # core 4장 → test-results/golden/latest/*.png + metrics.json

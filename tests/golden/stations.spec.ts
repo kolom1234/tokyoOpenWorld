@@ -2,7 +2,8 @@
 // 개찰구 안 계단 표식에서 F → 발이 승강장 윗면(sim 메시) 위·가장자리 여유 ≥ 1 m → W 2 s 걸어도 윗면·구덩이 아님 → 승강장 표식에서 F → 거리 바닥.
 // 스크린샷 test-results/golden/stations/<역>-<출구>-{platform,street}.png. 서버 = 골든뷰와 같음(dev `?world=local` 또는 GOLDEN_BASE_URL).
 import { mkdirSync } from 'node:fs';
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from '../shared/no-pointer-lock.ts';
 
 const OUT = 'test-results/golden/stations';
 const WORLD = process.env.GOLDEN_WORLD === 'api' ? '' : 'world=local&';

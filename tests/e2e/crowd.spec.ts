@@ -1,7 +1,7 @@
 // 군중 스모크(M06-T01, ADR-0061): `?crowd=dummy` — sim.worker(SAB)가 1,000명을 게시하고, 군중 팩(뼈 팔레트·KTX2 배열)이 WebGL2(SwiftShader)에서도
 // 적재·그려지는지. M06-T03(ADR-0063): `?crowd=scramble` — world-mini nav.bin → 워커 Recast(WASM)·DetourCrowd에 250명이 스크램블 대기점에 서고
 // 보행 녹색에 건너는지(신호 계획 시각을 녹색 직전으로). 시간 창이 아니라 상태(군중 ready·visible·워커 통계)로 기다린다.
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../shared/no-pointer-lock.ts';
 import { STATE_TIMEOUT_MS, STATE_VIEW, waitFrames, waitSettled } from './game.ts';
 
 test.use({ viewport: STATE_VIEW });

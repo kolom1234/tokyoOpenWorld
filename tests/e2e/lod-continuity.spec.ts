@@ -2,7 +2,8 @@
 // 소품 레이어 보임/숨김 캔버스 차(Node PNG 디코드)를 화면 중앙 창에서 센다 — 매 거리 그려져야 한다.
 // 회귀: 신호 램프 갱신이 같은 프레임의 풀 재작성 `_itype` 업로드 범위를 지워, 신호가 섞인 풀의 다른 소품이 가까이 가면 사라졌다(직육면체 소멸).
 // 대상 = world-mini 자판기(정면 = 길 쪽 yaw — 자기 건물에 가리지 않게). 상태 기반 대기(안정 플래그·프레임 수). see docs/14-testing-perf.md §1
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from '../shared/no-pointer-lock.ts';
 import { captureCanvas, waitFrames, waitSettled } from './game.ts';
 import { decodePng, type RgbaImage } from './png.ts';
 
