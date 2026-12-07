@@ -11,6 +11,6 @@
     "@sanpo/core": "workspace:*",
     "@sanpo/geo": "workspace:*",
     "@sanpo/tile-format": "workspace:*",
-    "suncalc": "2.0.2"
+    "suncalc": "2.1.4"
   }
 }
