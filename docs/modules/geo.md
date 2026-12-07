@@ -1,5 +1,5 @@
 # @sanpo/geo
-Layer: L1 | Depends: core, proj4 2.22.0 | Used by: streaming, render, physics, sim, traversal, apps/game, tools/pipeline
+Layer: L1 | Depends: core, proj4 2.23.0 | Used by: streaming, render, physics, sim, traversal, apps/game, tools/pipeline
 
 ## Purpose
 좌표계 변환의 **유일한** 구현. GEO(EPSG:6668/6697) ↔ PRJ(EPSG:6677) ↔ WF, 셀 인덱싱, 자오선 수렴각.
