@@ -1,10 +1,10 @@
 # PROGRESS
-Updated: 2026-12-07 (의존성 4차 갱신 production ✅ — Deploy c12abc5(PR #92), 사용자 위임으로 Claude가 staging 확인 뒤 승인. Dependabot #87–#91 자동 닫힘. production = 코드 c12abc5 + 월드 `20261201-86b5612-8d96b9f4`)
+Updated: 2026-12-07 (테스트 가짜 Pointer Lock production ✅ — Deploy 20a306e(PR #93), Claude가 staging 확인 뒤 승인. production = 코드 20a306e + 월드 `20261201-86b5612-8d96b9f4`)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: 테스트 가짜 Pointer Lock(브랜치 `claude/test-no-pointer-lock`, 기록 브랜치 포함) → PR 머지 → Deploy. Dependabot 4차 정리 ✅ production(2026-12-07, PR #92)
+## Current Task: 없음(다음 후보 고르기) — 테스트 가짜 Pointer Lock ✅ production(2026-12-07, PR #93), Dependabot 4차 정리 ✅ production(PR #92)
 - Done: Dependabot 5건 = #87 dev-tooling(Biome 2.6.9·@types/node 22.20.7·Vitest 5.1.2·Vite 8.4.0·wrangler 4.169.1 = miniflare 5.20261127.1-beta, ws override 그대로)·#88 noto-sans-jp 5.3.1(Google Fonts v57, 조각 124개 그대로·합계 +0.25 MB·OFL)·#89 detect-gpu 6.0.33(벤치마크 JSON 비트 동일, 코드는 내장 버전 문자열만)·#90 proj4 2.23.0(tmerc가 etmerc/approx 분기로 재구성 — IX계 왕복 35,000점 옛 버전과 최대 3.6e-12 m)·#91 suncalc 2.1.4(위치·조도 비트 동일, 달 위상 정의만 최대 0.021주기 — `moonPhase` 소비처 없음). docs/02·03·geo 카드·ATTRIBUTION 버전 갱신. 이어하기 수정 production 확인(docs/13 §8).
-- Next step (정확히 한 걸음): 가짜 Pointer Lock PR CI 통과·머지 → Deploy staging 스모크(로컬 스크립트도 가짜 잠금) → production 승인. 그다음 후보 = 성능 재측정(perf-latest = 11-26) 또는 요요기 숲 수관 색.
+- Next step (정확히 한 걸음): 다음 후보 고르기 — 성능 재측정(perf-latest = 11-26) 또는 요요기 숲 수관 색. 기록 브랜치 `claude/records-2026-12-07b`(PR #93 배포 기록)는 다음 기능 PR에 실어 보낸다(기록만 PR 금지). 로컬 Playwright 스크립트는 `tests/shared/no-pointer-lock.ts`의 `fakePointerLock`을 초기화 스크립트로 넣는다.
   배포 승인(2026-12-07 사용자 위임): 코드 Deploy의 production 승인은 Claude가 headless staging 스모크(새 번들·부팅·이동·콘솔 오류 0·production보다 나쁘지 않음) 통과 뒤 `gh api …/pending_deployments`로 한다. 월드 게시·`current` 전환은 여전히 사용자 승인.
   월드 롤백 = `pnpm pipeline current --env prod --build-id 20261129-cf653e0-8d96b9f4`.
 - 남은 관찰: 트랜스코드 요청 2.0–2.7 ms(48회 중 5회, setReady +0.7–1.6 s) — 원인 확정이 필요하면 프리뷰·staging에서 CDP GC 추적(로컬은 재현 안 됨).
@@ -14,7 +14,7 @@ Updated: 2026-12-07 (의존성 4차 갱신 production ✅ — Deploy c12abc5(PR 
 - ⚠️ 발견(2026-11-26): ① 원경 지형 미표시 → M12-T02에서 수정. ② ✅ M12-T08에서 수정 — 상공(300 m+)에서 군중 처음 채우기가 끝나지 않았다(`crowd-sim.ts` spawnCandidate `halfExtents.y = 150` — 플레이어 높이 기준) → 항공 골든뷰 ready 안 됨·원경 군중 0. ③ 골든 ready가 HLOD 도착 전에 나는 경우가 있다(aerial-shinjuku-400m 1회 원경 0).
 
 ## Recently Completed
-- 테스트 가짜 Pointer Lock(2026-12-07): 사용자 커서가 간헐적으로 한 구역에 갇힘 → Codex ETW = Claude의 Node → Chrome이 ClipCursor 호출. 원인 = headless `channel: 'chrome'`(이어하기 재현 스크립트·골든 route/stations/soak)에서 게임의 `requestPointerLock`이 실제로 걸리고 Chrome이 커서를 보이지 않는 창 영역에 가둠. 모든 스펙이 `tests/shared/no-pointer-lock.ts`의 `test`를 쓰게(biome 강제), 직접 만든 컨텍스트도 초기화 스크립트. 검증: 실제 Chrome에서 게임 잠금 true·실제 잠금 false, 커서 클립 감시 0회.
+- 테스트 가짜 Pointer Lock production(2026-12-07, Deploy 20a306e PR #93 — Claude 승인 14:26 UTC, staging·production 스모크 콘솔 오류 0·커서 클립 0회): 사용자 커서가 간헐적으로 한 구역에 갇힘 → Codex ETW = Claude의 Node → Chrome이 ClipCursor 호출. 원인 = headless `channel: 'chrome'`(이어하기 재현 스크립트·골든 route/stations/soak)에서 게임의 `requestPointerLock`이 실제로 걸리고 Chrome이 커서를 보이지 않는 창 영역에 가둠. 모든 스펙이 `tests/shared/no-pointer-lock.ts`의 `test`를 쓰게(biome 강제), 직접 만든 컨텍스트도 초기화 스크립트. 검증: 실제 Chrome에서 게임 잠금 true·실제 잠금 false, 커서 클립 감시 0회.
 - 의존성 4차 갱신 production(2026-12-07, Deploy c12abc5 PR #92 — Claude 승인 13:12 UTC): 두 번들 새 엔트리·폰트 CSS, headless 이어하기 스모크 staging·production 콘솔 오류 0, C 뒤 걷기까지 PR 프리뷰 #86 vs #92 같은 환경 3.3–3.4 vs 1.2–3.1 s·production 3.3 s. Dependabot #87–#91은 머지 뒤 자동 닫힘(docs/13 §8).
 - 이어하기 수정 production(2026-12-07, 사용자 승인 — Deploy d0f1672, PR #86): staging·production headless 재현 = 구역 밖 자유 비행·걷기 세이브 모두 자유 비행으로 이어서 17.9–18.4 m 이동, C = 몸으로 돌아와 걷기 2.2–2.6 m, 콘솔 오류 0. 구역 안 걷기 세이브는 그대로 걷기(production 1.9 m).
 - 이어하기 이동 막힘(2026-12-06, 사용자 보고, 브랜치 `claude/continue-mode-restore`): 자유 비행 중 구역 밖에서 자동 저장 → 이어하기가 걷기로 들어가 공중 고정·이동 0 m(headless 재현). 저장 모드 복원 + 구역 밖 걷기 금지(빠른 이동·traversal `detailAt`) +
