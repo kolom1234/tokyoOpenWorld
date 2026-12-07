@@ -38,3 +38,12 @@ GPU 전력은 nvidia-smi 1 s 표본. 결과 `test-results/golden/drive/metrics.j
 ## 성능 (M11-T01, ADR-0100)
 `pnpm perf` = `perf.spec.ts`: 2560×1440 High(동적 해상도 끔, vsync 해제) — ① 스크램블 도보 ② 시부야 자동 주행(교통·군중) ③ 신주쿠 상공 비행 + 포토 DOF 전환 + 부팅.
 결과 `perf-results/<날짜>.json`(원본) + `docs/generated/perf-latest.md`(예산 표). 환경 변수 `PERF_VIEWPORT=1920x1080`·`PERF_QUALITY=medium`·`PERF_SECONDS=40`·`PERF_GPU_TIMING=1`(패스 비중)·`PERF_QUERY`.
+포토 DOF 전환은 맨 끝(첫 켜기 = 셰이더 컴파일이라 2.7–6.2 s로 흔들린다 — 실패해도 부팅 측정은 남는다).
+
+**코드 전후 비교는 같은 세션 A/B로만**(2026-12-08): 이 노트북은 CPU·GPU가 냉각을 나눠 써서 같은 코드도 날·시각에 따라 p50이 ≈ 50 % 달라진다.
+`perf-latest.md` 날짜끼리 비교하지 말고 기준 커밋과 번갈아 3회 돌린다.
+1. `git worktree add --detach .claude/worktrees/perf-base <sha>` → 그 안에서 `pnpm install --frozen-lockfile --offline`.
+2. `mklink /J <worktree>\data\build <repo>\data\build`(로컬 빌드 공유).
+3. 기준: worktree에서 `SANPO_LOCAL_BUILD=<빌드 id> pnpm --filter @sanpo/game exec vite --port 5200 --strictPort`. 현재: 저장소에서 같은 명령을 `--port 5199`로.
+4. `GOLDEN_BASE_URL=http://localhost:<5199|5200> pnpm perf -g "perf (①|②|③)"`를 번갈아 3회. 매번 `perf-latest.md`를 덮어쓰니 회차마다 복사해 둔다.
+5. 정리: vite 두 개를 끄고, **정션을 먼저 `rmdir`(`/s` 없이)로 끊은 뒤** worktree를 지운다. 링크를 따라가는 삭제는 원본 `data/build`를 지운다.
