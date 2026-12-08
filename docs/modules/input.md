@@ -29,7 +29,7 @@ BindingMap = Record<InputContext, Partial<Record<Action, Binding[]>>>;  DEFAULT_
 - UI 포커스(텍스트 입력) 중에는 게임 키 무시. Ctrl/Meta/Alt 조합 무시. 창 blur 시 눌림 해제.
 - 프레임 사이에 눌렀다 뗀 탭도 `pressed`·`justPressed`로 잡는다. 키 반복은 `justPressed` 아님.
 - 시점 회전은 Pointer Lock 중, 또는 마우스 버튼 드래그 중에만 누적(잠금이 거부되는 환경 대비). 캔버스 클릭 = 잠금 요청.
-- 게임패드는 phase 0에서 폴링(첫 연결 패드, 표준 매핑 우선). 스틱 원형 데드존 0.15 → 0…1 재조정. 스틱·키 축은 합을 −1…1로 자르고, `perSecond` 패드 축(R스틱 시선 900 px/s 상당·D-pad 휠 4노치/s)은 × dt로 마우스 누적과 더한다. 버튼 눌림 = 값 > 0.5.
+- 게임패드는 phase 0에서 폴링(첫 연결 패드, 표준 매핑 우선). 패드가 보일 때만 매 프레임 `getGamepads()`(호출당 ≈ 0.8 ms), 안 보이면 `PAD_IDLE_RECHECK`(60)번에 한 번 + `gamepadconnected`로 즉시 재개(ADR-0117). 스틱 원형 데드존 0.15 → 0…1 재조정. 스틱·키 축은 합을 −1…1로 자르고, `perSecond` 패드 축(R스틱 시선 900 px/s 상당·D-pad 휠 4노치/s)은 × dt로 마우스 누적과 더한다. 버튼 눌림 = 값 > 0.5.
 
 ## Files
 api.ts, internal/(raw-input — 원시 상태 순수 갱신, action-map — 스냅샷, default-bindings, service — createInput), internal/devices/(keyboard, mouse, gamepad — 폴링·데드존).
@@ -37,7 +37,7 @@ api.ts, internal/(raw-input — 원시 상태 순수 갱신, action-map — 스�
 
 ## Tests
 test/action-map.test.ts: 축(WASD/E/Q)·컨텍스트별 바인딩, 스냅샷 불변, justPressed 에지·반복·탭, 마우스·휠 누적·리셋, blur 해제, 편집 대상 판별.
-test/gamepad.test.ts: 원형 데드존·재조정, 스틱 이동·R스틱 초당 시선, 버튼 에지, Select+Y 조합, 트리거 축, 연결 해제, 키+스틱 합 자르기.
+test/gamepad.test.ts: 원형 데드존·재조정, 스틱 이동·R스틱 초당 시선, 버튼 에지, Select+Y 조합, 트리거 축, 연결 해제, 키+스틱 합 자르기, 패드 없을 때 드문 폴링·연결 이벤트로 재개.
 
 ## Status
 M01-T06 최소(키보드·마우스·컨텍스트), M04-T03 게임패드(ADR-0043), M10-T01 setBindings·setAxisScale·setEnabled·Start = 일시정지(ADR-0091), M10-T05 setPointerLockOnClick(포토 모드).

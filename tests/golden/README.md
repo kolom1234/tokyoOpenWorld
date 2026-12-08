@@ -22,7 +22,7 @@ GOLDEN_HEADED=1 pnpm golden                   # 창을 띄워 실행(기본 head
 GOLDEN_BASE_URL=https://tokyo-sanpo-staging.kolom1357.workers.dev GOLDEN_WORLD=api pnpm golden   # staging(실제 배포 월드)
 ```
 
-- `test-results/golden/baseline/<id>.png`가 있으면 metrics.json에 `ssimVsBaseline`을 기록한다(기준 교체는 파일 복사).
+- `test-results/golden/baseline/<id>.png`가 있으면 metrics.json에 `ssimVsBaseline`을 기록한다(기준 교체는 파일 복사). e2e는 `test-results/e2e`만 비운다(2026-12-08 전에는 test-results 전체를 지워 골든 캡처·기준이 사라졌다).
 - 로컬 dev 서버 전송량은 번들 안 된 JS 모듈이 섞인다 → 예산(60 MB) 판정은 staging `GOLDEN_BOOT=1` 값으로.
 - SSIM: `ssim.ts`(8×8 창·보폭 4, Rec.709 휘도). 단위 테스트 `ssim.test.ts`(vitest 프로젝트 `golden`).
 
@@ -38,7 +38,7 @@ GPU 전력은 nvidia-smi 1 s 표본. 결과 `test-results/golden/drive/metrics.j
 ## 성능 (M11-T01, ADR-0100)
 `pnpm perf` = `perf.spec.ts`: 2560×1440 High(동적 해상도 끔, vsync 해제) — ① 스크램블 도보 ② 시부야 자동 주행(교통·군중) ③ 신주쿠 상공 비행 + 포토 DOF 전환 + 부팅.
 결과 `perf-results/<날짜>.json`(원본) + `docs/generated/perf-latest.md`(예산 표). 환경 변수 `PERF_VIEWPORT=1920x1080`·`PERF_QUALITY=medium`·`PERF_SECONDS=40`·`PERF_GPU_TIMING=1`(패스 비중)·`PERF_QUERY`.
-포토 DOF 전환은 맨 끝(첫 켜기 = 셰이더 컴파일이라 2.7–6.2 s로 흔들린다 — 실패해도 부팅 측정은 남는다).
+포토 DOF 전환은 맨 끝(첫 켜기 = 셰이더 컴파일이라 2.3–6.7 s로 흔들린다 — 실패해도 부팅 측정은 남는다).
 
 **코드 전후 비교는 같은 세션 A/B로만**(2026-12-08): 이 노트북은 CPU·GPU가 냉각을 나눠 써서 같은 코드도 날·시각에 따라 p50이 ≈ 50 % 달라진다.
 `perf-latest.md` 날짜끼리 비교하지 말고 기준 커밋과 번갈아 3회 돌린다.

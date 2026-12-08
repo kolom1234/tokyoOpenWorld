@@ -3,6 +3,7 @@ import { packCellKey } from '@sanpo/core';
 import { parseTrees, TREE_SPECIES, writeTrees } from '@sanpo/tile-format';
 import { BufferAttribute, BufferGeometry, MeshStandardNodeMaterial } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
+import { stablePartPrefix } from '../src/internal/scene/stable-prefix.ts';
 import { TREE_EDGES, treeBandOf, treeBlocksOf } from '../src/internal/trees/blocks.ts';
 import { createTreeField } from '../src/internal/trees/field.ts';
 import { impostorQuad, makeTreePool, writeTreePool } from '../src/internal/trees/pools.ts';
@@ -101,6 +102,61 @@ describe('tree blocks and pools', () => {
     expect(pool.geos.map((g) => g.instanceCount)).toEqual([2, 2]);
     expect((pool.ipos.array as Float32Array)[0]).toBeCloseTo(266, 5);
     expect(pool.geos[0]?.getAttribute('_ipos')).toBe(pool.geos[1]?.getAttribute('_ipos'));
+  });
+
+  it('rewrites and uploads only after the unchanged leading slices (stable prefix, ADR-0117)', () => {
+    const base = new BufferGeometry();
+    base.setAttribute('position', new BufferAttribute(new Float32Array(9), 3));
+    base.setAttribute('normal', new BufferAttribute(new Float32Array(9), 3));
+    base.setAttribute('uv', new BufferAttribute(new Float32Array(6), 2));
+    const pool = makeTreePool('t', 16, [{ base, material: new MeshStandardNodeMaterial() }], false);
+    const blocks = treeBlocksOf(
+      { x: 0, y: 0, z: 0 },
+      batch([
+        [10, 10, 1],
+        [12, 10, 1],
+        [100, 10, 1],
+        [200, 10, 1],
+      ]),
+    );
+    const [a, b, c] = blocks.map((x) => ({ s: x.species.get(1), b: x }));
+    if (!a?.s || !b?.s || !c?.s) throw new Error('slices');
+    const o = { x: 0, y: 0, z: 0 };
+    const first = [a, b].map((p) => ({ s: p.s as NonNullable<typeof p.s>, b: p.b }));
+    writeTreePool(pool, first, o);
+    // 아직 안 올라간 채움이 있으면 다음 부분 채움은 그 범위와 합친다(숨김·로딩 중 두 번 채우면 앞 범위가 사라져 나무가 빠졌다).
+    expect(pool.ipos.updateRanges).toEqual([{ start: 0, count: (a.s.n + b.s.n) * 4 }]);
+    pool.ipos.clearUpdateRanges(); // three가 올린 뒤 비운다
+    const written = { slices: first.map((p) => p.s), origin: o };
+    const ipos = pool.ipos.array as Float32Array;
+    ipos[0] = -1; // 앞 조각(a)이 다시 쓰이면 지워진다
+    const next = [a, c].map((p) => ({ s: p.s as NonNullable<typeof p.s>, b: p.b }));
+    const from = stablePartPrefix(
+      written,
+      next.map((p) => p.s),
+      o,
+    );
+    expect(from).toBe(1);
+    writeTreePool(pool, next, o, from);
+    expect(ipos[0]).toBe(-1);
+    expect(pool.ipos.updateRanges).toEqual([{ start: a.s.n * 4, count: c.s.n * 4 }]);
+    expect(pool.geos[0]?.instanceCount).toBe(a.s.n + c.s.n);
+    writeTreePool(pool, [...next, ...next.slice(1)], o, 2); // 올리기 전에 한 번 더: 대기 범위 [a, a+c)와 합쳐야 한다
+    expect(pool.ipos.updateRanges).toEqual([{ start: a.s.n * 4, count: 2 * c.s.n * 4 }]);
+    expect(
+      stablePartPrefix(
+        written,
+        next.map((p) => p.s),
+        { x: 256, y: 0, z: 0 },
+      ),
+    ).toBe(0); // 원점이 바뀌면 처음부터
+    expect(
+      stablePartPrefix(
+        undefined,
+        next.map((p) => p.s),
+        o,
+      ),
+    ).toBe(0);
   });
 
   it('refills pools after the compile priming is restored (static camera)', () => {

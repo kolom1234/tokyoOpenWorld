@@ -95,6 +95,21 @@ export interface PostPipeline {
   dispose(): void;
 }
 
+/**
+ * 장면 월드 행렬은 프레임마다 한 번(2026-12-08): 한 프레임에 그림자 캐스케이드·씬 패스가 같은 장면을 그릴 때마다 three가
+ * `scene.updateMatrixWorld()`로 전체를 다시 순회했다(상공 비행 ≈ 0.4 ms × 패스 수). 그리기 동안 바뀌는 변환은 없다 —
+ * CSM 캐스케이드 라이트는 장면 밖에서 스스로 갱신한다. 그리기 밖(compileAsync 등)은 자동 갱신 그대로.
+ */
+export function withFrozenMatrices(scene: Scene, draw: () => void): void {
+  scene.updateMatrixWorld();
+  scene.matrixWorldAutoUpdate = false;
+  try {
+    draw();
+  } finally {
+    scene.matrixWorldAutoUpdate = true;
+  }
+}
+
 /** 씬 패스가 그리는 대상(`PassNode.compileAsync`와 같은 설정). */
 export interface CompileTarget {
   readonly target: RenderTarget;
@@ -111,9 +126,10 @@ export interface CompileTarget {
  * CPU로 계산하는 소프트웨어 래스터(SwiftShader)에서 1.4 FPS까지 떨어진다(ADR-0028). 품질 티어(M03-T08/T09)가 대체.
  */
 export function createDirectRender(renderer: WebGPURenderer, scene: Scene, camera: Camera): PostPipeline {
+  const draw = () => withFrozenMatrices(scene, () => renderer.render(scene, camera));
   return {
-    render: () => renderer.render(scene, camera),
-    warmup: () => renderer.render(scene, camera),
+    render: draw,
+    warmup: draw,
     effects: null,
     exposure: () => null,
     setRenderScale() {},
@@ -333,10 +349,10 @@ export function createPostPipeline(
   const out = outputSwitch(pipeline, hdr, fx, () => applyDof(hdr, depth, camera), nodes);
   return {
     render(dtS) {
-      pipeline.render();
+      withFrozenMatrices(scene, () => pipeline.render());
       exposure?.update(renderer, dtS);
     },
-    warmup: () => pipeline.render(),
+    warmup: () => withFrozenMatrices(scene, () => pipeline.render()),
     effects: fx,
     exposure: () => (exposure ? { ...exposure.last } : null),
     setRenderScale(scale) {

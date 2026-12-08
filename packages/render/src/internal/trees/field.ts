@@ -3,6 +3,7 @@
 import { type CellKey, packCellKey, unpackCellKey, type Vec3d } from '@sanpo/core';
 import type { TreeBatch } from '@sanpo/tile-format';
 import { Group, type Material } from 'three/webgpu';
+import { stablePartPrefix, type WrittenPool } from '../scene/stable-prefix.ts';
 import type { TreeAssets } from './assets.ts';
 import {
   TREE_EDGES,
@@ -49,12 +50,20 @@ export interface TreeField {
   dispose(): void;
 }
 
+/**
+ * LOD 띠 재평가 간격(m, 2026-12-08): 띠가 하나라도 바뀌면 그 풀 전체를 다시 채워 올린다(임포스터 풀 속성 2개 × 1 MiB).
+ * 1 m마다면 비행 중 원경 경계(2000 m)를 넘는 블록 때문에 거의 매 프레임 재작성 → 2 m(상세 경계 30 m·이력 3 m 대비 작게).
+ */
+export const LOD_STEP_M = 2;
+
 class TreeFieldImpl implements TreeField {
   readonly root = new Group();
   private readonly cells = new Map<CellKey, TreeBlock[]>();
   private readonly pools = new Map<string, TreePool>();
   private readonly dirty = new Set<string>();
   private readonly dropped = new Map<string, number>();
+  /** 풀별 마지막으로 쓴 조각 순서(부분 재작성). */
+  private readonly written = new Map<string, WrittenPool<TreeSlice>>();
   private lastCam: Vec3d | undefined;
 
   constructor() {
@@ -104,7 +113,10 @@ class TreeFieldImpl implements TreeField {
     const parts: { s: TreeSlice; b: TreeBlock }[] = [];
     for (const b of this.active())
       for (const [sp, s] of b.species) if (s.band >= 0 && keyOf(sp, s.band) === key) parts.push({ s, b });
-    this.dropped.set(key, writeTreePool(pool, parts, origin));
+    const slices = parts.map((p) => p.s);
+    const from = stablePartPrefix(this.written.get(key), slices, origin);
+    this.dropped.set(key, writeTreePool(pool, parts, origin, from));
+    this.written.set(key, { slices, origin: { ...origin } });
   }
 
   /** L0 셀이 들어오거나 나가면 그 자리 L1 블록의 풀을 다시 채운다. */
@@ -142,7 +154,7 @@ class TreeFieldImpl implements TreeField {
 
   update(cam: Readonly<Vec3d>, origin: Readonly<Vec3d>, force: boolean): boolean {
     const last = this.lastCam;
-    if (!last || force || Math.hypot(cam.x - last.x, cam.y - last.y, cam.z - last.z) > 1) {
+    if (!last || force || Math.hypot(cam.x - last.x, cam.y - last.y, cam.z - last.z) > LOD_STEP_M) {
       this.lastCam = { ...cam };
       for (const blocks of this.cells.values())
         for (const b of blocks) {

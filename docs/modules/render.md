@@ -76,6 +76,7 @@ RenderService extends SystemProvider {            // systems: renderPrep(70), re
 - WebGPU = 후처리 파이프라인(`pass().setMRT(mrt({output}))` → aerialPerspective), WebGL2 = 직접 렌더(T08/T09 전 임시, ADR-0028).
 - 실존 상표·로고 텍스처 금지(M_SIGN은 가상 브랜드 아틀라스만). 차량 = 실존 차명·엠블럼·번호판 없음(M06-T06).
 - positionNode로 인스턴스를 놓는 머티리얼은 `positionPrevious`도 같은 변환(지난 프레임 위치)으로 — 아니면 three 속도 노드가 변환 전 정점을 써서 TAA가 히스토리를 버린다(계단·반짝임). 차량(`_imove`)·군중(`_ivar.zw`) 적용(M06-T06), 나무·간판·원경 스프라이트는 별도 작업.
+- 렌더 CPU(ADR-0117): 장면 그리기는 `withFrozenMatrices`(post/pipeline.ts) 안 — 월드 행렬은 프레임당 1회, 그리기 중 변환 변경 금지. 인스턴스 풀 LOD 띠 재평가는 이동 간격마다(소품 4 m·나무 2 m). 풀 재작성은 지난 채움과 같은 앞 조각을 건너뛰고(`scene/stable-prefix.ts`), 올릴 범위는 **대기 범위와 합친다**(`mergeUpdateRange` — 지우면 안 올라간 앞 범위가 GPU에 옛 값으로 남아 나무가 빠진다). 그림자 캐스터의 `alphaTest`(나무·군중 0.5)는 그대로 — 노드로 바꾸면 CPU는 줄지만 기준 노트북 비행 p95가 나빠졌다(ADR-0117 Alternatives).
 - WebGPU 정점 버퍼 ≤ 8: 차량 = 위치·법선·색·`_vpart` + `_ipos`·`_ivar`·`_imove` = 7(단위 테스트).
 
 ## Files

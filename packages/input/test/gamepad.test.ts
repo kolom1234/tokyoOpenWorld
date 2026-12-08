@@ -2,7 +2,14 @@
 import { describe, expect, it } from 'vitest';
 import { snapshotActions } from '../src/internal/action-map.ts';
 import { DEFAULT_BINDINGS, PAD_LOOK_PX_PER_S } from '../src/internal/default-bindings.ts';
-import { deadzone, type PadLike, readPad, STICK_DEADZONE } from '../src/internal/devices/gamepad.ts';
+import {
+  attachGamepad,
+  deadzone,
+  PAD_IDLE_RECHECK,
+  type PadLike,
+  readPad,
+  STICK_DEADZONE,
+} from '../src/internal/devices/gamepad.ts';
 import { createRawInput, endFrame } from '../src/internal/raw-input.ts';
 
 function pad(axes: number[] = [0, 0, 0, 0], pressed: number[] = [], values: Record<number, number> = {}): PadLike {
@@ -67,5 +74,36 @@ describe('gamepad', () => {
     expect(snapshotActions(raw, DEFAULT_BINDINGS.fly).axis('moveY')).toBe(1);
     readPad(raw, pad([0, 0, 0, 0], [5]));
     expect(snapshotActions(raw, DEFAULT_BINDINGS.fly).axis('fly')).toBe(1);
+  });
+
+  it('polls getGamepads every frame only while a pad is visible (rechecks idle, resumes on gamepadconnected)', () => {
+    let pads: (PadLike | null)[] = [null];
+    let calls = 0;
+    const listeners = new Map<string, () => void>();
+    const win = {
+      navigator: {
+        getGamepads: () => {
+          calls++;
+          return pads;
+        },
+      },
+      addEventListener: (type: string, fn: () => void) => listeners.set(type, fn),
+    } as unknown as Window;
+    const dev = attachGamepad(win);
+    const raw = createRawInput();
+    dev.poll(raw); // 첫 폴: 확인 → 없음
+    expect(calls).toBe(1);
+    for (let i = 0; i < PAD_IDLE_RECHECK - 1; i++) dev.poll(raw);
+    expect(calls).toBe(1);
+    dev.poll(raw); // PAD_IDLE_RECHECK번째 = 다시 확인
+    expect(calls).toBe(2);
+    expect(raw.pad.connected).toBe(false);
+    pads = [pad([0, -1, 0, 0])];
+    listeners.get('gamepadconnected')?.();
+    dev.poll(raw);
+    expect(calls).toBe(3);
+    expect(raw.pad.connected).toBe(true);
+    dev.poll(raw);
+    expect(calls).toBe(4); // 보이는 동안은 매번
   });
 });

@@ -23,7 +23,8 @@ export default defineConfig({
   workers: 2,
   forbidOnly: CI,
   reporter: CI ? [['github'], ['list']] : 'list',
-  outputDir: '../../test-results',
+  // test-results/e2e(2026-12-08): Playwright는 시작할 때 outputDir을 비운다 — test-results 전체였을 땐 골든 캡처·기준(test-results/golden/baseline)까지 지웠다.
+  outputDir: '../../test-results/e2e',
   use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure' },
   projects: [
     {

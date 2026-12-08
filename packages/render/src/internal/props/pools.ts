@@ -4,6 +4,7 @@
 import type { CellKey, Vec3d } from '@sanpo/core';
 import type { PropBatch } from '@sanpo/tile-format';
 import { Group, InstancedBufferAttribute, InstancedMesh, type Material } from 'three/webgpu';
+import { mergeUpdateRange, stablePartPrefix, type WrittenPool } from '../scene/stable-prefix.ts';
 import { type Block, bandOf, blocksOf, DEFAULT_FAR_M, distanceTo, FAR_M, type TypeSlice } from './blocks.ts';
 import { buildMergedPropGeometry, type PropLod } from './models.ts';
 
@@ -53,12 +54,16 @@ function createPool(lod: PropLod, material: Material): InstancedMesh {
   return m;
 }
 
-/** 풀 버퍼에 조각들을 복사(셀 원점 − 렌더 원점 평행이동, 종류 번호)하고 쓴 범위만 올린다. signals = (슬롯, 코드) 기록. 반환 = 잘린 수. */
+/**
+ * 풀 버퍼에 조각들을 복사(셀 원점 − 렌더 원점 평행이동, 종류 번호)하고 쓴 범위만 올린다. signals = (슬롯, 코드) 기록. 반환 = 잘린 수.
+ * from = 지난 채움과 같은 앞 조각 수(stablePartPrefix) — 그 인스턴스는 그대로 두고 그 뒤만 쓴다.
+ */
 function writeInstances(
   m: InstancedMesh,
   parts: readonly { t: number; s: TypeSlice; b: Block }[],
   origin: Readonly<Vec3d>,
   signals: number[],
+  from = 0,
 ): number {
   const cap = m.instanceMatrix.count;
   const mats = m.instanceMatrix.array as Float32Array;
@@ -66,18 +71,25 @@ function writeInstances(
   const itype = m.geometry.getAttribute('_itype') as InstancedBufferAttribute;
   const types = itype.array as Float32Array;
   let at = 0;
+  let start = 0;
   let dropped = 0;
-  for (const { t, s, b } of parts) {
+  for (let i = 0; i < parts.length; i++) {
+    const { t, s, b } = parts[i] as { t: number; s: TypeSlice; b: Block };
     const n = Math.min(s.n, cap - at);
     dropped += s.n - n;
     if (n <= 0) continue;
+    if (s.codes) for (let k = 0; k < n; k++) signals.push(at + k, s.codes[k] as number);
+    if (i < from) {
+      at += n;
+      start = at;
+      continue;
+    }
     mats.set(s.mats.subarray(0, n * 16), at * 16);
     cols.set(s.colors.subarray(0, n * 3), at * 3);
     for (let k = at; k < at + n; k++) {
       types[k * 2] = t;
       types[k * 2 + 1] = 0;
     }
-    if (s.codes) for (let k = 0; k < n; k++) signals.push(at + k, s.codes[k] as number);
     const [dx, dy, dz] = [b.origin.x - origin.x, b.origin.y - origin.y, b.origin.z - origin.z];
     for (let k = at; k < at + n; k++) {
       mats[k * 16 + 12] = (mats[k * 16 + 12] as number) + dx;
@@ -88,28 +100,21 @@ function writeInstances(
   }
   m.count = at;
   for (const a of [m.instanceMatrix, m.instanceColor, itype]) {
-    if (!a || at === 0) continue;
-    a.clearUpdateRanges();
-    a.addUpdateRange(0, at * a.itemSize);
+    if (!a || at <= start) continue;
+    // 대기 범위와 합친다: 아직 안 올라간 지난 채움 범위를 지우면 그 구간이 GPU에서 옛 값으로 남는다(풀이 그려지지 않은 프레임 — 부분 재작성 뒤 필수).
+    mergeUpdateRange(a, start * a.itemSize, (at - start) * a.itemSize);
     a.needsUpdate = true;
   }
   return dropped;
 }
 
+export { mergeUpdateRange };
+
 /**
- * 올릴 범위를 기존 대기 범위와 합친다(하나로). 지우면 안 된다 — 같은 프레임의 풀 재작성 범위([0, n))를 신호 슬롯 범위로 덮으면
- * 나머지 인스턴스 `_itype`가 GPU에서 옛 값으로 남아 정점이 퇴화(소품이 사라지거나 다른 종류로) — M07 사전 ⓪(LOD 전환 때 직육면체가 사라짐).
+ * LOD 띠 재평가 간격(m, 2026-12-08): 띠가 하나라도 바뀌면 그 LOD 풀 전체를 다시 채워 올린다(소품 LOD2 행렬만 2 MiB).
+ * 1 m마다 재평가하면 비행 중 거의 매 프레임 재작성 → 4 m로 묶는다(띠 경계 40·150 m·종류별 원경 대비 작고 이력 오차 범위와 같은 규모).
  */
-export function mergeUpdateRange(a: InstancedBufferAttribute, start: number, count: number): void {
-  let lo = start;
-  let hi = start + count;
-  for (const r of a.updateRanges) {
-    lo = Math.min(lo, r.start);
-    hi = Math.max(hi, r.start + r.count);
-  }
-  a.clearUpdateRanges();
-  a.addUpdateRange(lo, hi - lo);
-}
+export const LOD_STEP_M = 4;
 
 class PropFieldImpl implements PropField {
   readonly root = new Group();
@@ -122,6 +127,8 @@ class PropFieldImpl implements PropField {
   private readonly signals: Record<PropLod, number[]> = { 0: [], 1: [], 2: [] };
   private rebuilds = 0;
   private lastCam: Vec3d | undefined;
+  /** LOD별 마지막으로 쓴 조각 순서(부분 재작성). */
+  private readonly written: Partial<Record<PropLod, WrittenPool<TypeSlice>>> = {};
 
   constructor(material: Material) {
     this.material = material;
@@ -134,8 +141,11 @@ class PropFieldImpl implements PropField {
     const parts: { t: number; s: TypeSlice; b: Block }[] = [];
     for (const blocks of this.cells.values())
       for (const b of blocks) for (const [t, s] of b.types) if (s.band === lod) parts.push({ t, s, b });
+    const slices = parts.map((p) => p.s);
+    const from = stablePartPrefix(this.written[lod], slices, origin);
     this.signals[lod] = [];
-    this.dropped[lod] = writeInstances(this.pools[lod] as InstancedMesh, parts, origin, this.signals[lod]);
+    this.dropped[lod] = writeInstances(this.pools[lod] as InstancedMesh, parts, origin, this.signals[lod], from);
+    this.written[lod] = { slices, origin: { ...origin } };
   }
 
   private markBands(blocks: readonly Block[]): void {
@@ -158,7 +168,7 @@ class PropFieldImpl implements PropField {
 
   update(cam: Readonly<Vec3d>, origin: Readonly<Vec3d>, force: boolean): boolean {
     const last = this.lastCam;
-    const moved = !last || Math.hypot(cam.x - last.x, cam.y - last.y, cam.z - last.z) > 1;
+    const moved = !last || Math.hypot(cam.x - last.x, cam.y - last.y, cam.z - last.z) > LOD_STEP_M;
     if (moved || force) {
       this.lastCam = { ...cam };
       for (const blocks of this.cells.values())
