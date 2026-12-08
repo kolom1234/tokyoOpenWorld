@@ -1,10 +1,10 @@
 # PROGRESS
-Updated: 2026-12-08 (렌더 CPU 1차 — 행렬 1회·패드 폴링·LOD 간격·풀 부분 재작성(ADR-0117), 주행 중 1.1–1.25 s 멈춤 제거. 성능 재측정 = T09–T13 회귀 없음. production = 코드 20a306e + 월드 `20261201-86b5612-8d96b9f4`)
+Updated: 2026-12-08 (렌더 CPU 1차 production ✅ — Deploy 8a8a1ec(PR #95 + #94), Claude가 staging 확인 뒤 승인. production = 코드 8a8a1ec + 월드 `20261201-86b5612-8d96b9f4`)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: 없음(다음 후보 고르기) — 렌더 CPU 1차 ✅(2026-12-08, 브랜치 `claude/render-cpu-2026-12-08`, ADR-0117), 성능 재측정 ✅(PR #94)
+## Current Task: 없음(다음 후보 고르기) — 렌더 CPU 1차 ✅ production(2026-12-08, PR #95, ADR-0117), 성능 재측정 ✅ production(PR #94)
 - Done: 렌더 CPU 1차(ADR-0117) — CDP 프로파일(상공 비행 JS 18.4/19.8 ms): 그림자 패스 6.4 ms(공용 재질 alphaTest 0 ↔ 0.5 진동 → 캐스터마다 재질 키 재계산 1.9 ms)·`getGamepads` 0.8 ms·장면 행렬 순회 패스마다 ≈ 1.3 ms·소품 풀 2 MiB 재업로드 거의 매 프레임. 반영 = `withFrozenMatrices`(프레임당 1회)·패드 보일 때만 폴링(60번에 한 번 확인 + gamepadconnected)·LOD 재평가 소품 4 m/나무 2 m·풀 부분 재작성(`scene/stable-prefix.ts`, 대기 범위 합침 — 처음 구현은 범위를 지워 신주쿠 골든 가로수가 사라졌다). **알파 테스트 노드화는 되돌림**: CPU 18.4 → 14.5 ms였지만 주행 → 비행 p95가 9/9회 나빠졌고(81–89 vs 58–76 ms) 원인 가르기에서 이 변경만 되돌리면 62–72로 돌아옴(비행 p50 거의 같음). 최종 A/B 2쌍: p50·비행 p95 잡음 안, 주행 최대 프레임 1141/1218 → 247/186 ms(패드 폴링 — 분리 측정 모든 변형 공통). 골든 4뷰 SSIM 0.974–0.998(차이 = 차량·보행자 위치), e2e 19/19.
-- Next step (정확히 한 걸음): 다음 후보 고르기 — 요요기 숲 수관 색 또는 렌더 CPU 2차(셀 슬롯 병합 — ADR-0100; 그림자 재질 진동 ≈ 2 ms는 프레임 페이싱·GPU 여유와 함께 — ADR-0117 Alternatives). PR #94(성능 재측정)가 먼저 병합돼야 이 브랜치 PR이 깔끔하다(브랜치가 그 위). 성능 비교는 같은 세션 A/B로만(tests/golden/README §성능). e2e 출력은 이제 `test-results/e2e`만 비운다(전에는 골든 캡처·기준까지 지웠다). 로컬 Playwright 스크립트는 `fakePointerLock`.
+- Next step (정확히 한 걸음): 다음 후보 고르기 — 요요기 숲 수관 색 또는 렌더 CPU 2차(셀 슬롯 병합 — ADR-0100; 그림자 재질 진동 ≈ 2 ms는 프레임 페이싱·GPU 여유와 함께 — ADR-0117 Alternatives). 기록 브랜치 `claude/records-2026-12-08`(PR #95 배포 기록)은 다음 기능 PR에 실어 보낸다(기록만 PR 금지). 성능 비교는 같은 세션 A/B로만(tests/golden/README §성능). e2e 출력은 이제 `test-results/e2e`만 비운다(전에는 골든 캡처·기준까지 지웠다). 로컬 Playwright 스크립트는 `fakePointerLock`.
   배포 승인(2026-12-07 사용자 위임): 코드 Deploy의 production 승인은 Claude가 headless staging 스모크(새 번들·부팅·이동·콘솔 오류 0·production보다 나쁘지 않음) 통과 뒤 `gh api …/pending_deployments`로 한다. 월드 게시·`current` 전환은 여전히 사용자 승인.
   월드 롤백 = `pnpm pipeline current --env prod --build-id 20261129-cf653e0-8d96b9f4`.
 - 남은 관찰: 트랜스코드 요청 2.0–2.7 ms(48회 중 5회, setReady +0.7–1.6 s) — 원인 확정이 필요하면 프리뷰·staging에서 CDP GC 추적(로컬은 재현 안 됨).
@@ -14,6 +14,7 @@ Updated: 2026-12-08 (렌더 CPU 1차 — 행렬 1회·패드 폴링·LOD 간격�
 - ⚠️ 발견(2026-11-26): ① 원경 지형 미표시 → M12-T02에서 수정. ② ✅ M12-T08에서 수정 — 상공(300 m+)에서 군중 처음 채우기가 끝나지 않았다(`crowd-sim.ts` spawnCandidate `halfExtents.y = 150` — 플레이어 높이 기준) → 항공 골든뷰 ready 안 됨·원경 군중 0. ③ 골든 ready가 HLOD 도착 전에 나는 경우가 있다(aerial-shinjuku-400m 1회 원경 0).
 
 ## Recently Completed
+- 렌더 CPU 1차·성능 재측정 production(2026-12-08, Deploy 8a8a1ec — Claude 승인 14:30 UTC, 잡 14:34): #94 Deploy는 #95에 밀려 취소. 스모크 staging·production 걷기 1.9–2.1 m·C 자유 비행 24.5–24.9 m·구역 밖 17.7–17.9 m, 콘솔 오류 0(docs/13 §8).
 - 렌더 CPU 1차(2026-12-08, 브랜치 `claude/render-cpu-2026-12-08`, ADR-0117): 행렬 1회·패드 폴링·LOD 간격·풀 부분 재작성 — 주행 중 1.1–1.25 s 멈춤 제거, 소품·나무 풀 업로드 ≈ 절반(비행 2 MiB 294 → 125 KiB/프레임). 알파 테스트 노드화는 비행 p95 악화로 되돌림(원인 가르기 기록). 골든 4뷰·e2e 19/19.
 - 성능 재측정(2026-12-08, 브랜치 `claude/perf-2026-12-08`): T09–T13 전후 같은 세션 A/B 3회 = 회귀 없음(p50 차 −1.2/−0.4/+1.4 ms, 퍼짐 최대 11 ms). 날짜 사이 값 차이(비행 15.5 → 20–29 ms)는 기계 상태 — docs/14 §2에 "코드 판정은 같은 세션 A/B" 규칙, tests/golden/README에 방법(worktree + data/build 정션 + port 5200 — 정션 먼저 끊기). perf.spec 포토 DOF 테스트를 부팅 뒤로(첫 켜기 흔들림으로 실패해도 부팅 측정 유지). 배포 기록 브랜치 `claude/records-2026-12-07b`(PR #93) 같이 실음.
 - 테스트 가짜 Pointer Lock production(2026-12-07, Deploy 20a306e PR #93 — Claude 승인 14:26 UTC, staging·production 스모크 콘솔 오류 0·커서 클립 0회): 사용자 커서가 간헐적으로 한 구역에 갇힘 → Codex ETW = Claude의 Node → Chrome이 ClipCursor 호출. 원인 = headless `channel: 'chrome'`(이어하기 재현 스크립트·골든 route/stations/soak)에서 게임의 `requestPointerLock`이 실제로 걸리고 Chrome이 커서를 보이지 않는 창 영역에 가둠. 모든 스펙이 `tests/shared/no-pointer-lock.ts`의 `test`를 쓰게(biome 강제), 직접 만든 컨텍스트도 초기화 스크립트. 검증: 실제 Chrome에서 게임 잠금 true·실제 잠금 false, 커서 클립 감시 0회.
