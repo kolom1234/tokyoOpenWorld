@@ -9,6 +9,7 @@ import {
   type Material,
   Mesh,
 } from 'three/webgpu';
+import { mergeUpdateRange } from '../scene/stable-prefix.ts';
 import type { TreeBlock, TreeSlice } from './blocks.ts';
 
 export interface TreePool {
@@ -64,21 +65,29 @@ export function makeTreePool(
   return { meshes, geos, ipos, iext };
 }
 
-/** 조각들을 풀에 복사(셀 원점 − 렌더 원점). 반환 = 잘린 수. */
+/** 조각들을 풀에 복사(셀 원점 − 렌더 원점). 반환 = 잘린 수. from = 지난 채움과 같은 앞 조각 수 — 그 뒤만 쓰고 올린다(stablePartPrefix). */
 export function writeTreePool(
   p: TreePool,
   parts: readonly { s: TreeSlice; b: TreeBlock }[],
   origin: Readonly<Vec3d>,
+  from = 0,
 ): number {
   const cap = p.ipos.count;
   const ipos = p.ipos.array as Float32Array;
   const iext = p.iext.array as Float32Array;
   let at = 0;
+  let start = 0;
   let dropped = 0;
-  for (const { s, b } of parts) {
+  for (let i = 0; i < parts.length; i++) {
+    const { s, b } = parts[i] as { s: TreeSlice; b: TreeBlock };
     const n = Math.min(s.n, cap - at);
     dropped += s.n - n;
     if (n <= 0) continue;
+    if (i < from) {
+      at += n;
+      start = at;
+      continue;
+    }
     ipos.set(s.ipos.subarray(0, n * 4), at * 4);
     iext.set(s.iext.subarray(0, n * 4), at * 4);
     const [dx, dy, dz] = [b.origin.x - origin.x, b.origin.y - origin.y, b.origin.z - origin.z];
@@ -91,9 +100,9 @@ export function writeTreePool(
   }
   for (const g of p.geos) g.instanceCount = at;
   for (const a of [p.ipos, p.iext]) {
-    if (at === 0) continue;
-    a.clearUpdateRanges();
-    a.addUpdateRange(0, at * 4);
+    if (at <= start) continue;
+    // 대기 범위와 합친다(아직 안 올라간 지난 채움 범위 보존 — 숨김·로딩 중 두 번 채우면 앞 범위가 사라져 나무가 빠졌다).
+    mergeUpdateRange(a, start * 4, (at - start) * 4);
     a.needsUpdate = true;
   }
   return dropped;

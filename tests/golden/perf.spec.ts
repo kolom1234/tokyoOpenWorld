@@ -203,7 +203,7 @@ test('perf boot: first display and transfer (fresh context)', async ({ browser }
 
 /**
  * M10 잔여: 포토 DOF 켜고 끌 때 가장 긴 프레임(전 4.8 s — 출력 노드 교체 후). 맨 끝에 둔다: 첫 켜기는 셰이더 컴파일(CPU·발열)이라
- * 같은 코드도 2.7–6.2 s로 흔들리고(2026-12-08), serial 모드에서 실패하면 뒤 테스트(부팅)가 건너뛰어진다.
+ * 같은 코드도 2.3–6.7 s로 흔들리고(2026-12-08), serial 모드에서 실패하면 뒤 테스트(부팅)가 건너뛰어진다.
  */
 test('perf photo: DOF toggle hitch', async ({ page }) => {
   await open(page, 'shibuya-scramble');

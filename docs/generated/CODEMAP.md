@@ -3,7 +3,7 @@
 <!-- 자동 생성 파일 — `pnpm codemap`(tools/codemap)으로만 갱신한다. 직접 편집 금지. see docs/16-context-protocol.md §5 -->
 
 > 형식: `경로 — 책임(파일 첫 줄 주석) | exports: 심볼…`. **grep으로만 사용**(전체 read 금지). 테스트 파일은 제외.
-> 파일 640개.
+> 파일 641개.
 
 ## apps/game
 - `apps/game/src/boot-flags.ts` — URL 플래그 보조 파서(boot.ts 400줄 제한으로 분리): 태양·군중·오디오. see docs/15-conventions.md §8 | exports: sunFlag, crowdFlag, audioFlagsOf
@@ -145,7 +145,7 @@
 - `packages/input/src/index.ts` — @sanpo/input 공개 엔트리(L2): 액션 맵(키보드/마우스; 게임패드는 M04-T03). api.ts 재수출 + create* 팩토리만. see docs/modules/input.md | exports: * from './api.ts', DEFAULT_BINDINGS, createInput
 - `packages/input/src/internal/action-map.ts` — 원시 입력 + 컨텍스트 바인딩 → 불변 ActionState 스냅샷(phase 0). see docs/09-traversal.md §4 | exports: EMPTY_STATE, snapshotActions
 - `packages/input/src/internal/default-bindings.ts` — 기본 바인딩(09 §4 표 — 키보드·마우스 + 게임패드 표준 매핑). 설정 재바인딩은 이 맵을 복사해 수정한다. | exports: PAD_LOOK_PX_PER_S, DEFAULT_BINDINGS, cloneBindings
-- `packages/input/src/internal/devices/gamepad.ts` — 게임패드 디바이스(Gamepad API — 이벤트 없이 프레임마다 폴링): 첫 연결 패드(표준 매핑 우선) → RawInput.pad. | exports: STICK_DEADZONE, PAD_PRESS, PadLike, deadzone, readPad, GamepadDevice, attachGamepad
+- `packages/input/src/internal/devices/gamepad.ts` — 게임패드 디바이스(Gamepad API — 패드가 보이면 프레임마다 폴링, 안 보이면 드물게): 첫 연결 패드(표준 매핑 우선) → RawInput.pad. | exports: STICK_DEADZONE, PAD_PRESS, PadLike, deadzone, readPad, GamepadDevice, PAD_IDLE_RECHECK, attachGamepad
 - `packages/input/src/internal/devices/keyboard.ts` — 키보드 디바이스: window keydown/keyup → RawInput. 텍스트 입력 포커스 중·창 포커스 상실 시 게임 입력 차단. see docs/modules/input.md | exports: isEditableTarget, attachKeyboard
 - `packages/input/src/internal/devices/mouse.ts` — 마우스 디바이스: 클릭 → Pointer Lock, 이동(잠금 중 또는 버튼 드래그 중)·버튼·휠 → RawInput. see docs/09-traversal.md §4 | exports: MouseDevice, attachMouse
 - `packages/input/src/internal/raw-input.ts` — 디바이스 원시 상태(프레임 사이 누적): 눌린 키·버튼, 이번 프레임 새 눌림, 마우스·휠 누적. 순수 함수로 갱신. see docs/09-traversal.md §4 | exports: PadRaw, PAD_AXES, PAD_BUTTONS, RawInput, createRawInput, keyDown, keyUp, buttonDown, buttonUp, mouseMove, wheel, releaseAll, endFrame
@@ -236,12 +236,12 @@
 - `packages/render/src/internal/post/lut.ts` — 3D LUT 그레이딩(07 §7, M03-T07 → M12-T03): 톤매핑·sRGB 뒤에 적용. 외부 .cube 대신 결정론 절차 LUT(라이선스 무관). | exports: LUT_SIZE, GradeParams, GRADE_DAY, GRADE_OVERCAST, GRADE_GOLDEN, GRADE_NIGHT, grade, GradeMood, gradeWeights, gradeParamsOf, gradeKey, createGradeLut, createGradeUpdater
 - `packages/render/src/internal/post/output.ts` — 후처리 출력 단(07 §7): 출력 변환(AgX·sRGB, renderOutput) → 3D LUT → Sharpen, 포토 DOF 출력 교체(M10 잔여 — pipeline.ts에서 분리). | exports: outputSwitch
 - `packages/render/src/internal/post/photo.ts` — 포토 모드 렌더(M10-T05, 07 §7): 노출 보정(EV — 유니폼, 재컴파일 없음)·피사계 심도(DepthOfFieldNode — 포토 모드에서만 후처리를 다시 짜서 넣는다, 평소 비용 0)·고해상도 캡처(픽셀 비율 × scale, 시간 누적이 수렴할 때까지 몇 프레임 → canvas.toBlob 같은 작업 안에서). | exports: exposureBiasU, dofFocusU, dofRangeU, dofBokehU, PhotoRenderState, applyDof, CaptureRequest, captureDpr
-- `packages/render/src/internal/post/pipeline.ts` — 후처리 파이프라인(07 §7, M03-T07 확정 순서): 씬 패스 MRT(output·normal+roughness·velocity·[diffuse+metalness]) | exports: PostPipeline, CompileTarget, createDirectRender, PostOverlays, createPostPipeline
+- `packages/render/src/internal/post/pipeline.ts` — 후처리 파이프라인(07 §7, M03-T07 확정 순서): 씬 패스 MRT(output·normal+roughness·velocity·[diffuse+metalness]) | exports: PostPipeline, withFrozenMatrices, CompileTarget, createDirectRender, PostOverlays, createPostPipeline
 - `packages/render/src/internal/post/weather-sky.ts` — 날씨 하늘(M09-T02 — ADR-0077): 공중원근 뒤 하늘 화소에 2D 구름층(고도 1.6 km 평면, 값 잡음 fbm 4옥타브, 바람에 흐름) + 비·안개 연무(거리 지수). | exports: WeatherSkyUniforms, createWeatherSkyUniforms, updateWeatherSky, urbanHazeOf, weatherSky, tslHash, cloudAlphaCpu
 - `packages/render/src/internal/props/blocks.ts` — 소품 블록·LOD 띠(M05-T03): 셀 소품을 64 m 블록으로 나눠 종류별 조각(셀 로컬 행렬·색)을 만들고, 블록 AABB 3D 거리로 LOD 띠(히스테리시스 2 m)를 정한다. | exports: FAR_M, DEFAULT_FAR_M, TypeSlice, Block, blocksOf, distanceTo, bandOf
 - `packages/render/src/internal/props/geo.ts` — 소품 절차 모델 조립기(M05-T03): 상자·원기둥(축 x/y/z)·삼각 기둥 → 정점색 BufferGeometry(위치·법선 f32, 색 f32 선형). | exports: PartBuilder
 - `packages/render/src/internal/props/models.ts` — 소품 절차 모델(M05-T03, 자체 제작 — 로고·상표·실존 상호 없음): PROP_TYPE별 LOD 0–2 기하. 원점 = 바닥 중심, 로컬 +Z = 정면. | exports: PropLod, PROP_TYPE_IDS, buildPropGeometry, buildMergedPropGeometry
-- `packages/render/src/internal/props/pools.ts` — 소품 인스턴싱(M05-T03): 전역 풀 = LOD마다 InstancedMesh 1개(전 종류 합친 기하, 인스턴스 `_itype`) — 드로우콜 ≤ 3(수락 ≤ 종류 × 3). | exports: PROP_POOL_CAPACITY, PropFieldStats, PropField, mergeUpdateRange, createPropField
+- `packages/render/src/internal/props/pools.ts` — 소품 인스턴싱(M05-T03): 전역 풀 = LOD마다 InstancedMesh 1개(전 종류 합친 기하, 인스턴스 `_itype`) — 드로우콜 ≤ 3(수락 ≤ 종류 × 3). | exports: PROP_POOL_CAPACITY, PropFieldStats, PropField, mergeUpdateRange, LOD_STEP_M, createPropField
 - `packages/render/src/internal/quality.ts` — 품질 티어·동적 해상도(07 §9, M03-T08): 초기 티어 = detect-gpu(벤치마크 JSON 자체 호스팅 — 외부 CDN·CSP 없이) → 적용 후 60프레임 측정해 | exports: QualityDeps, QualityStats, QualityManager, tierFromDetect, createQualityManager
 - `packages/render/src/internal/renderer/backend-caps.ts` — 초기화 전 백엔드·깊이 기능 예측: WebGPU 어댑터 유무, WebGL2 EXT_clip_control(reversed-Z 필요조건). see docs/07-rendering.md §1, ADR-0006 | exports: BackendProbe, isSoftwareRenderer, probeWebgl2, probeBackend
 - `packages/render/src/internal/renderer/compile-scope.ts` — 선컴파일 대상 맞추기(ADR-0086): 후처리 경로에서 머티리얼은 씬 패스(렌더 타깃 + MRT, 속도 = TAAU의 지터 없는 투영)로만 그려진다. | exports: CompileScope, routeCompileToScenePass
@@ -260,6 +260,7 @@
 - `packages/render/src/internal/scene/release.ts` — 장면에서 영구히 빼는 오브젝트의 렌더러 캐시 해제(M11-T02 누수 수정): three r186 RenderObject는 메시(Object3D)·머티리얼의 'dispose' 이벤트로만 | exports: releaseRenderObjects
 - `packages/render/src/internal/scene/render-view.ts` — 렌더 시점 상태: WF 카메라(float64) 보관, 원점 재설정 판정·실행(origin/rebased), three 카메라에 렌더 좌표 대입. see docs/07-rendering.md §2 | exports: RenderView, createRenderView
 - `packages/render/src/internal/scene/scene-graph.ts` — 씬 그래프 골격: scene → worldRoot(원점 고정) → 레이어 루트, skyRoot(카메라 상대). see docs/07-rendering.md §2 | exports: LayerRoot, SLOT_ROOT, SceneGraph, createSceneGraph
+- `packages/render/src/internal/scene/stable-prefix.ts` — 인스턴스 풀 부분 재작성(2026-12-08, ADR-0117): 풀 내용은 조각(블록 × 종류) 순서가 고정이라(셀 적재 순서 — Map 삽입 순), | exports: WrittenPool, stablePartPrefix, mergeUpdateRange
 - `packages/render/src/internal/service.ts` — createRender: 컨텍스트(초기화·씬·머티리얼·시점·셀) → 프레임 시스템(renderPrep 70 / render 80) → RenderService 외관. see docs/modules/render.md, docs/07-rendering.md §1–3 | exports: RENDER_PHASE, RENDER_PREP_PHASE, createRender
 - `packages/render/src/internal/signs/atlas.ts` — 간판 아틀라스 공용 노드(M05-T06): 간판 인스턴스(signs/material)와 파사드 1층 간판 띠(facade/retail)가 같은 텍스처를 쓴다. | exports: SIGN_BRANDS, signAtlasNode, signReady, setSignAtlas, signFace, signBg
 - `packages/render/src/internal/signs/field.ts` — 간판 필드(M05-T06): 셀 props.inst 중 간판 종류(돌출·입간판·옥상) → 종류별 풀 1개(Mesh + InstancedBufferGeometry, 셰이더 배치 — 나무와 같은 이유, ADR-0052). | exports: SIGN_TYPES, SignStats, SignField, signHash, signVariant, createSignField
@@ -276,7 +277,7 @@
 - `packages/render/src/internal/trains/stations.ts` — 승강장·홈도어 그리기(M07-T04, ADR-0073): sim 배치(WF) → 열차 머티리얼(`train`) 재사용 — 파이프라인 추가 없음. | exports: stationGeometry, gateGeometry, StationsField, createStationsField
 - `packages/render/src/internal/trees/assets.ts` — 나무 에셋 적재(M05-T04): 파이프라인 `trees` 산출(trees.json·trees.glb·leaves.png·impostor-color.png) → 수종·LOD·부분별 float 기하 + 텍스처. | exports: TreeManifest, TreeAssets, loadTreeAssets
 - `packages/render/src/internal/trees/blocks.ts` — 나무 블록·LOD 띠(M05-T04): 셀 trees.inst → 64 m 블록·수종별 조각(셀 로컬 `_ipos` = x, y, z, yaw · `_iext` = 높이, 씨앗, 수종, 0), | exports: TREE_EDGES_BY_SPECIES, TREE_EDGES, TREE_SPECIES_IDS, TreeSlice, TreeBlock, treeBlocksOf, treeDistanceTo, treeBandOf
-- `packages/render/src/internal/trees/field.ts` — 나무 필드(M05-T04): 셀 추가·제거·카메라 → 블록 LOD 띠(blocks.ts) → 풀 채우기(pools.ts). 풀 = 수종 × LOD0/1 × {수피, 잎} + 임포스터 1개(전 수종). | exports: TREE_POOL_CAPACITY, TreeFieldStats, TreeMaterials, TreeField, createTreeField
+- `packages/render/src/internal/trees/field.ts` — 나무 필드(M05-T04): 셀 추가·제거·카메라 → 블록 LOD 띠(blocks.ts) → 풀 채우기(pools.ts). 풀 = 수종 × LOD0/1 × {수피, 잎} + 임포스터 1개(전 수종). | exports: TREE_POOL_CAPACITY, TreeFieldStats, TreeMaterials, TreeField, LOD_STEP_M, createTreeField
 - `packages/render/src/internal/trees/load.ts` — 나무 에셋 적재·연결(M05-T04): 에셋 → 유니폼(수종 임포스터 반지름) → 머티리얼 3종 → 필드 attach → 풀마다 1개로 선컴파일(첫 등장 끊김 방지). | exports: loadTreesInto, setTreeWind
 - `packages/render/src/internal/trees/materials.ts` — 나무 머티리얼(M05-T04, 07 §4 M_FOLIAGE·M_IMPOSTOR): 인스턴싱은 InstancedMesh 대신 InstancedBufferGeometry 속성 `_ipos`(x, y, z 렌더 좌표, yaw)· | exports: TreeUniforms, createTreeUniforms, createBarkMaterial, FoliageLighting, createLeafMaterial, ImpostorLayout, createImpostorMaterial
 - `packages/render/src/internal/trees/pools.ts` — 나무 풀(M05-T04): Mesh + InstancedBufferGeometry(InstancedMesh 아님 — three r186은 InstancedMesh마다 노드 빌드를 따로 해서, 같은 머티리얼·속성 배치의 | exports: TreePool, impostorQuad, makeTreePool, writeTreePool

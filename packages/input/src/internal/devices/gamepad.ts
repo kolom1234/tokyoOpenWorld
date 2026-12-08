@@ -1,4 +1,4 @@
-// 게임패드 디바이스(Gamepad API — 이벤트 없이 프레임마다 폴링): 첫 연결 패드(표준 매핑 우선) → RawInput.pad.
+// 게임패드 디바이스(Gamepad API — 패드가 보이면 프레임마다 폴링, 안 보이면 드물게): 첫 연결 패드(표준 매핑 우선) → RawInput.pad.
 // 스틱 = 원형 데드존 0.15 뒤 0…1로 다시 늘림, 버튼 = 값(트리거 아날로그), 새 눌림(> 0.5) = hit. see docs/09-traversal.md §4
 import type { RawInput } from '../raw-input.ts';
 
@@ -52,10 +52,28 @@ export interface GamepadDevice {
   poll(raw: RawInput): void;
 }
 
+/** 패드가 안 보일 때 다시 확인하는 간격(폴 횟수 ≈ 프레임). */
+export const PAD_IDLE_RECHECK = 60;
+
+/**
+ * 폴링은 패드가 보일 때만 매 프레임(2026-12-08): Chrome `getGamepads()`는 호출마다 ≈ 0.8 ms(상공 비행 프로파일)라 패드 없는
+ * 대부분의 플레이에서 순수 낭비였다. 패드는 문서에서 버튼을 누른 뒤에야 보이고 그때 `gamepadconnected`가 온다 → 그 이벤트로 즉시 재개,
+ * 놓친 경우를 위해 안 보일 때도 `PAD_IDLE_RECHECK`번에 한 번은 확인한다.
+ */
 export function attachGamepad(win: Window): GamepadDevice {
   const nav = win.navigator as Navigator & { getGamepads?: () => (Gamepad | null)[] };
+  let seen = true;
+  let idle = 0;
+  win.addEventListener?.('gamepadconnected', () => {
+    seen = true;
+  });
   return {
     poll(raw) {
+      if (!seen && ++idle < PAD_IDLE_RECHECK) {
+        readPad(raw, undefined);
+        return;
+      }
+      idle = 0;
       let pads: (Gamepad | null)[] = [];
       try {
         // 권한 정책(gamepad)으로 막힌 문서에서는 예외 → 패드 없음.
@@ -64,6 +82,7 @@ export function attachGamepad(win: Window): GamepadDevice {
         pads = [];
       }
       const live = pads.filter((g): g is Gamepad => g?.connected === true);
+      seen = live.length > 0;
       readPad(raw, live.find((g) => g.mapping === 'standard') ?? live[0]);
     },
   };
