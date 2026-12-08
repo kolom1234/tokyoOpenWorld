@@ -1,10 +1,10 @@
 # PROGRESS
-Updated: 2026-12-08 (수관 색·자기 그늘·수관 아래 지면 그늘(ADR-0118, 브랜치 `claude/m12-canopy-color`). production = 코드 8a8a1ec + 월드 `20261201-86b5612-8d96b9f4`)
+Updated: 2026-12-09 (M12-T14 수관 색·자기 그늘 production ✅ — Deploy b644b4e(PR #96), Claude가 staging 확인 뒤 승인. production = 코드 b644b4e + 월드 `20261201-86b5612-8d96b9f4`)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: M12-T14 수관 색·자기 그늘(ADR-0118) — 브랜치 `claude/m12-canopy-color`(기록 브랜치 `claude/records-2026-12-08` 위)
+## Current Task: 없음(다음 후보 고르기) — M12-T14 수관 색·자기 그늘 ✅ production(2026-12-08, PR #96, ADR-0118)
 - Done: 잎 화소 측정(메이지 大鳥居 p10/p50 95–102/111–124 → 실사 그늘 잎 30–50) → 잎 반사율 × 1.0·투과 10 %·수관 중심·아래 자기 그늘(× 0.35–0.7), 임포스터 아래·가장자리 그늘, 수관 아래 지면 그늘(`materials/canopy.ts` 덮임 격자 8 m·4 km 창 → L0·HLOD 지면 × mix(1, 0.5), 한 호출 1 ms·최소 간격 1 s로 나눠 칠함 — 한 번에 7만 그루 8–25 ms, 밉맵 — 없으면 비행 GPU +1 ms). 결과 메이지 (62,90,36)·p10/p50 48/76, 상공 숲 휘도 136 → 117(잔디밭과 숲 바닥 구별). 단위 테스트 canopy 3개. 성능 A/B(비행 3쌍) p50 +0.26 ms(잡음 범위), 25 ms 넘는 프레임 +3 %p 안팎.
-- Next step (정확히 한 걸음): M12-T14 PR(기록 브랜치 `claude/records-2026-12-08` 포함) → CI → 병합 → staging 확인 → production 승인(Claude 위임). 성능 비교는 같은 세션 A/B로만(tests/golden/README §성능). 로컬 Playwright 스크립트는 `fakePointerLock`.
+- Next step (정확히 한 걸음): 다음 후보 고르기 — 렌더 CPU 2차(셀 슬롯 병합 — ADR-0100) 또는 공원 나무 밀도(월드 재빌드·게시 — 사용자 승인). 기록 브랜치 `claude/records-2026-12-09`(PR #96 배포 기록)는 다음 기능 PR에 실어 보낸다(기록만 PR 금지). 성능 비교는 같은 세션 A/B로만. 로컬 Playwright 스크립트는 `fakePointerLock`.
   배포 승인(2026-12-07 사용자 위임): 코드 Deploy의 production 승인은 Claude가 headless staging 스모크(새 번들·부팅·이동·콘솔 오류 0·production보다 나쁘지 않음) 통과 뒤 `gh api …/pending_deployments`로 한다. 월드 게시·`current` 전환은 여전히 사용자 승인.
   월드 롤백 = `pnpm pipeline current --env prod --build-id 20261129-cf653e0-8d96b9f4`.
 - 남은 관찰: 트랜스코드 요청 2.0–2.7 ms(48회 중 5회, setReady +0.7–1.6 s) — 원인 확정이 필요하면 프리뷰·staging에서 CDP GC 추적(로컬은 재현 안 됨).
@@ -14,6 +14,7 @@ Updated: 2026-12-08 (수관 색·자기 그늘·수관 아래 지면 그늘(ADR-
 - ⚠️ 발견(2026-11-26): ① 원경 지형 미표시 → M12-T02에서 수정. ② ✅ M12-T08에서 수정 — 상공(300 m+)에서 군중 처음 채우기가 끝나지 않았다(`crowd-sim.ts` spawnCandidate `halfExtents.y = 150` — 플레이어 높이 기준) → 항공 골든뷰 ready 안 됨·원경 군중 0. ③ 골든 ready가 HLOD 도착 전에 나는 경우가 있다(aerial-shinjuku-400m 1회 원경 0).
 
 ## Recently Completed
+- M12-T14 production(2026-12-08, Deploy b644b4e — Claude 승인, 잡 15:55 UTC): staging·production 걷기 1.9 m·C 자유 비행 23.8–24.3 m·구역 밖 17.9–18.2 m, 콘솔 오류 0, 골든 요요기 상공·메이지 잎 화소 로컬과 같음(docs/13 §8).
 - 렌더 CPU 1차·성능 재측정 production(2026-12-08, Deploy 8a8a1ec — Claude 승인 14:30 UTC, 잡 14:34): #94 Deploy는 #95에 밀려 취소. 스모크 staging·production 걷기 1.9–2.1 m·C 자유 비행 24.5–24.9 m·구역 밖 17.7–17.9 m, 콘솔 오류 0(docs/13 §8).
 - 렌더 CPU 1차(2026-12-08, 브랜치 `claude/render-cpu-2026-12-08`, ADR-0117): 행렬 1회·패드 폴링·LOD 간격·풀 부분 재작성 — 주행 중 1.1–1.25 s 멈춤 제거, 소품·나무 풀 업로드 ≈ 절반(비행 2 MiB 294 → 125 KiB/프레임). 알파 테스트 노드화는 비행 p95 악화로 되돌림(원인 가르기 기록). 골든 4뷰·e2e 19/19.
 - 성능 재측정(2026-12-08, 브랜치 `claude/perf-2026-12-08`): T09–T13 전후 같은 세션 A/B 3회 = 회귀 없음(p50 차 −1.2/−0.4/+1.4 ms, 퍼짐 최대 11 ms). 날짜 사이 값 차이(비행 15.5 → 20–29 ms)는 기계 상태 — docs/14 §2에 "코드 판정은 같은 세션 A/B" 규칙, tests/golden/README에 방법(worktree + data/build 정션 + port 5200 — 정션 먼저 끊기). perf.spec 포토 DOF 테스트를 부팅 뒤로(첫 켜기 흔들림으로 실패해도 부팅 측정 유지). 배포 기록 브랜치 `claude/records-2026-12-07b`(PR #93) 같이 실음.
