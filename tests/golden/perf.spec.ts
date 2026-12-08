@@ -174,7 +174,37 @@ test('perf ③ fly over Shinjuku (freecam, W→S→E)', async ({ page }) => {
   expect(runs.at(-1)?.intervals.length).toBeGreaterThan(100);
 });
 
-/** M10 잔여: 포토 DOF 켜고 끌 때 가장 긴 프레임(전 4.8 s — 출력 노드 교체 후). */
+test('perf boot: first display and transfer (fresh context)', async ({ browser }) => {
+  const ctx = await browser.newContext();
+  await ctx.addInitScript(fakePointerLock);
+  const page = await ctx.newPage();
+  let bytes = 0;
+  const pending: Promise<void>[] = [];
+  const log: string[] = [];
+  const t0 = Date.now();
+  page.on('console', (m) => {
+    if (/precompile|staged cells/.test(m.text()))
+      log.push(`${((Date.now() - t0) / 1000).toFixed(2)} ${m.text().replace('[render] ', '')}`);
+  });
+  page.on('requestfinished', (r) =>
+    pending.push(
+      r.sizes().then((s) => {
+        bytes += s.responseBodySize + s.responseHeadersSize;
+      }),
+    ),
+  );
+  await page.goto(`/?${WORLD.replace(/&$/, '')}`);
+  await expect(page.locator('#app')).toHaveAttribute('data-rendered-cells', /[1-9]/, { timeout: 120_000 });
+  const firstDisplayS = (Date.now() - t0) / 1000;
+  await Promise.all(pending);
+  boot = { firstDisplayS, transferMB: bytes / 1e6, log };
+  await ctx.close();
+});
+
+/**
+ * M10 잔여: 포토 DOF 켜고 끌 때 가장 긴 프레임(전 4.8 s — 출력 노드 교체 후). 맨 끝에 둔다: 첫 켜기는 셰이더 컴파일(CPU·발열)이라
+ * 같은 코드도 2.7–6.2 s로 흔들리고(2026-12-08), serial 모드에서 실패하면 뒤 테스트(부팅)가 건너뛰어진다.
+ */
 test('perf photo: DOF toggle hitch', async ({ page }) => {
   await open(page, 'shibuya-scramble');
   const hitch = await page.evaluate(async () => {
@@ -212,31 +242,4 @@ test('perf photo: DOF toggle hitch', async ({ page }) => {
   process.stdout.write(`[perf] photo DOF hitch ${JSON.stringify(hitch)}
 `);
   expect(hitch.firstOn).toBeLessThan(4800);
-});
-
-test('perf boot: first display and transfer (fresh context)', async ({ browser }) => {
-  const ctx = await browser.newContext();
-  await ctx.addInitScript(fakePointerLock);
-  const page = await ctx.newPage();
-  let bytes = 0;
-  const pending: Promise<void>[] = [];
-  const log: string[] = [];
-  const t0 = Date.now();
-  page.on('console', (m) => {
-    if (/precompile|staged cells/.test(m.text()))
-      log.push(`${((Date.now() - t0) / 1000).toFixed(2)} ${m.text().replace('[render] ', '')}`);
-  });
-  page.on('requestfinished', (r) =>
-    pending.push(
-      r.sizes().then((s) => {
-        bytes += s.responseBodySize + s.responseHeadersSize;
-      }),
-    ),
-  );
-  await page.goto(`/?${WORLD.replace(/&$/, '')}`);
-  await expect(page.locator('#app')).toHaveAttribute('data-rendered-cells', /[1-9]/, { timeout: 120_000 });
-  const firstDisplayS = (Date.now() - t0) / 1000;
-  await Promise.all(pending);
-  boot = { firstDisplayS, transferMB: bytes / 1e6, log };
-  await ctx.close();
 });
