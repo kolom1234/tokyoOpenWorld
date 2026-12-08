@@ -4,6 +4,7 @@
 // see docs/06-world-streaming.md §5, docs/05-tile-format.md §4(hlod.mesh), ADR-0024
 import { abs, attribute, dot, max, positionLocal, step, uniform, vec4 } from 'three/tsl';
 import { type Material, MeshStandardNodeMaterial, type Object3D, Vector4 } from 'three/webgpu';
+import { canopyShade } from './canopy.ts';
 import { hlodFacade } from './hlod-facade.ts';
 import { landcoverNodes } from './landcover.ts';
 import type { MaterialLibrary } from './library.ts';
@@ -45,7 +46,7 @@ export function createHlodMaterial(
   } else if (name === 'terrain_ground' && lib) {
     // 원경 지면 분류(M12-T04): 토지피복 텍스처 → 레이어 평균색·물 거칠기.
     const t = landcoverNodes(lib);
-    m.colorNode = t.color;
+    m.colorNode = t.color.mul(canopyShade()); // 수관 아래 그늘(ADR-0118) — L1 원경 나무(ADR-0112) 아래도
     m.roughnessNode = t.roughness;
   }
   m.name = fading ? `hlod:${name}:fade` : `hlod:${name}`;

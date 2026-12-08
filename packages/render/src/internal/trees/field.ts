@@ -3,6 +3,7 @@
 import { type CellKey, packCellKey, unpackCellKey, type Vec3d } from '@sanpo/core';
 import type { TreeBatch } from '@sanpo/tile-format';
 import { Group, type Material } from 'three/webgpu';
+import type { CanopySlice } from '../materials/canopy.ts';
 import { stablePartPrefix, type WrittenPool } from '../scene/stable-prefix.ts';
 import type { TreeAssets } from './assets.ts';
 import {
@@ -46,6 +47,10 @@ export interface TreeField {
   update(cameraWF: Readonly<Vec3d>, renderOriginWF: Readonly<Vec3d>, force: boolean): boolean;
   /** 선컴파일: 풀마다 인스턴스 1개 → 복원 함수(에셋 attach 뒤에만 의미). */
   primeForCompile(): () => void;
+  /** 셀이 들고 날 때마다 바뀐다(수관 그늘 ADR-0118이 다시 칠할 때를 안다). */
+  readonly version: number;
+  /** 그리는 나무(L0 + 그 자리 L0 없는 L1)의 조각(블록 원점 WF + 블록 상대 속성) — 수관 그늘이 프레임에 나눠 읽는다. */
+  canopySlices(): Iterable<CanopySlice>;
   stats(): TreeFieldStats;
   dispose(): void;
 }
@@ -65,6 +70,7 @@ class TreeFieldImpl implements TreeField {
   /** 풀별 마지막으로 쓴 조각 순서(부분 재작성). */
   private readonly written = new Map<string, WrittenPool<TreeSlice>>();
   private lastCam: Vec3d | undefined;
+  version = 0;
 
   constructor() {
     this.root.name = 'trees';
@@ -140,6 +146,7 @@ class TreeFieldImpl implements TreeField {
         b.l0 = { ix: Math.floor(cx / 256), iz: Math.floor(cz / 256) };
       }
     this.cells.set(key, blocks);
+    this.version++;
     if (level === 0) this.touchFar(key);
     this.lastCam = undefined;
   }
@@ -148,6 +155,7 @@ class TreeFieldImpl implements TreeField {
     const blocks = this.cells.get(key);
     if (!blocks) return;
     this.cells.delete(key);
+    this.version++;
     for (const b of blocks) for (const [sp, s] of b.species) if (s.band >= 0) this.dirty.add(keyOf(sp, s.band));
     if (unpackCellKey(key).level === 0) this.touchFar(key);
   }
@@ -186,6 +194,11 @@ class TreeFieldImpl implements TreeField {
       for (const p of primed) for (const g of p.geos) g.instanceCount = 0;
       for (const k of this.pools.keys()) this.dirty.add(k);
     };
+  }
+
+  *canopySlices(): Generator<CanopySlice> {
+    for (const b of this.active())
+      for (const s of b.species.values()) yield { ox: b.origin.x, oz: b.origin.z, n: s.n, ipos: s.ipos, iext: s.iext };
   }
 
   stats(): TreeFieldStats {
