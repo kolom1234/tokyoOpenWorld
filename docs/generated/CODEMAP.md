@@ -3,7 +3,7 @@
 <!-- 자동 생성 파일 — `pnpm codemap`(tools/codemap)으로만 갱신한다. 직접 편집 금지. see docs/16-context-protocol.md §5 -->
 
 > 형식: `경로 — 책임(파일 첫 줄 주석) | exports: 심볼…`. **grep으로만 사용**(전체 read 금지). 테스트 파일은 제외.
-> 파일 641개.
+> 파일 642개.
 
 ## apps/game
 - `apps/game/src/boot-flags.ts` — URL 플래그 보조 파서(boot.ts 400줄 제한으로 분리): 태양·군중·오디오. see docs/15-conventions.md §8 | exports: sunFlag, crowdFlag, audioFlagsOf
@@ -203,6 +203,7 @@
 - `packages/render/src/internal/lighting/schedule.ts` — 야간 점등 일정(M09-T03 — ADR-0078, 07 §5-5): 시각(JST)·요일 유형 → 파사드 클래스별 창 점등 비율, lights.bin 일정 → 켜짐 비율, 태양 고도 → 밤 정도. | exports: DayKind, hourJst, windowLitFractions, nightOf, scheduleOn, kelvinRgb
 - `packages/render/src/internal/lighting/shadows.ts` — 태양 그림자(07 §6·§9): 대기 라이트(DirectionalLight)에 CSM(takram `CascadedShadowMapsNode` ⊃ three CSMShadowNode), 캐스케이드 경계 페이드. | exports: ShadowSettings, SHADOW_TIERS, ALT_FAR_CAP_M, shadowFarFor, STATIC_REFRESH_FRAMES, ShadowFrame, SunShadows, cascadeDue, enableSunShadows
 - `packages/render/src/internal/lighting/sun.ts` — 태양 방향 규약(WF: +X 동, +Y 위, −Z 도북) + 기본값. 방향은 계산하지 않고 sim(EnvironmentState.sunDirWF)에서 받는다 — 연결 전 기본 방향만 여기. | exports: DEFAULT_SUN_DIR_WF, DEFAULT_MOON_DIR_WF, sunDirFromAzEl
+- `packages/render/src/internal/materials/canopy.ts` — 수관 아래 지면 그늘(2026-12-08, ADR-0118): 나무 수관 덮임 비율(8 m 격자, 카메라 주변 4 km 창) → L0·HLOD 지면 알베도 × mix(1, CANOPY_FLOOR, 덮임). | exports: CANOPY_STEP_M, CANOPY_SIZE, CANOPY_FLOOR, CROWN_FILL, canopyShade, Crown, splatCanopy, CanopySlice, CanopySource, CanopyLayer, createCanopyLayer
 - `packages/render/src/internal/materials/decal.ts` — M_DECAL(07 §4, M05-T02): 노면 표시 — 정점 `_PAINT`(0 흰·1 황) 색, 도료 마모 = 노이즈 알파 테스트(벗겨진 곳은 버려 아스팔트가 보임), | exports: createDecalMaterial
 - `packages/render/src/internal/materials/facade/balcony.ts` — 절차 파사드 ⑥ 맨션 발코니(07 §5-7, M05-T07): 맨션 클래스 2층 이상 층마다 — 앞 난간판(층 바닥 0.12–1.1 m, 건물마다 유리풍 또는 콘크리트 판), | exports: LAUNDRY_P, FUTON_P, BalconySample, facadeBalcony, balconyLife
 - `packages/render/src/internal/materials/facade/details.ts` — 절차 파사드 ⑤ 디테일(07 §5-8): 층간 줄눈(슬래브 띠), 빗물 얼룩(상단→하단 그라디언트 × 가로 저주파 노이즈), 지면 AO, 모서리 AO, 옥상 두겁 띠. | exports: FacadeDetails, facadeDetails

@@ -16,6 +16,7 @@ import {
   floor,
   hash,
   int,
+  length,
   max,
   mix,
   normalize,
@@ -25,6 +26,7 @@ import {
   positionPrevious,
   select,
   sin,
+  smoothstep,
   sqrt,
   step,
   texture,
@@ -59,6 +61,8 @@ export interface TreeUniforms {
   wind: UniformNode<'vec3', Vector3>;
   /** 수종별 임포스터 틀 반지름(정규화 높이 1 기준). */
   radius: ReturnType<typeof uniformArray<'float'>>;
+  /** 같은 값(CPU — 수관 그늘 ADR-0118의 수관 반지름). */
+  readonly radii: readonly number[];
   setSeason(dayOfYear: number): void;
 }
 
@@ -75,6 +79,7 @@ export function createTreeUniforms(radius: readonly number[]): TreeUniforms {
     season,
     wind,
     radius: r,
+    radii: [...radius],
     setSeason(day) {
       if (day === last) return;
       last = day;
@@ -130,8 +135,32 @@ function placeNode(u: TreeUniforms, flutter: boolean) {
 
 const leafRow = (u: TreeUniforms) => vec4(u.season.element(int(iext.z)));
 const tintOf = () => iext.y.mul(0.3).add(0.85);
-/** 잎 자체발광 비율(투과광 근사) — 밤에는 투과할 햇빛이 없다(M09-T03: 밤 정도로 줄인다 — 줄이지 않으면 밤 가로수가 연두색으로 빛난다). */
-const LEAF_TRANSLUCENCY = 0.22;
+/**
+ * 잎 자체발광 비율(투과광 근사) — 밤에는 투과할 햇빛이 없다(M09-T03: 밤 정도로 줄인다 — 줄이지 않으면 밤 가로수가 연두색으로 빛난다).
+ * 0.22 → 0.10(2026-12-08, 수관 색): 그늘 잎까지 밝혀 숲이 옅은 연두로 보였다(메이지 신궁 잎 화소 휘도 p10 95–102 — 실사 그늘 잎 ≈ 30–50).
+ */
+const LEAF_TRANSLUCENCY = 0.1;
+/** 잎 반사율 배율(상세·간략 LOD). 1.25 → 1.0(2026-12-08): 잎 녹색 반사율이 실측(단일 잎 ≈ 0.12–0.15, 수관 ≈ 0.08)보다 높았다. */
+const LEAF_GAIN = 1.0;
+/** 임포스터 잎 배율 — 굽기 명암(잎 ≈ 0.6 × 앞뒤 0.55–1)을 상세 LOD 밝기에 맞춘다. 1.6 → 1.3(LEAF_GAIN과 같은 비율). */
+const IMPOSTOR_LEAF_GAIN = 1.3;
+/** 수관 중심 높이(정규화 높이 1) — 자기 그늘 기준. */
+const CROWN_CENTER_Y = 0.62;
+
+/**
+ * 수관 자기 그늘(2026-12-08): 잎이 수관 중심에 가까울수록·아래쪽일수록 다른 잎이 해와 하늘을 가린다 → 반사율을 0.35까지 낮춘다.
+ * 그림자 맵은 수관 안 잎끼리의 가림을 거의 못 잡고(해상도·바이어스), 간접광(하늘)은 가림이 없다. 정점에서 계산해 varying으로.
+ */
+function crownShade(u: TreeUniforms) {
+  const R = float(u.radius.element(int(iext.z)));
+  const p = positionGeometry;
+  const d = vec2(length(vec2(p.x, p.z)).div(R), p.y.sub(CROWN_CENTER_Y).div(1 - CROWN_CENTER_Y));
+  const outer = clamp(length(d), 0, 1);
+  const lower = smoothstep(0.25, 0.85, p.y);
+  return mix(float(0.35), float(1), outer.pow(0.8))
+    .mul(mix(float(0.7), float(1), lower))
+    .toVarying('v_crownShade');
+}
 const translucency = () => float(1).sub(nightU.mul(0.97)).mul(LEAF_TRANSLUCENCY);
 
 export function createBarkMaterial(u: TreeUniforms): Material {
@@ -167,8 +196,7 @@ export function createLeafMaterial(u: TreeUniforms, leaves: Texture, l: FoliageL
   const patch = hash(dot(floor(positionGeometry.mul(5)), vec3(1, 57, 113)).add(iext.y.mul(97))).toVarying(
     'v_leafPatch',
   );
-  // 잎은 투과광·하늘빛을 받아 밝다 → 1.25배(실사 가로수 대비 맞춤).
-  const leafColor = tex.rgb.mul(row.xyz).mul(tintOf()).mul(1.25);
+  const leafColor = tex.rgb.mul(row.xyz).mul(tintOf()).mul(LEAF_GAIN).mul(crownShade(u));
   m.colorNode = leafColor;
   // 투과광·수관 안 산란 근사: 잎 색의 일부를 자체발광(그늘·뒷면 잎이 검게 죽지 않게 — 실제 GPU 확인).
   emissiveOf(m).emissiveNode = leafColor.mul(translucency());
@@ -255,8 +283,13 @@ export function createImpostorMaterial(
   const smp = texture(atlas, vec2(X, float(1).sub(Y)));
   const row = leafRow(u);
   const patch = hash(dot(floor(local.mul(10)), vec2(1, 57)).add(iext.y.mul(97)));
-  // 굽기 명암(수피 ≈ 0.4, 잎 ≈ 0.6)을 상세 LOD 밝기에 맞춘다 — 수피는 ×1.5(하늘 간접광과 함께 상세 LOD 줄기 밝기), 잎은 ×1.6.
-  const impColor = mix(barkOf().mul(smp.r.mul(1.5)), row.xyz.mul(smp.r.mul(1.6)), smp.g).mul(tintOf());
+  // 굽기 명암(수피 ≈ 0.4, 잎 ≈ 0.6)을 상세 LOD 밝기에 맞춘다 — 수피는 ×1.5(하늘 간접광과 함께 상세 LOD 줄기 밝기), 잎은 IMPOSTOR_LEAF_GAIN.
+  // 자기 그늘(상세 LOD와 같은 쪽): 수관 아래 절반(카드 아래 0.75 → 위 1) + 가장자리(카드 반경 r² — 위에서 보면 수관 꼭대기가 가운데, 옆면이 가장자리).
+  const lowerShade = mix(float(0.75), float(1), clamp(local.y.mul(2).sub(0.5), 0, 1));
+  const qc = local.mul(2).sub(1);
+  const rimShade = mix(float(1), float(0.6), clamp(dot(qc, qc), 0, 1));
+  const impLeaf = row.xyz.mul(smp.r.mul(IMPOSTOR_LEAF_GAIN)).mul(lowerShade).mul(rimShade);
+  const impColor = mix(barkOf().mul(smp.r.mul(1.5)), impLeaf, smp.g).mul(tintOf());
   m.colorNode = impColor;
   emissiveOf(m).emissiveNode = impColor.mul(smp.g).mul(translucency());
   m.opacityNode = smp.a.mul(mix(float(1), step(patch, row.w), smp.g));

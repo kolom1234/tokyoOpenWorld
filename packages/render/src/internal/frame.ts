@@ -68,6 +68,8 @@ function syncProps(ctx: RenderContext, rebased: boolean): boolean {
   const vehicles = cars || trains || ctx.players.count > 0;
   ctx.farCrowd.update(camera, o, performance.now() / 1000);
   ctx.roofs.update(scratchCam); // 지붕 사진 지도 층 배정·설치(M12-T11) — 그림자·인스턴스와 무관
+  // 수관 아래 지면 그늘(ADR-0118): 나무 에셋이 붙은 뒤에만(그 전엔 나무 없이 땅만 어두워진다).
+  if (ctx.treeUniforms) ctx.canopy.update(scratchCam.x, scratchCam.z, ctx.treeUniforms.radii);
   return ctx.trees.update(scratchCam, o, rebased) || props || signs || attach || crowd || vehicles;
 }
 

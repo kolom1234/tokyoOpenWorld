@@ -19,6 +19,7 @@ import {
 import { type Material, MeshStandardNodeMaterial, type Node as TslNode } from 'three/webgpu';
 import type { EnvUniforms } from '../weather/wetness.ts';
 import { applyWetness } from '../weather/wetness.ts';
+import { canopyShade } from './canopy.ts';
 import { MATERIAL_GROUPS, type MaterialGroup, type MaterialLibrary } from './library.ts';
 import { type NoiseBank, noiseBank } from './noise.ts';
 import { asphaltVariation, macroTint, NO_VARIATION, pavingVariation, type Variation } from './road.ts';
@@ -195,7 +196,7 @@ export function createTerrainMaterial(lib: MaterialLibrary, env: EnvUniforms, op
     },
     env.wetness,
   );
-  m.colorNode = wet.albedo;
+  m.colorNode = wet.albedo.mul(canopyShade()); // 수관 아래 그늘(ADR-0118)
   m.roughnessNode = wet.roughness;
   m.metalnessNode = float(0);
   m.aoNode = mix(pOrm.x, q.orm.x, top.s).mul(skyAo());

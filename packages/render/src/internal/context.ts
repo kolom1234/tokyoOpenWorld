@@ -15,6 +15,7 @@ import { attachEnvProbe, type EnvProbe } from './lighting/env-probe.ts';
 import { createNightLights, type NightLights } from './lighting/night-lights.ts';
 import { enableSunShadows, type SunShadows } from './lighting/shadows.ts';
 import { DEFAULT_MOON_DIR_WF, DEFAULT_SUN_DIR_WF } from './lighting/sun.ts';
+import { type CanopyLayer, createCanopyLayer } from './materials/canopy.ts';
 import { glassRoughness } from './materials/glass.ts';
 import { createMaterialLibrary, type MaterialLibrary } from './materials/library.ts';
 import { createPropMaterial } from './materials/prop.ts';
@@ -66,6 +67,8 @@ export interface RenderContext {
   readonly props: PropField;
   /** 나무(vegetation 루트, M05-T04) — 에셋은 loadTrees 뒤. 머티리얼은 적재 때 채운다(그림자 티어 재컴파일 대상). */
   readonly trees: TreeField;
+  /** 수관 아래 지면 그늘(ADR-0118) — 나무 셀 → 덮임 텍스처(지면 머티리얼이 샘플링). */
+  readonly canopy: CanopyLayer;
   readonly crowd: CrowdField;
   /** 원경 군중 스프라이트(tier C, M06-T04). */
   readonly farCrowd: FarCrowd;
@@ -178,6 +181,7 @@ function attachActors(graph: SceneGraph): {
   avatar: Avatar;
   props: PropField;
   trees: TreeField;
+  canopy: CanopyLayer;
   signs: SignField;
   attach: AttachField;
   crowd: CrowdField;
@@ -193,6 +197,7 @@ function attachActors(graph: SceneGraph): {
   graph.roots.prop.add(props.root);
   const trees = createTreeField();
   graph.roots.vegetation.add(trees.root);
+  const canopy = createCanopyLayer(trees);
   const signs = createSignField();
   graph.roots.prop.add(signs.root);
   const attach = createAttachField(createAttachMaterial());
@@ -208,7 +213,7 @@ function attachActors(graph: SceneGraph): {
   const trains = createTrainField();
   graph.roots.dynamic.add(trains.root);
   const vehicleUniforms = createVehicleUniforms();
-  return { avatar, props, trees, signs, attach, crowd, farCrowd, vehicles, players, trains, vehicleUniforms };
+  return { avatar, props, trees, canopy, signs, attach, crowd, farCrowd, vehicles, players, trains, vehicleUniforms };
 }
 
 /** 적재 뒤 붙는 머티리얼(그림자 티어 재컴파일 대상). */
