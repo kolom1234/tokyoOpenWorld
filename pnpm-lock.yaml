@@ -15,7 +15,7 @@ patchedDependencies:
     hash: 312da6fc4d9ba01d165d07e69a4b1f9a6e5dc3dd725892480415e5247ddb51a7
     path: patches/@takram__three-geospatial@0.9.1.patch
   three@0.186.1:
-    hash: 67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504
+    hash: 2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6
     path: patches/three@0.186.1.patch
 
 importers:
@@ -90,10 +90,10 @@ importers:
         version: 1.3.0
       stats-gl:
         specifier: 4.2.3
-        version: 4.2.3(three@0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504))
+        version: 4.2.3(three@0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6))
       three:
         specifier: 0.186.1
-        version: 0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504)
+        version: 0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6)
     devDependencies:
       '@types/three':
         specifier: 0.186.0
@@ -181,16 +181,16 @@ importers:
         version: link:../tile-format
       '@takram/three-atmosphere':
         specifier: 0.19.1
-        version: 0.19.1(patch_hash=15ee7f8f04df362123219be777ad813847aa1999de7b4e4805ecf34d8fb2d3f7)(@react-three/fiber@9.8.1(@types/react@19.3.0)(react@19.3.0)(three@0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504)))(postprocessing@6.39.5(three@0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504)))(react@19.3.0)(three@0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504))
+        version: 0.19.1(patch_hash=15ee7f8f04df362123219be777ad813847aa1999de7b4e4805ecf34d8fb2d3f7)(@react-three/fiber@9.8.1(@types/react@19.3.0)(react@19.3.0)(three@0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6)))(postprocessing@6.39.5(three@0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6)))(react@19.3.0)(three@0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6))
       '@takram/three-geospatial':
         specifier: 0.9.1
-        version: 0.9.1(patch_hash=312da6fc4d9ba01d165d07e69a4b1f9a6e5dc3dd725892480415e5247ddb51a7)(@react-three/fiber@9.8.1(@types/react@19.3.0)(react@19.3.0)(three@0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504)))(react@19.3.0)(three@0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504))
+        version: 0.9.1(patch_hash=312da6fc4d9ba01d165d07e69a4b1f9a6e5dc3dd725892480415e5247ddb51a7)(@react-three/fiber@9.8.1(@types/react@19.3.0)(react@19.3.0)(three@0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6)))(react@19.3.0)(three@0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6))
       meshoptimizer:
         specifier: 1.3.0
         version: 1.3.0
       three:
         specifier: 0.186.1
-        version: 0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504)
+        version: 0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6)
     devDependencies:
       '@types/three':
         specifier: 0.186.0
@@ -282,7 +282,7 @@ importers:
     dependencies:
       '@dgreenheck/ez-tree':
         specifier: 1.1.0
-        version: 1.1.0(three@0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504))
+        version: 1.1.0(three@0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6))
       '@gltf-transform/core':
         specifier: 4.5.1
         version: 4.5.1
@@ -321,7 +321,7 @@ importers:
         version: 6.0.0
       three:
         specifier: 0.186.1
-        version: 0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504)
+        version: 0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6)
     devDependencies:
       '@types/three':
         specifier: 0.186.0
@@ -1996,9 +1996,9 @@ snapshots:
     dependencies:
       '@jridgewell/trace-mapping': 0.3.9
 
-  '@dgreenheck/ez-tree@1.1.0(three@0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504))':
+  '@dgreenheck/ez-tree@1.1.0(three@0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6))':
     dependencies:
-      three: 0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504)
+      three: 0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6)
 
   '@dimforge/rapier3d-compat@0.12.0': {}
 
@@ -2247,7 +2247,7 @@ snapshots:
       '@preact/signals-core': 1.14.5
       preact: 11.2.0
 
-  '@react-three/fiber@9.8.1(@types/react@19.3.0)(react@19.3.0)(three@0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504))':
+  '@react-three/fiber@9.8.1(@types/react@19.3.0)(react@19.3.0)(three@0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6))':
     dependencies:
       '@babel/runtime': 7.29.14
       '@types/webxr': 0.5.24
@@ -2258,7 +2258,7 @@ snapshots:
       react-use-measure: 2.1.7(react@19.3.0)
       scheduler: 0.28.0
       suspend-react: 0.1.3(react@19.3.0)
-      three: 0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504)
+      three: 0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6)
       use-sync-external-store: 1.7.0(react@19.3.0)
       zustand: 5.1.0(@types/react@19.3.0)(react@19.3.0)(use-sync-external-store@1.7.0(react@19.3.0))
     transitivePeerDependencies:
@@ -2332,25 +2332,25 @@ snapshots:
 
   '@speed-highlight/core@1.2.24': {}
 
-  '@takram/three-atmosphere@0.19.1(patch_hash=15ee7f8f04df362123219be777ad813847aa1999de7b4e4805ecf34d8fb2d3f7)(@react-three/fiber@9.8.1(@types/react@19.3.0)(react@19.3.0)(three@0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504)))(postprocessing@6.39.5(three@0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504)))(react@19.3.0)(three@0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504))':
+  '@takram/three-atmosphere@0.19.1(patch_hash=15ee7f8f04df362123219be777ad813847aa1999de7b4e4805ecf34d8fb2d3f7)(@react-three/fiber@9.8.1(@types/react@19.3.0)(react@19.3.0)(three@0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6)))(postprocessing@6.39.5(three@0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6)))(react@19.3.0)(three@0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6))':
     dependencies:
-      '@takram/three-geospatial': 0.9.1(patch_hash=312da6fc4d9ba01d165d07e69a4b1f9a6e5dc3dd725892480415e5247ddb51a7)(@react-three/fiber@9.8.1(@types/react@19.3.0)(react@19.3.0)(three@0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504)))(react@19.3.0)(three@0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504))
+      '@takram/three-geospatial': 0.9.1(patch_hash=312da6fc4d9ba01d165d07e69a4b1f9a6e5dc3dd725892480415e5247ddb51a7)(@react-three/fiber@9.8.1(@types/react@19.3.0)(react@19.3.0)(three@0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6)))(react@19.3.0)(three@0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6))
       astronomy-engine: 2.1.19
-      postprocessing: 6.39.5(three@0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504))
+      postprocessing: 6.39.5(three@0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6))
       react-merge-refs: 3.0.2(react@19.3.0)
-      three: 0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504)
+      three: 0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6)
       tiny-invariant: 1.3.3
       url-join: 5.0.0
     optionalDependencies:
-      '@react-three/fiber': 9.8.1(@types/react@19.3.0)(react@19.3.0)(three@0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504))
+      '@react-three/fiber': 9.8.1(@types/react@19.3.0)(react@19.3.0)(three@0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6))
       react: 19.3.0
 
-  '@takram/three-geospatial@0.9.1(patch_hash=312da6fc4d9ba01d165d07e69a4b1f9a6e5dc3dd725892480415e5247ddb51a7)(@react-three/fiber@9.8.1(@types/react@19.3.0)(react@19.3.0)(three@0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504)))(react@19.3.0)(three@0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504))':
+  '@takram/three-geospatial@0.9.1(patch_hash=312da6fc4d9ba01d165d07e69a4b1f9a6e5dc3dd725892480415e5247ddb51a7)(@react-three/fiber@9.8.1(@types/react@19.3.0)(react@19.3.0)(three@0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6)))(react@19.3.0)(three@0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6))':
     dependencies:
       '@petamoriken/float16': 3.9.3
-      '@react-three/fiber': 9.8.1(@types/react@19.3.0)(react@19.3.0)(three@0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504))
+      '@react-three/fiber': 9.8.1(@types/react@19.3.0)(react@19.3.0)(three@0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6))
       react: 19.3.0
-      three: 0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504)
+      three: 0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6)
       tiny-invariant: 1.3.3
       type-fest: 5.10.0
 
@@ -2841,9 +2841,9 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.2.2
 
-  postprocessing@6.39.5(three@0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504)):
+  postprocessing@6.39.5(three@0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6)):
     dependencies:
-      three: 0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504)
+      three: 0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6)
 
   preact@11.2.0: {}
 
@@ -2955,9 +2955,9 @@ snapshots:
 
   source-map-js@1.2.2: {}
 
-  stats-gl@4.2.3(three@0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504)):
+  stats-gl@4.2.3(three@0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6)):
     optionalDependencies:
-      three: 0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504)
+      three: 0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6)
 
   std-env@4.3.0: {}
 
@@ -2981,7 +2981,7 @@ snapshots:
 
   tapable@2.3.4: {}
 
-  three@0.186.1(patch_hash=67bd65df6eda0c069e22d269ba3374495ae7a050b4a4242e53caad3c3aaba504): {}
+  three@0.186.1(patch_hash=2e94fc0898e0218f93eb52781fea085de90cb2ad6d3570edbd657db79f7d6ae6): {}
 
   tiny-invariant@1.3.3: {}
 
