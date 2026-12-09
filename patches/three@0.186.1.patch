@@ -1,8 +1,23 @@
 diff --git a/build/three.webgpu.js b/build/three.webgpu.js
-index 48b30e6..86c787b 100644
+index 48b30e6..0a6410e 100644
 --- a/build/three.webgpu.js
 +++ b/build/three.webgpu.js
-@@ -40407,6 +40407,11 @@ const getViewPosition = /*@__PURE__*/ Fn( ( [ screenPosition, depth, projectionM
+@@ -14283,6 +14283,14 @@ class UniformArrayNode extends BufferNode {
+ 
+ 		}
+ 
++
++		// sanpo patch (ADR-0119): content version — NodeUniformBuffer uploads only when the padded data changed
++		// (was: Buffer.update() === true → writeBuffer on every draw; ≈ 300 × 1 KiB per frame in the city).
++		const last = this._sanpoLast;
++		let same = last !== undefined && last.length === value.length;
++		if ( same ) for ( let i = 0; i < value.length; i ++ ) if ( last[ i ] !== value[ i ] ) { same = false; break; }
++		if ( ! same ) { this._sanpoLast = value.slice(); this.sanpoVersion = ( this.sanpoVersion || 0 ) + 1; }
++
+ 	}
+ 
+ 	/**
+@@ -40407,6 +40415,11 @@ const getViewPosition = /*@__PURE__*/ Fn( ( [ screenPosition, depth, projectionM
  		screenPosition = vec2( screenPosition.x, screenPosition.y.oneMinus() ).mul( 2.0 ).sub( 1.0 );
  		clipSpacePosition = vec4( vec3( screenPosition, depth ), 1.0 );
  
@@ -14,7 +29,7 @@ index 48b30e6..86c787b 100644
  	} else {
  
  		clipSpacePosition = vec4( vec3( screenPosition.x, screenPosition.y.oneMinus(), depth ).mul( 2.0 ).sub( 1.0 ), 1.0 );
-@@ -62718,6 +62723,9 @@ class Renderer {
+@@ -62718,6 +62731,9 @@ class Renderer {
  
  		const total = compilationPromises.length;
  		let loaded = 0;
@@ -24,7 +39,7 @@ index 48b30e6..86c787b 100644
  
  		for ( const item of compilationPromises ) {
  
-@@ -62735,14 +62743,8 @@ class Renderer {
+@@ -62735,14 +62751,8 @@ class Renderer {
  			this._bindings.updateForRender( renderObject );
  			this._isPreCompiling = false;
  
@@ -41,7 +56,7 @@ index 48b30e6..86c787b 100644
  
  			this._isPreCompiling = true;
  			this._nodes.updateAfter( renderObject );
-@@ -62761,6 +62763,8 @@ class Renderer {
+@@ -62761,6 +62771,8 @@ class Renderer {
  
  		}
  
@@ -50,11 +65,52 @@ index 48b30e6..86c787b 100644
  	}
  
  	/**
+@@ -66011,6 +66023,25 @@ class NodeUniformBuffer extends UniformBuffer {
+ 
+ 	}
+ 
++	/**
++	 * sanpo patch (ADR-0119): uniform arrays upload only when their content version changed. Other buffers keep
++	 * the default (always true — their data may be edited in place without a version).
++	 *
++	 * @return {boolean} Whether the buffer needs an upload.
++	 */
++	update() {
++
++		const node = this.nodeUniform;
++
++		if ( node.isArrayBufferNode !== true || node.sanpoVersion === undefined ) return true;
++		if ( this._sanpoVersion === node.sanpoVersion ) return false;
++
++		this._sanpoVersion = node.sanpoVersion;
++
++		return true;
++
++	}
++
+ }
+ 
+ /**
 diff --git a/build/three.webgpu.nodes.js b/build/three.webgpu.nodes.js
-index e96c4ae..cb55533 100644
+index e96c4ae..4305fe4 100644
 --- a/build/three.webgpu.nodes.js
 +++ b/build/three.webgpu.nodes.js
-@@ -40407,6 +40407,11 @@ const getViewPosition = /*@__PURE__*/ Fn( ( [ screenPosition, depth, projectionM
+@@ -14283,6 +14283,14 @@ class UniformArrayNode extends BufferNode {
+ 
+ 		}
+ 
++
++		// sanpo patch (ADR-0119): content version — NodeUniformBuffer uploads only when the padded data changed
++		// (was: Buffer.update() === true → writeBuffer on every draw; ≈ 300 × 1 KiB per frame in the city).
++		const last = this._sanpoLast;
++		let same = last !== undefined && last.length === value.length;
++		if ( same ) for ( let i = 0; i < value.length; i ++ ) if ( last[ i ] !== value[ i ] ) { same = false; break; }
++		if ( ! same ) { this._sanpoLast = value.slice(); this.sanpoVersion = ( this.sanpoVersion || 0 ) + 1; }
++
+ 	}
+ 
+ 	/**
+@@ -40407,6 +40415,11 @@ const getViewPosition = /*@__PURE__*/ Fn( ( [ screenPosition, depth, projectionM
  		screenPosition = vec2( screenPosition.x, screenPosition.y.oneMinus() ).mul( 2.0 ).sub( 1.0 );
  		clipSpacePosition = vec4( vec3( screenPosition, depth ), 1.0 );
  
@@ -66,7 +122,7 @@ index e96c4ae..cb55533 100644
  	} else {
  
  		clipSpacePosition = vec4( vec3( screenPosition.x, screenPosition.y.oneMinus(), depth ).mul( 2.0 ).sub( 1.0 ), 1.0 );
-@@ -62718,6 +62723,9 @@ class Renderer {
+@@ -62718,6 +62731,9 @@ class Renderer {
  
  		const total = compilationPromises.length;
  		let loaded = 0;
@@ -76,7 +132,7 @@ index e96c4ae..cb55533 100644
  
  		for ( const item of compilationPromises ) {
  
-@@ -62735,14 +62743,8 @@ class Renderer {
+@@ -62735,14 +62751,8 @@ class Renderer {
  			this._bindings.updateForRender( renderObject );
  			this._isPreCompiling = false;
  
@@ -93,11 +149,56 @@ index e96c4ae..cb55533 100644
  
  			this._isPreCompiling = true;
  			this._nodes.updateAfter( renderObject );
-@@ -62761,6 +62763,8 @@ class Renderer {
+@@ -62761,6 +62771,8 @@ class Renderer {
  
  		}
  
 +		if ( pendingPipelines.length > 0 ) await Promise.all( pendingPipelines );
++
+ 	}
+ 
+ 	/**
+@@ -66011,6 +66023,25 @@ class NodeUniformBuffer extends UniformBuffer {
+ 
+ 	}
+ 
++	/**
++	 * sanpo patch (ADR-0119): uniform arrays upload only when their content version changed. Other buffers keep
++	 * the default (always true — their data may be edited in place without a version).
++	 *
++	 * @return {boolean} Whether the buffer needs an upload.
++	 */
++	update() {
++
++		const node = this.nodeUniform;
++
++		if ( node.isArrayBufferNode !== true || node.sanpoVersion === undefined ) return true;
++		if ( this._sanpoVersion === node.sanpoVersion ) return false;
++
++		this._sanpoVersion = node.sanpoVersion;
++
++		return true;
++
++	}
++
+ }
+ 
+ /**
+diff --git a/src/nodes/accessors/UniformArrayNode.js b/src/nodes/accessors/UniformArrayNode.js
+index bf2dc07..7d377ff 100644
+--- a/src/nodes/accessors/UniformArrayNode.js
++++ b/src/nodes/accessors/UniformArrayNode.js
+@@ -315,6 +315,14 @@ class UniformArrayNode extends BufferNode {
+ 
+ 		}
+ 
++
++		// sanpo patch (ADR-0119): content version — NodeUniformBuffer uploads only when the padded data changed
++		// (was: Buffer.update() === true → writeBuffer on every draw; ≈ 300 × 1 KiB per frame in the city).
++		const last = this._sanpoLast;
++		let same = last !== undefined && last.length === value.length;
++		if ( same ) for ( let i = 0; i < value.length; i ++ ) if ( last[ i ] !== value[ i ] ) { same = false; break; }
++		if ( ! same ) { this._sanpoLast = value.slice(); this.sanpoVersion = ( this.sanpoVersion || 0 ) + 1; }
 +
  	}
  
@@ -158,3 +259,33 @@ index c05aa68..857628f 100644
  	}
  
  	/**
+diff --git a/src/renderers/common/nodes/NodeUniformBuffer.js b/src/renderers/common/nodes/NodeUniformBuffer.js
+index f2fe3ff..15f14cc 100644
+--- a/src/renderers/common/nodes/NodeUniformBuffer.js
++++ b/src/renderers/common/nodes/NodeUniformBuffer.js
+@@ -115,6 +115,25 @@ class NodeUniformBuffer extends UniformBuffer {
+ 
+ 	}
+ 
++	/**
++	 * sanpo patch (ADR-0119): uniform arrays upload only when their content version changed. Other buffers keep
++	 * the default (always true — their data may be edited in place without a version).
++	 *
++	 * @return {boolean} Whether the buffer needs an upload.
++	 */
++	update() {
++
++		const node = this.nodeUniform;
++
++		if ( node.isArrayBufferNode !== true || node.sanpoVersion === undefined ) return true;
++		if ( this._sanpoVersion === node.sanpoVersion ) return false;
++
++		this._sanpoVersion = node.sanpoVersion;
++
++		return true;
++
++	}
++
+ }
+ 
+ export default NodeUniformBuffer;

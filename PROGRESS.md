@@ -1,10 +1,10 @@
 # PROGRESS
-Updated: 2026-12-09 (M12-T14 수관 색·자기 그늘 production ✅ — Deploy b644b4e(PR #96), Claude가 staging 확인 뒤 승인. production = 코드 b644b4e + 월드 `20261201-86b5612-8d96b9f4`)
+Updated: 2026-12-10 (렌더 CPU 2차 — 균일 배열은 바뀔 때만 업로드(three 패치, ADR-0119), 브랜치 `claude/render-cpu-2`. production = 코드 b644b4e + 월드 `20261201-86b5612-8d96b9f4`)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: 없음(다음 후보 고르기) — M12-T14 수관 색·자기 그늘 ✅ production(2026-12-08, PR #96, ADR-0118)
-- Done: 잎 화소 측정(메이지 大鳥居 p10/p50 95–102/111–124 → 실사 그늘 잎 30–50) → 잎 반사율 × 1.0·투과 10 %·수관 중심·아래 자기 그늘(× 0.35–0.7), 임포스터 아래·가장자리 그늘, 수관 아래 지면 그늘(`materials/canopy.ts` 덮임 격자 8 m·4 km 창 → L0·HLOD 지면 × mix(1, 0.5), 한 호출 1 ms·최소 간격 1 s로 나눠 칠함 — 한 번에 7만 그루 8–25 ms, 밉맵 — 없으면 비행 GPU +1 ms). 결과 메이지 (62,90,36)·p10/p50 48/76, 상공 숲 휘도 136 → 117(잔디밭과 숲 바닥 구별). 단위 테스트 canopy 3개. 성능 A/B(비행 3쌍) p50 +0.26 ms(잡음 범위), 25 ms 넘는 프레임 +3 %p 안팎.
-- Next step (정확히 한 걸음): 다음 후보 고르기 — 렌더 CPU 2차(셀 슬롯 병합 — ADR-0100) 또는 공원 나무 밀도(월드 재빌드·게시 — 사용자 승인). 기록 브랜치 `claude/records-2026-12-09`(PR #96 배포 기록)는 다음 기능 PR에 실어 보낸다(기록만 PR 금지). 성능 비교는 같은 세션 A/B로만. 로컬 Playwright 스크립트는 `fakePointerLock`.
+## Current Task: 렌더 CPU 2차(ADR-0119) — 브랜치 `claude/render-cpu-2`(기록 브랜치 `claude/records-2026-12-09` 위)
+- Done: 프로파일(걷기 21 ms/프레임) → 바인딩 버퍼 쓰기 집계 프레임당 1,516회·520 KiB, 그중 1 KiB `uniformArray` 버퍼 13개가 296회 — three r186 `Buffer.update()`가 늘 true라 그리기마다 배열 전체 writeBuffer. three 패치(UniformArrayNode 내용 버전 + NodeUniformBuffer.update 버전 비교, build 2개 + src 2개) → 741회·133 KiB, updateBinding 2.75 → 0.73 ms·writeBuffer 3.30 → 1.82 ms. 골든 6뷰 콘솔 오류 0·패치 전과 같은 화면(차이 = 바람·차량). `pnpm patch-commit`은 한글 사용자 경로 때문에 깨진 패치를 써서 상대 경로 git diff로 직접 만듦. 젖음 시각 renderGroup 시도는 효과 없어 되돌림. 프레임 시간 A/B는 사용자 Ollama가 GPU를 같이 써서(77 °C 열 감속) 중단.
+- Next step (정확히 한 걸음): 렌더 CPU 2차 PR(기록 브랜치 `claude/records-2026-12-09` 포함) → CI → 병합 → staging 확인 → production 승인(Claude 위임). 프레임 시간 같은 세션 A/B는 GPU를 다른 프로그램(Ollama 등)이 안 쓸 때 다시. 로컬 Playwright 스크립트는 `fakePointerLock`.
   배포 승인(2026-12-07 사용자 위임): 코드 Deploy의 production 승인은 Claude가 headless staging 스모크(새 번들·부팅·이동·콘솔 오류 0·production보다 나쁘지 않음) 통과 뒤 `gh api …/pending_deployments`로 한다. 월드 게시·`current` 전환은 여전히 사용자 승인.
   월드 롤백 = `pnpm pipeline current --env prod --build-id 20261129-cf653e0-8d96b9f4`.
 - 남은 관찰: 트랜스코드 요청 2.0–2.7 ms(48회 중 5회, setReady +0.7–1.6 s) — 원인 확정이 필요하면 프리뷰·staging에서 CDP GC 추적(로컬은 재현 안 됨).
