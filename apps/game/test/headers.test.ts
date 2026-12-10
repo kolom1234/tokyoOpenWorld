@@ -51,6 +51,16 @@ describe('public/_headers', () => {
     expect(withEval.map(([p]) => p)).toEqual(['/basis/ktx2-worker.js']);
   });
 
+  it('lets the prefetched KTX2 bootstrap be reused without revalidation (ADR-0120)', () => {
+    // new Worker 요청은 최저 우선순위 — no-cache면 재검증이 월드 타일 뒤에서 굶는다. 해시 없는 이름이라 1시간만.
+    const cc = blocks.get('/basis/ktx2-worker.js')?.get('cache-control') ?? '';
+    expect(cc).toMatch(/max-age=(\d+)/);
+    const maxAge = Number(/max-age=(\d+)/.exec(cc)?.[1]);
+    expect(maxAge).toBeGreaterThan(0);
+    expect(maxAge).toBeLessThanOrEqual(3600);
+    expect(cc).not.toContain('no-cache');
+  });
+
   it('leaves HSTS to the Cloudflare zone setting (no duplicate header)', () => {
     for (const headers of blocks.values()) expect(headers.has('strict-transport-security')).toBe(false);
   });

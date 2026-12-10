@@ -49,6 +49,7 @@
 /basis/ktx2-worker.js
   ! Content-Security-Policy
   Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'
+  Cache-Control: public, max-age=3600
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 /index.html
@@ -57,6 +58,8 @@
 - COOP/COEP → `crossOriginIsolated` → SharedArrayBuffer, Jolt 멀티스레드 사용 가능.
 - **KTX2 트랜스코더 워커만 `'unsafe-eval'`(ADR-0032)**: basis_transcoder(embind)가 `new Function`을 쓴다. blob 워커는 페이지 CSP를 물려받으므로
   같은 출처 정적 부트스트랩 `/basis/ktx2-worker.js`에만 별도 CSP(`!`로 전역 CSP 분리 — 두 정책이 겹치면 교집합이 된다). 페이지 CSP는 그대로.
+- **워커 스크립트 선로딩(ADR-0120)**: Chrome은 `new Worker` 스크립트를 최저 우선순위로 요청하고 HTTP/3는 우선순위 순으로 보낸다 → 월드 타일이 이어지는 동안 워커가 굶었다(사람·차량 없음).
+  게임이 같은 URL을 부팅 첫머리에 fetch(High)로 받아 캐시를 데운다. `/assets/*`는 immutable이라 그대로 적중하고, 해시 없는 `/basis/ktx2-worker.js`는 그래서 `max-age=3600`(no-cache면 재검증 요청이 다시 굶는다).
 - 외부 도메인 리소스 금지(폰트 포함 자체 호스팅). §5 확장 시 `connect-src`에 world 도메인 추가 + R2 CORS 설정.
 - **문서 정책 헤더(ADR-0102)**: Referrer-Policy·Permissions-Policy는 `_headers`에만 — HTML은 Worker를 거치지 않는다. Permissions-Policy는 쓰지 않는 기능만 끈다(gamepad·fullscreen·autoplay 유지, Chromium이 모르는 이름은 콘솔 오류라 금지).
 - **프레이밍 금지(F06, ADR-0103)**: 문서 CSP `frame-ancestors 'none'` + `X-Frame-Options: DENY`(옛 브라우저), `base-uri 'none'`·`form-action 'self'`. Worker가 만든 응답(`/api/*`·`/world/*`·오류 응답 포함)에는 `headers.ts WORKER_RESPONSE_HEADERS` — CSP `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` + XFO DENY + `_headers`와 같은 Referrer·Permissions-Policy(테스트가 값 대조). 정적 에셋 위임 응답에는 격리 헤더만(문서 CSP를 덮어쓰지 않음). `'unsafe-eval'` 범위 = `/basis/ktx2-worker.js` 한 파일(테스트가 다른 경로를 막음).

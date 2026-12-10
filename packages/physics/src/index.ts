@@ -2,3 +2,4 @@
 export * from './api.ts';
 export { createInlineTransport } from './internal/inline-transport.ts';
 export { anchorOf, createPhysics, DEFAULT_PHYSICS_CONFIG, PHYSICS_PHASE } from './internal/service.ts';
+export { PHYSICS_WORKER_URL } from './internal/worker/url.ts';

@@ -36,6 +36,7 @@ PhysicsService extends SystemProvider {   // system 'physics', phase 30 — 프�
 PhysicsTransport { post; onMessage; terminate }   // 워커 대신 주입
 createInlineTransport(): PhysicsTransport & { flush() }   // 같은 스레드 워커 코어(Node 테스트·도구 — 브라우저 게임은 쓰지 않음, ADR-0044)
 anchorOf(posWF, gridM) → 앵커(x·z 격자, y 0); PHYSICS_PHASE = 30; DEFAULT_PHYSICS_CONFIG
+PHYSICS_WORKER_URL   // Vite `?worker&url` — 워커 생성 URL, game이 부팅 때 같은 URL을 선로딩(ADR-0120)
 ```
 BicycleParams = content/vehicles/bicycle.json(질량 83 kg·휠베이스 1.12·페달 60 Nm/7.4 m/s·기울기·저속 보조·aero).
 

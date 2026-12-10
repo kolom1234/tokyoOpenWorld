@@ -6,6 +6,7 @@ import type { CrowdParams } from '../crowd/dummy.ts';
 import type { ClockSync } from './crowd-runtime.ts';
 import { allocInstanceSab, type InstanceReader, instanceReader } from './instance-buffer.ts';
 import type { SimWorkerMsg } from './sim.worker.ts';
+import { SIM_WORKER_URL } from './url.ts';
 
 /** 보행자 버퍼 용량: tier A + B(10 §4.2 High 250 + 750). 차량: 10 §5.1 High 150 + 여유. */
 export const PEDESTRIAN_CAPACITY = 1000;
@@ -193,8 +194,8 @@ export function startSimWorker(o: {
   const tsab = o.traffic && o.mode === 'agents' ? allocInstanceSab(TRAFFIC_CAPACITY) : undefined;
   const w = o.supervisor.spawn(
     'sim',
-    // Vite가 이 패턴(new Worker(new URL(…, import.meta.url)))을 보고 워커 청크를 만든다.
-    () => new Worker(new URL('./sim.worker.ts', import.meta.url), { type: 'module', name: 'sanpo-sim' }),
+    // URL = Vite `?worker&url`(url.ts) — apps/game이 부팅 때 같은 URL을 선로딩해 캐시에서 바로 뜬다(ADR-0120).
+    () => new Worker(SIM_WORKER_URL, { type: 'module', name: 'sanpo-sim' }),
   );
   const post = (m: SimWorkerMsg, transfer?: Transferable[]): void => {
     w.post(m, transfer);

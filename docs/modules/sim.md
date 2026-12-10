@@ -11,6 +11,7 @@ Layer: L3 | Depends: core, geo, tile-format(lanes·nav 파서), @recast-navigati
 `ClockMode = realtime | custom{startMs, scale 1|2|10|60} | frozen{atMs}`.
 **M06-T01**: `startWorker({ supervisor, crowd: CrowdParams, centerWF }) → SharedInstanceBuffer | undefined`(sim.worker 30 Hz, SAB 이중 버퍼 — 필드 x,y,z(WF − anchor)·yaw·anim(클립 + 속력/10)·phase·variant(u16)·rate(주기/s), `tickAbsMs()` 추가), `workerStats()`.
 `CrowdParams { gaitCycleM, idleLoopS, dummy{count, minRadiusM, maxRadiusM, idleShare, phoneShare} }`(content/sim/crowd.json — game이 넘김). ADR-0061.
+`SIM_WORKER_URL`(Vite `?worker&url`, `internal/worker/url.ts`): host가 이 URL로 워커를 띄운다. game이 부팅 때 같은 URL을 fetch(High)로 선로딩 — 워커 요청은 최저 우선순위라 월드 타일 뒤에서 굶었다(ADR-0120).
 **M06-T03**(ADR-0063): `startWorker({…, mode?: 'dummy'|'agents'})`(기본 agents — DetourCrowd tier A), `addCell(key, nav?)`(nav.bin gzip 해제 바이트, 시작 전이면 보관)·`removeCell(key)`·`crowdScenario(centerWF, radius, count)`(스크램블 시험),
 `SimWorkerStats.p95TickMs`(최근 300틱)·`crowd{agents, flow(M06-T04 tier B), waiting, crossing, plans, spawned, despawned, offMesh, stuck, promoted, demoted, tiles, cells, crossings}`, `CrowdParams.agents: CrowdAgentsParams{maxA, radiusA, despawnA, spawnMinDistM, speed, dest, plansPerTick, spawnsPerTick, reactionS, phoneShare, dwellShare, dwellS, maxB, radiusB, despawnB, farSpawnM, lodBandM, plansPerTickB, fillPerTick}`·`density{diurnal[24], hotspots[]}`(M06-T04 — ADR-0064: 목표 총수 = (maxA + maxB) × 시간대 × 날씨).
 시계 시스템(phase 10)이 플레이어(30 Hz)·시계(배속·점프·50 ms 어긋남)를 워커로 보낸다(worker/link.ts).

@@ -4,6 +4,7 @@
 # Permissions-Policy는 쓰지 않는 강력 기능만 끈다(gamepad·fullscreen·autoplay는 기본값 유지). Chromium이 모르는 기능 이름은 콘솔 오류가 나므로 넣지 않는다.
 # 프레이밍 금지(F06, ADR-0103): CSP frame-ancestors 'none' + 옛 브라우저용 X-Frame-Options: DENY. base-uri 'none'·form-action 'self'도 함께.
 # /basis/ktx2-worker.js는 전역 CSP를 `!`로 떼고 자기 CSP만(워커 스크립트 — frame-ancestors·base-uri는 문서에만 의미, 'unsafe-eval'은 이 파일만).
+# 같은 파일은 1시간 캐시: render가 fetch(High)로 데운 사본을 new Worker(최저 우선순위)가 재검증 없이 쓴다(ADR-0120). 해시 없는 이름이라 길게 두지 않는다.
 /*
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
@@ -16,7 +17,7 @@
 /basis/ktx2-worker.js
   ! Content-Security-Policy
   Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'
-  Cache-Control: no-cache
+  Cache-Control: public, max-age=3600
 /fixtures/*
   Cache-Control: no-cache
 /assets/*

@@ -2,6 +2,7 @@
 // 메인 작업 = postMessage(transfer)·Map 조작뿐(파싱 없음, Hard Rule 8). see docs/06-world-streaming.md §4, §9, docs/15-conventions.md §6
 import { ok, type Result, type SupervisedWorker } from '@sanpo/core';
 import type { DecodeError, DecodePool, DecodePoolDeps, DecodeRequest, DecodeResult } from '../api.ts';
+import { DECODE_WORKER_URL } from './decode-worker-url.ts';
 import { type FromDecodeWorker, isFromDecodeWorker, type ToDecodeWorker } from './protocol.ts';
 
 type Done = Result<DecodeResult, DecodeError>;
@@ -27,9 +28,9 @@ export function autoWorkerCount(hardwareConcurrency: number | undefined): number
   return Math.min(AUTO_WORKERS_MAX, Math.max(1, (hardwareConcurrency ?? 4) - AUTO_RESERVED_CORES));
 }
 
-/** Vite가 이 패턴(new Worker(new URL(…, import.meta.url)))을 보고 워커 청크를 만든다. */
+/** URL = Vite `?worker&url`(decode-worker-url.ts) — apps/game이 부팅 때 같은 URL을 선로딩한다(ADR-0120). */
 function defaultWorker(): Worker {
-  return new Worker(new URL('./decode.worker.ts', import.meta.url), { type: 'module', name: 'sanpo-decode' });
+  return new Worker(DECODE_WORKER_URL, { type: 'module', name: 'sanpo-decode' });
 }
 
 const err = (code: DecodeError['code'], message: string): Done => ({ ok: false, error: { code, message } });

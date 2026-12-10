@@ -2,3 +2,4 @@
 export * from './api.ts';
 export { createPoiService, POI_DWELL_S } from './internal/poi/poi-service.ts';
 export { createSim } from './internal/service.ts';
+export { SIM_WORKER_URL } from './internal/worker/url.ts';

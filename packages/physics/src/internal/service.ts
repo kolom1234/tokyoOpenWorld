@@ -26,6 +26,7 @@ import {
   slotOf,
 } from './protocol.ts';
 import { sabViews } from './worker/snapshot-writer.ts';
+import { PHYSICS_WORKER_URL } from './worker/url.ts';
 
 /** 01-architecture §5 phase 표: physics = 30(traversal 20 뒤, traversalPost 35 앞). */
 export const PHYSICS_PHASE = 30;
@@ -49,8 +50,8 @@ export function anchorOf(p: Readonly<Vec3d>, gridM: number): Vec3d {
 function workerTransport(supervisor: WorkerSupervisor): PhysicsTransport & { onRestart(h: () => void): void } {
   const w = supervisor.spawn(
     'physics',
-    // Vite가 이 패턴(new Worker(new URL(…, import.meta.url)))을 보고 워커 청크를 만든다.
-    () => new Worker(new URL('./worker/physics.worker.ts', import.meta.url), { type: 'module', name: 'sanpo-physics' }),
+    // URL = Vite `?worker&url`(worker/url.ts) — apps/game이 부팅 때 같은 URL을 선로딩해 캐시에서 바로 뜬다(ADR-0120).
+    () => new Worker(PHYSICS_WORKER_URL, { type: 'module', name: 'sanpo-physics' }),
   );
   return {
     post: (m, t) => void w.post(m, t),

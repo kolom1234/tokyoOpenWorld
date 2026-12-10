@@ -3,7 +3,7 @@
 <!-- 자동 생성 파일 — `pnpm codemap`(tools/codemap)으로만 갱신한다. 직접 편집 금지. see docs/16-context-protocol.md §5 -->
 
 > 형식: `경로 — 책임(파일 첫 줄 주석) | exports: 심볼…`. **grep으로만 사용**(전체 read 금지). 테스트 파일은 제외.
-> 파일 642개.
+> 파일 646개.
 
 ## apps/game
 - `apps/game/src/boot-flags.ts` — URL 플래그 보조 파서(boot.ts 400줄 제한으로 분리): 태양·군중·오디오. see docs/15-conventions.md §8 | exports: sunFlag, crowdFlag, audioFlagsOf
@@ -69,6 +69,7 @@
 - `apps/game/src/wiring/streaming-physics.ts` — 배선: streaming live L0 셀(버스 `cell/ready` — onReady는 렌더 배선 단독 소유) → 물리 반경(08 §4) 안이면 collision.bin + terrain.height를 따로 요청(requestSections)해 physics.addCell, | exports: PHYSICS_WIRING_PHASE, PHYSICS_RADIUS_M, StreamingPhysicsDeps, StreamingPhysicsStats, StreamingPhysicsWiring, cellDistance, createStreamingPhysicsWiring
 - `apps/game/src/wiring/streaming-render.ts` — 배선: traversal 관심점 → streaming(phase 45), 준비된 셀 → render.addCell + ack + 부모 HLOD 자식 숨김(phase 55, 적용 예산 2 ms), | exports: INTEREST_PHASE, APPLY_PHASE, APPLY_BUDGET_MS, APPLY_BUDGET_BYTES, uploadBytes, StreamingRenderStats, StreamingRenderWiring, StreamingRenderDeps, createStreamingRenderWiring
 - `apps/game/src/wiring/streaming-sim.ts` — 배선: streaming live L0 셀(버스 `cell/ready`) → sim 반경(448 m — 군중 tier B 250 m + 차량 스폰 400 m) 안이면 nav.bin·lanes.bin을 따로 요청(requestSections)해 | exports: SIM_WIRING_PHASE, SIM_NAV_RADIUS_M, StreamingSimDeps, StreamingSimWiring, createStreamingSimWiring
+- `apps/game/src/worker-prefetch.ts` — 워커 스크립트 선로딩(ADR-0120). Chrome은 `new Worker()` 스크립트를 최저 우선순위(VeryLow)로 요청하고, HTTP/3(Cloudflare)는 우선순위 순으로 | exports: workerScriptUrls, prefetchScripts
 - `apps/game/src/world-audio.ts` — 오디오 배선(M09-T04 — ADR-0079): @sanpo/audio 생성 + 첫 제스처 unlock + 셀 audio.json + 프레임 입력(리스너·환경·발소리·신호·열차·가려짐) + 볼륨 키. | exports: AudioFlags, nightOfSun, crowdOfHour, nearestOnTrain, AudioWiringDeps, startAudio, audioForWorld
 - `apps/game/src/world-extras.ts` — 월드 표시 직후 붙는 부가 배선(world-view.ts 400줄 제한으로 분리): 오디오(M09-T04) + 역 시설·동선(M07-T06) + freecam G 카메라 아래 내리기(ADR-0083). | exports: startWorldExtras
 - `apps/game/src/world-late.ts` — 첫 표시 뒤 적재(world-view에서 분리 — 400줄 한도): 머티리얼·아바타·나무·간판·군중(sim.worker + 군중 팩)·신호 램프. 실패하면 그 요소 없이 계속. | exports: LateState, loadMaterialsLater, AVATAR_URLS, loadAvatarLater, TREE_URLS, SIGNAGE_URLS, CROWD_URLS, CrowdMode, startCrowdLater, crowdFarDensitySystem, signalLampsOf, loadSignageLater, loadTreesLater
@@ -153,7 +154,7 @@
 
 ## packages/physics
 - `packages/physics/src/api.ts` — @sanpo/physics 공개 계약(타입·인터페이스). Jolt 객체는 워커 밖으로 나가지 않는다 — 메인은 명령 큐 + 보간 스냅샷만. | exports: BodyHandle, PhysicsIsolation, JoltBuild, Pose, CharacterInput, VehicleKind, CurvePoints, SedanParams, BicycleParams, VehicleInput, WheelState, VehicleState, PhysicsConfig, RayHit, PhysicsStats, PhysicsService, StaticGroupDesc, PhysicsTransport, PhysicsDeps
-- `packages/physics/src/index.ts` — @sanpo/physics 공개 엔트리(L2): Jolt 워커 물리. api.ts 재수출 + create* 팩토리만. see docs/modules/physics.md | exports: * from './api.ts', createInlineTransport, anchorOf, createPhysics, DEFAULT_PHYSICS_CONFIG, PHYSICS_PHASE
+- `packages/physics/src/index.ts` — @sanpo/physics 공개 엔트리(L2): Jolt 워커 물리. api.ts 재수출 + create* 팩토리만. see docs/modules/physics.md | exports: * from './api.ts', createInlineTransport, anchorOf, createPhysics, DEFAULT_PHYSICS_CONFIG, PHYSICS_PHASE, PHYSICS_WORKER_URL
 - `packages/physics/src/internal/host/command-queue.ts` — 명령 큐: 한 프레임 동안 모은 명령을 다음 step 메시지로 한 번에(08 §1 "메인은 명령 큐"). 캐릭터·차량 입력은 핸들당 마지막 것만(같은 프레임 덮어쓰기). | exports: CommandQueue, createCommandQueue
 - `packages/physics/src/internal/host/snapshot-reader.ts` — 스냅샷 읽기·보간(08 §9): SAB는 seqlock으로 최신 버퍼를 복사, 폴백은 받은 프레임 그대로. 최근 몇 개를 시뮬레이션 시각 순으로 두고 | exports: SnapshotHistory, createSnapshotHistory, readSab
 - `packages/physics/src/internal/host/vehicle-reader.ts` — 차량 기록 읽기(M08-T01): 최신 스냅샷의 VEH_* 칸 → VehicleState(핸들별 객체 재사용 — 프레임마다 할당 없음). 보간 없음(HUD·바퀴·소리용). | exports: readVehicle, createVehicleReader
@@ -176,6 +177,7 @@
 - `packages/physics/src/internal/worker/snapshot-writer.ts` — 스냅샷 쓰기(08 §9): SAB 더블 버퍼(비활성 버퍼에 쓰고 writeIndex 교체 + seq 증가) 또는 폴백 postMessage(Transferable). | exports: SnapshotSink, sabViews, createSabSink, createPostSink
 - `packages/physics/src/internal/worker/static-groups.ts` — 이름 붙인 정적 묶음(M07-T04 — ADR-0073): 메인이 만든 승강장 바닥(삼각형 메시 — 레일 데이터에서)·홈도어(상자) → STATIC_WORLD 바디 1개씩. | exports: STATIC_BOX_STRIDE, StaticGroup, StaticGroups, createStaticGroups
 - `packages/physics/src/internal/worker/train-bodies.ts` — 열차 칸 바디(M07-T04, 08 §8 — ADR-0073): 메인 sim 열차(프레임마다 정확한 값) → step 명령 'trains'(core TRAIN_BODY_STRIDE 레코드) → | exports: carShapes, doorShapes, TrainBodies, createTrainBodies
+- `packages/physics/src/internal/worker/url.ts` — physics 워커 번들 URL(ADR-0120). service가 이 URL로 워커를 띄우고, apps/game은 부팅 첫머리에 같은 URL을 높은 우선순위로 선로딩한다. | exports: PHYSICS_WORKER_URL
 - `packages/physics/src/internal/worker/vehicle-bicycle.ts` — 플레이어 자전거(M08-T03 — 08 §7): 생활형 자전거 + 탄 사람 = VEHICLE 동적 강체(세로로 긴 상자, 무게중심 0.95 m) + VehicleConstraint(MotorcycleController 2륜·기울기). | exports: createBicycle
 - `packages/physics/src/internal/worker/vehicle-common.ts` — 플레이어 탈것 공용(M08-T01·T03): 몸체 인터페이스, 동적 차체 강체, VehicleConstraint 붙이기(원통 캐스트·스텝 리스너·마찰 콜백), 공기·구름 저항, 바퀴 읽기. | exports: J, WheelOut, VehicleBody, Aero, setCurve, spawnBody, attachConstraint, resist, forwardSpeed, readWheel, destroyBody
 - `packages/physics/src/internal/worker/vehicle-sedan.ts` — 플레이어 승용차(M08-T01 — 08 §6): VEHICLE 레이어 동적 강체(하부 상자 + 무게중심 낮춤) + Jolt VehicleConstraint(WheeledVehicleController, 원통 캐스트 접지). | exports: SedanBody, createSedan
@@ -295,7 +297,7 @@
 
 ## packages/sim
 - `packages/sim/src/api.ts` — @sanpo/sim 공개 계약. M03-T03: 월드 시계 + 천문(태양·달 → EnvironmentState). M06-T01: sim.worker(30 Hz) + SAB 보행자 인스턴스 버퍼. | exports: CrowdParams, TrafficParams, CrowdAgentsParams, WeatherStateDef, WeatherClimateFile, WeatherMode, LiveWeatherSample, WeatherService, SignalPlansFile, SignalState, SimWorkerStats, DayType, TimeScale, ClockMode, WorldClock, PlayerFootprint, SimService, RailStaticLayout, SimDeps, HolidaysFile, SeasonTableFile, PoiDef, PoiService
-- `packages/sim/src/index.ts` — @sanpo/sim 공개 엔트리(L3): 시계·날씨·군중·교통·열차. api.ts 재수출 + create* 팩토리만. see docs/modules/sim.md | exports: * from './api.ts', createPoiService, POI_DWELL_S, createSim
+- `packages/sim/src/index.ts` — @sanpo/sim 공개 엔트리(L3): 시계·날씨·군중·교통·열차. api.ts 재수출 + create* 팩토리만. see docs/modules/sim.md | exports: * from './api.ts', createPoiService, POI_DWELL_S, createSim, SIM_WORKER_URL
 - `packages/sim/src/internal/clock/astronomy.ts` — 천문(10 §2, 01 §7): suncalc 2.x(도 단위, 방위 = 진북 기준 시계방향, 고도 = 대기차 보정 겉보기) → 도북 방위(수렴각 보정) → WF 단위 벡터. | exports: BodyPosition, dirWFFromGrid, sunPosition, moonPosition, clearSkyIlluminanceLux
 - `packages/sim/src/internal/clock/holidays.ts` — 일본 공휴일 표(10 §2, M09-T05): content/sim/holidays-jp.json(법 규칙 생성 2026–2035)을 createSim이 등록 → 운행일 요일 유형(dayTypeOf)이 휴일로 본다. | exports: setHolidays, isHolidayJst
 - `packages/sim/src/internal/clock/world-clock.ts` — 월드 시계(10 §2): realtime / custom(시작 시각 + 배속, 프레임 dtReal 누적) / frozen. 요일 유형은 04:00 JST 운행일 경계. | exports: dayTypeOf, ClockCore, createWorldClock
@@ -338,10 +340,11 @@
 - `packages/sim/src/internal/worker/link.ts` — 메인 ↔ sim.worker 연결(M06-T03): 시작 전 셀 nav는 보관, 플레이어 상태는 30 Hz로, 시계는 배속·점프가 바뀌거나 예측과 50 ms 넘게 어긋날 때 동기. | exports: WorkerLink, forwardOf, createWorkerLink
 - `packages/sim/src/internal/worker/sim.worker.ts` — sim.worker(10 §1): 30 Hz 고정 틱 — 군중 → SAB 인스턴스 버퍼(instance-buffer.ts) 게시. 모드: dummy(M06-T01 원형 걷기) | agents(M06-T03 DetourCrowd tier A). | exports: TICK_HZ, SimWorkerMsg
 - `packages/sim/src/internal/worker/traffic-runtime.ts` — sim.worker 교통 실행(M06-T05): 셀 lanes.bin → 차선 그래프(셀 원점 = 키), 교통 시뮬, 보행자 근접 = 이번 틱 군중 출력(SAB 칸) 격자 + 도로 위 플레이어. | exports: KINEMATIC_RADIUS_M, TrafficRuntime, kinematicRecords, createTrafficRuntime
+- `packages/sim/src/internal/worker/url.ts` — sim 워커 번들 URL(ADR-0120). host가 이 URL로 워커를 띄우고, apps/game은 부팅 첫머리에 같은 URL을 높은 우선순위로 선로딩한다. | exports: SIM_WORKER_URL
 
 ## packages/streaming
 - `packages/streaming/src/api.ts` — @sanpo/streaming 공개 계약(타입·인터페이스). 설정(T01) + fetch·디코드 워커 풀(T02) + 서비스·수명주기(T03). | exports: InterestConfig, PriorityConfig, FetchConfig, DecodeConfig, LifecycleConfig, StreamingConfig, CellFetchErrorCode, CellFetchError, CellFetchResult, Fetcher, FetchLike, CacheStorageLike, CacheLike, CellFetcherDeps, DecodeRequest, DecodeErrorCode, DecodeError, DecodeResult, DecodePoolStats, DecodePool, DecodePoolDeps, CellState, ConsumerId, WhenReadyRequest, StreamingStats, StreamingService, StreamingDeps
-- `packages/streaming/src/index.ts` — @sanpo/streaming 공개 엔트리(L2): 셀 로딩/언로딩·우선순위·캐시. api.ts 재수출 + create* 팩토리만. see docs/modules/streaming.md | exports: * from './api.ts', DEFAULT_STREAMING_CONFIG, createDecodePool, cacheName, createFetcher, purgeStaleCaches, createStreaming
+- `packages/streaming/src/index.ts` — @sanpo/streaming 공개 엔트리(L2): 셀 로딩/언로딩·우선순위·캐시. api.ts 재수출 + create* 팩토리만. see docs/modules/streaming.md | exports: * from './api.ts', DEFAULT_STREAMING_CONFIG, createDecodePool, DECODE_WORKER_URL, cacheName, createFetcher, purgeStaleCaches, createStreaming
 - `packages/streaming/src/internal/cache-lru.ts` — Cache Storage 용량 상한(06 §7, 1.5 GB): URL별 바이트를 사용 순서(Map 삽입 순서)로 추적하고 초과분을 오래된 것부터 고른다. | exports: CacheLru, createCacheLru
 - `packages/streaming/src/internal/cell-cache.ts` — Cache Storage 계층(06 §7): `sanpo-world-<buildId>`에서 셀 읽기(크기 검사)·쓰기(`Response.clone()`)·삭제 + 1.5 GB 상한 LRU(ADR-0023). | exports: CellCache, CellCacheDeps, createCellCache
 - `packages/streaming/src/internal/cell-index.ts` — cells.idx 조회(존재 여부·바이트 수·레벨별 목록·범위). 파싱은 @sanpo/tile-format. see docs/05-tile-format.md §5, docs/06-world-streaming.md §10 | exports: IndexExtent, CellIndex, createCellIndex, parseCellIndex
@@ -349,6 +352,7 @@
 - `packages/streaming/src/internal/decode-host.ts` — 디코드 워커 본체(환경 독립): 메시지 처리, 요청별 AbortController, 결과 transfer. decode.worker.ts가 self에 연결한다. see docs/06-world-streaming.md §2, §9 | exports: PostFn, DecodeHost, DecodeHostOptions, createDecodeHost
 - `packages/streaming/src/internal/decode-pool.ts` — 디코드 워커 풀(메인): 워커당 동시 perWorker개, 초과분 FIFO 대기, 취소 → 대기열 제거 또는 워커에 cancel. 늦게 온 결과는 id로 폐기. | exports: autoWorkerCount, createDecodePool
 - `packages/streaming/src/internal/decode-util.ts` — 디코드 공용: Result 오류 헬퍼, 취소 확인 함수형, transfer 목록 수집. see docs/06-world-streaming.md §9 | exports: fail, AbortCheck, yieldTask, abortCheck, transferList
+- `packages/streaming/src/internal/decode-worker-url.ts` — 디코드 워커 번들 URL(ADR-0120). 풀이 이 URL로 워커를 띄우고, apps/game은 부팅 첫머리에 같은 URL을 높은 우선순위로 선로딩한다. | exports: DECODE_WORKER_URL
 - `packages/streaming/src/internal/decode.ts` — TKC 파일 → CellPayload(워커 전용): hash32·헤더(셀·buildId) 검사 → 섹션별 디코드(glb=meshopt, gzip 해제). see docs/05-tile-format.md §3–4, docs/06-world-streaming.md §9 | exports: DEFAULT_SECTIONS, DECODABLE, DecodeOptions, decodeCell
 - `packages/streaming/src/internal/decode.worker.ts` — 디코드 워커 엔트리(모듈 워커): self ↔ createDecodeHost 연결만. 예외는 WorkerErrorMessage로 보고. see docs/06-world-streaming.md §9, docs/15-conventions.md §5–6
 - `packages/streaming/src/internal/fetcher.ts` — 셀 fetch: Cache Storage(`sanpo-world-<buildId>`) 조회 → 네트워크(AbortController, 지수 백오프 재시도) → 캐시 저장(상한 LRU). | exports: CACHE_PREFIX, cacheName, cellUrl, retryableStatus, abortableSleep, purgeStaleCaches, createFetcher
