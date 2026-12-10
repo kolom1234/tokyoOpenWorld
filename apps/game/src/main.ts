@@ -11,6 +11,7 @@ import { createShell } from './shell/bridge.ts';
 import { loadingView } from './shell/loading.ts';
 import { menusEnabled, storageOf } from './shell/options.ts';
 import { mountStatusView } from './status-view.ts';
+import { prefetchScripts, workerScriptUrls } from './worker-prefetch.ts';
 import { WORLD_MINI_BASE_URL } from './world-load.ts';
 
 const QUALITY_TIERS = ['low', 'medium', 'high', 'ultra'];
@@ -86,6 +87,8 @@ if (__SANPO_DEBUG_TOOLS__ && q.get('ui-sandbox') === '1') {
   // e2e·실제 GPU 측정 핸들(HUD 시그널 갱신 빈도·화면 상태 — 디버그 모드만).
   if (flags.debug) Object.assign(globalThis, { __SANPO_SHELL__: shell });
   const view = loadingView(mountStatusView(root), shell.loading);
+  // 월드 타일보다 먼저(ADR-0120): 워커 스크립트가 최저 우선순위로 굶지 않게 HTTP 캐시를 데운다.
+  void prefetchScripts(workerScriptUrls({ sim: (flags.crowd ?? 'agents') !== 'off' }));
   boot(view, flags, shell).catch((e: unknown) => {
     view.showError(`부트 실패: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
   });

@@ -39,6 +39,16 @@ export function workerBody(transcoderJs: string): string {
   ].join('\n');
 }
 
+/** 부트스트랩 워커 스크립트를 fetch(High)로 캐시에 데운다 — new Worker 요청은 최저 우선순위라 월드 타일에 굶는다(ADR-0120, _headers max-age). */
+function warm(url: string): Promise<void> {
+  return fetch(url)
+    .then((r) => r.arrayBuffer())
+    .then(
+      () => undefined,
+      () => undefined,
+    );
+}
+
 async function fetchOk(url: string): Promise<Response> {
   const r = await fetch(url);
   if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
@@ -54,7 +64,8 @@ function fetchTranscoder(basisPath: string): Promise<[string, ArrayBuffer]> {
     p = Promise.all([
       fetchOk(`${basisPath}basis_transcoder.js`).then((r) => r.text()),
       fetchOk(`${basisPath}basis_transcoder.wasm`).then((r) => r.arrayBuffer()),
-    ]);
+      warm(`${basisPath}${KTX2_BOOTSTRAP_FILE}`),
+    ]).then(([js, wasm]): [string, ArrayBuffer] => [js, wasm]);
     p.catch(() => transcoderFiles.delete(basisPath));
     transcoderFiles.set(basisPath, p);
   }
