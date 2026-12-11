@@ -1,11 +1,11 @@
 # PROGRESS
-Updated: 2026-12-10 (사람·차량 없음 수정 — 워커 스크립트 선로딩, 브랜치 `claude/worker-prefetch`, ADR-0120. production = 코드 2622552 + 월드 `20261201-86b5612-8d96b9f4`)
+Updated: 2026-12-11 (사람·차량 없음 수정 production ✅ — Deploy f273e79(PR #98, ADR-0120), Claude가 staging 확인 뒤 승인. production = 코드 f273e79 + 월드 `20261201-86b5612-8d96b9f4`)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: 사람·차량 없음 수정(2026-12-10, 사용자 보고, 브랜치 `claude/worker-prefetch`, ADR-0120) — PR·배포 확인 중
-- 원인: Chrome은 `new Worker` 스크립트를 최저 우선순위(VeryLow)로 요청 → Cloudflare HTTP/3가 월드 타일(High)부터 보내 sim 워커(792 KB)가 몇 분씩 오지 않았다(틱 0 → 군중·교통 없음). physics(3.6 MB)·KTX2 부트스트랩(→ 군중 텍스처, `crowd.ready` false)도 같은 이유로 늦었다. #68 이후 미리보기 전부 같은 증상(오래된 문제).
-- 수정: 워커 URL을 Vite `?worker&url`로 공개(`SIM_/PHYSICS_/DECODE_WORKER_URL`) → `main.ts`가 boot 전에 fetch(High)로 선로딩(`worker-prefetch.ts`), KTX2 부트스트랩은 트랜스코더와 함께 받고 `_headers` `max-age=3600`. 로컬 dev 틱·군중 950·차량 90 정상, check·test 통과(부하 시간 초과 5건은 순차 재실행 통과).
-- Next step: PR 미리보기에서 틱·군중·차량 확인 → 배포(위임) → production 확인·docs/13 §8 기록.
+## Current Task: 없음(다음 후보 고르기) — 사람·차량 없음 수정 ✅ production(2026-12-11, PR #98, ADR-0120)
+- 원인: Chrome은 `new Worker` 스크립트를 최저 우선순위(VeryLow)로 요청 → Cloudflare HTTP/3가 월드 타일(High)부터 보내 느린 망에서 sim 워커(792 KB)가 몇 분씩 오지 않았다(틱 0 → 군중·교통 없음). physics(3.6 MB → 걷기 0 m)·KTX2 부트스트랩(→ 군중 텍스처)도 같은 이유. 빠른 망에서는 옛 코드도 정상이라 오래 드러나지 않았다.
+- 수정: 워커 URL을 Vite `?worker&url`로 공개(`SIM_/PHYSICS_/DECODE_WORKER_URL`) → `main.ts`가 boot 전에 fetch(High)로 선로딩(`worker-prefetch.ts`), KTX2 부트스트랩은 트랜스코더와 함께 받고 `_headers` `max-age=3600`.
+- 다음 후보: 군중 팩(3.9 MB) 선로딩 — 느린 망에서 근경 군중이 걷기 진입 뒤 1분가량 늦게 나온다(ADR-0120 Consequences). 그 밖에 렌더 CPU 3차(셀 슬롯 병합 — ADR-0100, 그림자 재질 진동 — ADR-0117), 공원 나무 밀도(월드 재빌드·게시 — 사용자 승인).
 ## 이전 Task: 렌더 CPU 2차 ✅ production(2026-12-10, PR #97, ADR-0119)
 - Done: 프로파일(걷기 21 ms/프레임) → 바인딩 버퍼 쓰기 집계 프레임당 1,516회·520 KiB, 그중 1 KiB `uniformArray` 버퍼 13개가 296회 — three r186 `Buffer.update()`가 늘 true라 그리기마다 배열 전체 writeBuffer. three 패치(UniformArrayNode 내용 버전 + NodeUniformBuffer.update 버전 비교, build 2개 + src 2개) → 741회·133 KiB, updateBinding 2.75 → 0.73 ms·writeBuffer 3.30 → 1.82 ms. 골든 6뷰 콘솔 오류 0·패치 전과 같은 화면(차이 = 바람·차량). `pnpm patch-commit`은 한글 사용자 경로 때문에 깨진 패치를 써서 상대 경로 git diff로 직접 만듦. 젖음 시각 renderGroup 시도는 효과 없어 되돌림. 프레임 시간 A/B는 사용자 Ollama가 GPU를 같이 써서(77 °C 열 감속) 중단.
 - Next step (정확히 한 걸음): 다음 후보 고르기 — 렌더 CPU 3차(셀 슬롯 병합 — ADR-0100, 그림자 재질 진동 — ADR-0117) 또는 공원 나무 밀도(월드 재빌드·게시 — 사용자 승인). 렌더 CPU 2차 프레임 시간 A/B는 GPU를 다른 프로그램(Ollama 등)이 안 쓸 때. 기록 브랜치 `claude/records-2026-12-10`(PR #97 배포 기록)은 다음 기능 PR에 실어 보낸다. 로컬 Playwright 스크립트는 `fakePointerLock`.
@@ -18,6 +18,7 @@ Updated: 2026-12-10 (사람·차량 없음 수정 — 워커 스크립트 선로
 - ⚠️ 발견(2026-11-26): ① 원경 지형 미표시 → M12-T02에서 수정. ② ✅ M12-T08에서 수정 — 상공(300 m+)에서 군중 처음 채우기가 끝나지 않았다(`crowd-sim.ts` spawnCandidate `halfExtents.y = 150` — 플레이어 높이 기준) → 항공 골든뷰 ready 안 됨·원경 군중 0. ③ 골든 ready가 HLOD 도착 전에 나는 경우가 있다(aerial-shinjuku-400m 1회 원경 0).
 
 ## Recently Completed
+- 사람·차량 없음 수정 production(2026-12-11, Deploy f273e79 — Claude 승인, 잡 14:36 UTC): 느린 망 프리뷰 #98 차량 90·군중 950(옛 코드 틱 0), 부팅 A/B 잡음 안(+1.2 MB), staging·production 걷기 1.9 m·C 자유 비행 23.2–24.3 m·구역 밖 17.9 m, 콘솔 오류 0(docs/13 §8).
 - 렌더 CPU 2차 production(2026-12-10, Deploy 2622552 — Claude 승인, 잡 18:12 UTC 12-09): staging·production 걷기 1.9 m·C 자유 비행 23.2–24.5 m·구역 밖 18.2–18.5 m, 콘솔 오류 0, 골든 스크램블·요요기 로컬과 SSIM 0.978–0.994(docs/13 §8).
 - M12-T14 production(2026-12-08, Deploy b644b4e — Claude 승인, 잡 15:55 UTC): staging·production 걷기 1.9 m·C 자유 비행 23.8–24.3 m·구역 밖 17.9–18.2 m, 콘솔 오류 0, 골든 요요기 상공·메이지 잎 화소 로컬과 같음(docs/13 §8).
 - 렌더 CPU 1차·성능 재측정 production(2026-12-08, Deploy 8a8a1ec — Claude 승인 14:30 UTC, 잡 14:34): #94 Deploy는 #95에 밀려 취소. 스모크 staging·production 걷기 1.9–2.1 m·C 자유 비행 24.5–24.9 m·구역 밖 17.7–17.9 m, 콘솔 오류 0(docs/13 §8).
