@@ -160,14 +160,33 @@ describe('load scheduler', () => {
     expect(g.order[1]).toBe('L0_0_0');
     expect(g.priorities).toEqual([undefined, 'low']);
     s.dispose();
-    // holdScore가 urgentScore보다 좁으면 hold 중엔 그 안쪽만(1.2 = 기본 우선순위지만 미룸).
+    // holdScore가 urgentScore보다 좁으면 hold 중엔 그 안쪽 L0만(1.2 = 기본 우선순위지만 미룸, HLOD는 점수 무관 미룸).
     const h = gatedFetcher();
-    const narrow = scheduler(h.fetcher, fakePool(), WORLD_MINI_BUILD_ID, 1.5, 1);
-    narrow.s.hold(new Promise(() => undefined));
-    narrow.s.request(K(0, 0), 1.2);
-    narrow.s.request(K(-1, 0), 0.5);
+    const hlod = packCellKey(1, 0, 0);
+    // 스케줄러는 색인의 has·get만 쓴다 — world-mini(L0 2×2)에 HLOD 셀 하나를 얹은 대역.
+    const index = {
+      has: (k: CellKey) => k === hlod || INDEX.has(k),
+      get: (k: CellKey) => INDEX.get(k === hlod ? K(0, 0) : k),
+    } as unknown as typeof INDEX;
+    const narrow = createLoadScheduler({
+      index,
+      fetcher: h.fetcher,
+      pool: fakePool(),
+      buildId: WORLD_MINI_BUILD_ID,
+      config: FETCH,
+      decodeCapacity: 2,
+      verifyHash: false,
+      urgentScore: 1.5,
+      holdScore: 1,
+      onDone: () => undefined,
+    });
+    narrow.hold(new Promise(() => undefined));
+    narrow.request(K(0, 0), 1.2);
+    expect(narrow.request(hlod, 0.1)).toBe(true);
+    narrow.request(K(-1, 0), 0.5);
     expect(h.order).toEqual(['L0_-1_0']);
-    narrow.s.dispose();
+    expect(narrow.stats().queued).toBe(2);
+    narrow.dispose();
   });
 
   it('cancel works while queued, fetching and decoding; cancelled cells never report', async () => {
