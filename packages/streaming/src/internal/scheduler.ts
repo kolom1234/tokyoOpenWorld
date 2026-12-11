@@ -23,6 +23,8 @@ export interface LoadSchedulerDeps {
   verifyHash: boolean;
   /** 이 점수보다 큰 셀은 fetch `priority: 'low'`(ADR-0121). 생략 = 모두 기본. */
   urgentScore?: number;
+  /** hold 중 시작해도 되는 최대 점수. 생략 = urgentScore. 둘 다 없으면 hold 효과 없음. */
+  holdScore?: number;
   onStage?: (key: CellKey, stage: LoadStage) => void;
   /** 취소된 셀은 호출하지 않는다. */
   onDone: (key: CellKey, r: LoadResult) => void;
@@ -34,7 +36,7 @@ export interface LoadScheduler {
   /** 대기·fetch·디코드 어느 단계든 취소. 없던 셀이면 false. */
   cancel(key: CellKey): boolean;
   stageOf(key: CellKey): LoadStage | undefined;
-  /** until이 끝날 때까지 urgentScore 위 셀은 시작하지 않는다(대기열에 남음, ADR-0121). urgentScore가 없으면 효과 없음. */
+  /** until이 끝날 때까지 holdScore(없으면 urgentScore) 위 셀은 시작하지 않는다(대기열에 남음, ADR-0121). */
   hold(until: Promise<unknown>): void;
   stats(): { queued: number; fetching: number; decoding: number };
   dispose(): void;
@@ -66,13 +68,13 @@ interface State {
   jobs: Map<CellKey, Job>;
   fetching: number;
   decoding: number;
-  /** 진행 중인 hold 수 — 0보다 크면 배경 셀(점수 > urgentScore)은 시작하지 않는다. */
+  /** 진행 중인 hold 수 — 0보다 크면 점수 > holdScore 셀은 시작하지 않는다. */
   holds: number;
 }
 
 /** 대기 중 최저 점수(동률은 키 오름차순). hold 중이면 배경 셀은 건너뛴다. */
 function nextQueued(s: State): Job | undefined {
-  const cap = s.holds > 0 ? s.deps.urgentScore : undefined;
+  const cap = s.holds > 0 ? (s.deps.holdScore ?? s.deps.urgentScore) : undefined;
   let best: Job | undefined;
   for (const j of s.jobs.values()) {
     if (j.stage !== 'queued') continue;

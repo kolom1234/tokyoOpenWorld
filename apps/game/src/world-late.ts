@@ -62,28 +62,40 @@ export function loadMaterialsLater(
   late: LateState,
   log: Logger,
   landcoverUrl?: string,
-  after: Promise<unknown> = Promise.resolve(),
 ): void {
   // 원경 지면 분류(M12-T04)도 같은 "머티리얼 안정" 조건 — 골든뷰가 단색 원경 지면으로 찍히지 않게.
-  void after
-    .then(() => {
-      const jobs: Promise<unknown>[] = [];
-      if (url !== undefined) jobs.push(render.loadMaterials(url).catch((e: unknown) => log.warn('materials', e)));
-      if (landcoverUrl !== undefined)
-        jobs.push(render.loadLandcover(landcoverUrl).catch((e: unknown) => log.warn('landcover', e)));
-      return Promise.allSettled(jobs);
-    })
-    .then(() => {
-      late.materialsSettled = true;
-    });
+  const jobs: Promise<unknown>[] = [];
+  if (url !== undefined) jobs.push(render.loadMaterials(url).catch((e: unknown) => log.warn('materials', e)));
+  if (landcoverUrl !== undefined)
+    jobs.push(render.loadLandcover(landcoverUrl).catch((e: unknown) => log.warn('landcover', e)));
+  void Promise.allSettled(jobs).then(() => {
+    late.materialsSettled = true;
+  });
+}
+
+/** 군중 팩 뒤에 시작하는 적재(ADR-0121): 머티리얼·지면 분류(≈ 27 MB)·나무(≈ 1.5 MB)·간판. */
+export function loadAfterCrowd(
+  render: RenderService,
+  urls: { materials?: string | undefined; landcover?: string | undefined },
+  late: LateState,
+  log: Logger,
+  o: { trees: boolean },
+  gate: Promise<unknown>,
+): void {
+  if (!o.trees) late.treesSettled = true;
+  void gate.then(() => {
+    loadMaterialsLater(render, urls.materials, late, log, urls.landcover);
+    if (o.trees) loadTreesLater(render, late, log);
+    loadSignageLater(render, late, log);
+  });
 }
 
 /** 군중 팩을 기다리는 최대 시간(ADR-0121) — 넘으면 머티리얼도 함께 받는다. */
 export const CROWD_FIRST_MAX_MS = 45_000;
 
 /**
- * 머티리얼·지면 분류(≈ 27 MB)는 군중 팩(≈ 3.7 MB) 뒤에 받는다 — 느린 망에서 같은 High로 겹치면 사람이 걷기 진입 뒤
- * 1분 넘게 늦게 나왔다(ADR-0121). 군중 팩이 끝나거나 maxMs가 지나면 풀린다.
+ * 군중 팩(≈ 3.7 MB)이 먼저 — 느린 망에서 배경 셀·머티리얼과 겹치면 사람이 걷기 진입 뒤 1분 넘게 늦게 나왔다(ADR-0121).
+ * 군중 팩이 끝나거나 maxMs가 지나면 풀린다.
  */
 export function afterCrowdPack(crowdPack: Promise<unknown>, maxMs = CROWD_FIRST_MAX_MS): Promise<void> {
   return Promise.race([crowdPack, new Promise((r) => setTimeout(r, maxMs))]).then(() => undefined);

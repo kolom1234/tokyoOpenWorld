@@ -174,6 +174,7 @@ function assemble(deps: StreamingDeps): Svc {
     decodeCapacity: Math.max(1, pool.stats().workers) * cfg.decode.perWorker,
     verifyHash: cfg.decode.verifyHash,
     urgentScore: cfg.priority.urgentScore,
+    holdScore: cfg.priority.holdScore,
     onStage: (key, stage) => life.stage(key, stage),
     onDone: (key, r) => self && onDone(self, key, r),
   });

@@ -2,7 +2,7 @@
 import { createLogger } from '@sanpo/core';
 import type { RenderService } from '@sanpo/render';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { afterCrowdPack, type LateState, loadMaterialsLater } from '../src/world-late.ts';
+import { afterCrowdPack, type LateState, loadAfterCrowd } from '../src/world-late.ts';
 
 const log = createLogger({ level: 'error' });
 
@@ -11,26 +11,29 @@ function fakes() {
   const render = {
     loadMaterials: async (u: string) => void calls.push(`materials ${u}`),
     loadLandcover: async (u: string) => void calls.push(`landcover ${u}`),
+    loadTrees: async () => void calls.push('trees'),
+    loadSignage: async () => void calls.push('signage'),
   } as unknown as RenderService;
-  const late = { materialsSettled: false } as LateState;
+  const late = { materialsSettled: false, treesSettled: false, signsSettled: false } as LateState;
   return { calls, render, late };
 }
 
 describe('late asset order', () => {
   afterEach(() => vi.useRealTimers());
 
-  it('starts materials and landcover only after the crowd pack settles', async () => {
+  it('starts materials, landcover, trees and signage only after the crowd pack settles', async () => {
     const { calls, render, late } = fakes();
     let finish!: () => void;
     const pack = new Promise<void>((r) => {
       finish = r;
     });
-    loadMaterialsLater(render, '/m.json', late, log, '/lc.png', afterCrowdPack(pack));
+    const urls = { materials: '/m.json', landcover: '/lc.png' };
+    loadAfterCrowd(render, urls, late, log, { trees: true }, afterCrowdPack(pack));
     await Promise.resolve();
     expect(calls).toEqual([]);
     finish();
-    await vi.waitFor(() => expect(late.materialsSettled).toBe(true));
-    expect(calls).toEqual(['materials /m.json', 'landcover /lc.png']);
+    await vi.waitFor(() => expect(late.materialsSettled && late.treesSettled && late.signsSettled).toBe(true));
+    expect(calls).toEqual(['materials /m.json', 'landcover /lc.png', 'trees', 'signage']);
   });
 
   it('stops waiting for a slow crowd pack after maxMs', async () => {
@@ -45,11 +48,12 @@ describe('late asset order', () => {
     expect(released).toBe(true);
   });
 
-  it('a failed crowd pack still releases the gate (callers pass a settled promise)', async () => {
+  it('a failed crowd pack still releases the gate; trees off settles at once', async () => {
     const { calls, render, late } = fakes();
     const pack = Promise.reject(new Error('offline')).catch(() => undefined);
-    loadMaterialsLater(render, '/m.json', late, log, undefined, afterCrowdPack(pack));
-    await vi.waitFor(() => expect(late.materialsSettled).toBe(true));
-    expect(calls).toEqual(['materials /m.json']);
+    loadAfterCrowd(render, { materials: '/m.json' }, late, log, { trees: false }, afterCrowdPack(pack));
+    expect(late.treesSettled).toBe(true);
+    await vi.waitFor(() => expect(late.materialsSettled && late.signsSettled).toBe(true));
+    expect(calls).toEqual(['materials /m.json', 'signage']);
   });
 });

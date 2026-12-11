@@ -35,10 +35,8 @@ import {
   type CrowdMode,
   crowdFarDensitySystem,
   type LateState,
+  loadAfterCrowd,
   loadAvatarLater,
-  loadMaterialsLater,
-  loadSignageLater,
-  loadTreesLater,
   signalLampsOf,
   startCrowdLater,
 } from './world-late.ts';
@@ -237,9 +235,6 @@ function startLateLayers(
 ): void {
   const { render, late } = v;
   loadAvatarLater(render, late, wlog);
-  if (deps.trees === false) late.treesSettled = true;
-  else loadTreesLater(render, late, wlog);
-  loadSignageLater(render, late, wlog);
   const crowd = deps.crowd ?? 'agents';
   let pack: Promise<unknown> = Promise.resolve();
   if (crowd === 'off') late.crowdSettled = true;
@@ -248,10 +243,11 @@ function startLateLayers(
     const far = crowdFarDensitySystem(v.sim, render);
     deps.scheduler.add({ systems: () => [far] });
   }
-  // 군중 팩이 먼저(ADR-0121): 그동안 배경 셀은 미루고, 머티리얼·지면 분류(≈ 27 MB)는 그 뒤에.
+  // 군중 팩이 먼저(ADR-0121): 그동안 먼 셀은 미루고, 머티리얼·지면 분류·나무·간판은 그 뒤에(아바타·열차는 함께).
   const gate = afterCrowdPack(pack);
   late.streaming?.holdBackground(gate);
-  loadMaterialsLater(render, world.materialsUrl, late, wlog, world.landcoverUrl, gate);
+  const urls = { materials: world.materialsUrl, landcover: world.landcoverUrl };
+  loadAfterCrowd(render, urls, late, wlog, { trees: deps.trees !== false }, gate);
   render.setSignalLamps(signalLampsOf(v.sim));
   if (deps.trains === false) late.trainsSettled = true;
   else

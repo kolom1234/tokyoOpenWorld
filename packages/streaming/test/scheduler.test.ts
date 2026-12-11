@@ -76,7 +76,13 @@ function gatedPool(): DecodePool & { aborted: CellKey[] } {
   };
 }
 
-function scheduler(fetcher: Fetcher, pool: DecodePool, buildId = WORLD_MINI_BUILD_ID, urgentScore?: number) {
+function scheduler(
+  fetcher: Fetcher,
+  pool: DecodePool,
+  buildId = WORLD_MINI_BUILD_ID,
+  urgentScore?: number,
+  holdScore?: number,
+) {
   const done = new Map<CellKey, LoadResult>();
   const stages: string[] = [];
   const s = createLoadScheduler({
@@ -88,6 +94,7 @@ function scheduler(fetcher: Fetcher, pool: DecodePool, buildId = WORLD_MINI_BUIL
     decodeCapacity: 2,
     verifyHash: true,
     ...(urgentScore === undefined ? {} : { urgentScore }),
+    ...(holdScore === undefined ? {} : { holdScore }),
     onStage: (k: CellKey, st: LoadStage) => stages.push(`${cellIdString(k)}:${st}`),
     onDone: (k, r) => done.set(k, r),
   });
@@ -135,7 +142,7 @@ describe('load scheduler', () => {
     plain.s.dispose();
   });
 
-  it('hold() keeps background cells queued until it settles; near cells still start (ADR-0121)', async () => {
+  it('hold() keeps cells above holdScore queued until it settles; near cells still start (ADR-0121)', async () => {
     const g = gatedFetcher();
     const { s } = scheduler(g.fetcher, fakePool(), WORLD_MINI_BUILD_ID, 1.5);
     let release!: () => void;
@@ -153,6 +160,14 @@ describe('load scheduler', () => {
     expect(g.order[1]).toBe('L0_0_0');
     expect(g.priorities).toEqual([undefined, 'low']);
     s.dispose();
+    // holdScore가 urgentScore보다 좁으면 hold 중엔 그 안쪽만(1.2 = 기본 우선순위지만 미룸).
+    const h = gatedFetcher();
+    const narrow = scheduler(h.fetcher, fakePool(), WORLD_MINI_BUILD_ID, 1.5, 1);
+    narrow.s.hold(new Promise(() => undefined));
+    narrow.s.request(K(0, 0), 1.2);
+    narrow.s.request(K(-1, 0), 0.5);
+    expect(h.order).toEqual(['L0_-1_0']);
+    narrow.s.dispose();
   });
 
   it('cancel works while queued, fetching and decoding; cancelled cells never report', async () => {

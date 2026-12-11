@@ -24,7 +24,7 @@ Layer: L2 | Depends: core, geo, tile-format, meshoptimizer(디코더) | Used by:
   `DEFAULT_STREAMING_CONFIG`. 테스트 대역용 `FetchLike`·`CacheStorageLike`.
   `DECODE_WORKER_URL`(Vite `?worker&url` — 풀이 이 URL로 워커를 띄우고 game이 부팅 때 선로딩, ADR-0120).
   `PriorityConfig.urgentScore`(기본 1.5): 이 점수 위 셀은 `fetchCell(key, bytes, signal, 'low')` → `fetch(url, { signal, priority: 'low' })`(`CellFetchPriority`, ADR-0121).
-  `StreamingService.holdBackground(until)`: until이 끝날 때까지 그 배경 셀은 시작하지 않는다(가까운 셀·진행 중 요청은 그대로, 내부 scheduler `hold`).
+  `StreamingService.holdBackground(until)`: until이 끝날 때까지 점수 > `PriorityConfig.holdScore`(기본 1.0) 셀은 시작하지 않는다(그 안쪽 셀·진행 중 요청은 그대로, 내부 scheduler `hold`).
 - 내부: `scheduler.ts` `createLoadScheduler({index, fetcher, pool, …, onStage, onDone}) → {request(key, score, sections?), cancel, stageOf, stats}`,
   워커 쪽 `decode.ts` `decodeCell`(기본 섹션에 `props.inst` → `payload.instances.props`·`trees.inst` → `instances.trees`, 버퍼 전송 목록 포함 — M05-T03·T04, `lights.bin` → `payload.lights` M09-T03, `audio.json` → `payload.audio`(모양 검사, M09-T04), `roofs.map` → `payload.roofMap`(KTX2 바이트 전송, M12-T11))·`glb.ts` `decodeGlb`·`decode-host.ts`·`protocol.ts`.
   T03: `service.ts`(조립·프레임 update), `planner.ts` `recompute`(원하는 셀 → 취소 → 순위 요청 → 해제 계획), `lifecycle.ts` `createLifecycle`(상태·보류 payload·ack),

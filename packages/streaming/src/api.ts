@@ -64,6 +64,8 @@ export interface PriorityConfig {
    * 첫 표시 뒤 군중 팩·아바타 같은 일회성 에셋이 배경 스트리밍 뒤로 밀리지 않게(HTTP/3는 우선순위 순으로 보낸다, ADR-0121).
    */
   urgentScore: number;
+  /** `holdBackground` 동안 시작해도 되는 최대 점수(발밑 포함) — urgentScore보다 좁다(ADR-0121). */
+  holdScore: number;
 }
 
 /** 셀 fetch 설정(06 §4, §7, ADR-0022). */
@@ -276,7 +278,7 @@ export interface StreamingService extends SystemProvider {
   /** 콜백은 wiring 1곳만(payload 소유권 단일 이전). 두 번째 등록은 프로그래밍 오류(throw). */
   onReady(cb: (p: CellPayload) => void): Unsubscribe;
   /**
-   * until이 끝날 때까지 배경 셀(점수 > `priority.urgentScore`)의 새 fetch를 미룬다 — 가까운 셀은 그대로.
+   * until이 끝날 때까지 점수 > `priority.holdScore`인 셀의 새 fetch를 미룬다 — 플레이어 가까운 셀은 그대로.
    * 첫 표시 뒤 군중 팩처럼 먼저 와야 하는 일회성 에셋에 대역폭을 비켜 준다(ADR-0121). 이미 시작한 요청은 그대로 둔다.
    */
   holdBackground(until: Promise<unknown>): void;
