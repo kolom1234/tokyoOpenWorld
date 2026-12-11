@@ -31,6 +31,7 @@ import { createStreamingSimWiring } from './wiring/streaming-sim.ts';
 import type { AudioFlags } from './world-audio.ts';
 import { startWorldExtras } from './world-extras.ts';
 import {
+  afterCrowdPack,
   type CrowdMode,
   crowdFarDensitySystem,
   type LateState,
@@ -235,18 +236,20 @@ function startLateLayers(
   wlog: Logger,
 ): void {
   const { render, late } = v;
-  loadMaterialsLater(render, world.materialsUrl, late, wlog, world.landcoverUrl);
   loadAvatarLater(render, late, wlog);
   if (deps.trees === false) late.treesSettled = true;
   else loadTreesLater(render, late, wlog);
   loadSignageLater(render, late, wlog);
   const crowd = deps.crowd ?? 'agents';
+  let pack: Promise<unknown> = Promise.resolve();
   if (crowd === 'off') late.crowdSettled = true;
   else {
-    startCrowdLater(v, world, { mode: crowd, traffic: deps.traffic !== false }, wlog);
+    pack = startCrowdLater(v, world, { mode: crowd, traffic: deps.traffic !== false }, wlog);
     const far = crowdFarDensitySystem(v.sim, render);
     deps.scheduler.add({ systems: () => [far] });
   }
+  // 머티리얼·지면 분류(≈ 27 MB)는 군중 팩 뒤(ADR-0121).
+  loadMaterialsLater(render, world.materialsUrl, late, wlog, world.landcoverUrl, afterCrowdPack(pack));
   render.setSignalLamps(signalLampsOf(v.sim));
   if (deps.trains === false) late.trainsSettled = true;
   else

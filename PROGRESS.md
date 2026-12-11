@@ -1,11 +1,13 @@
 # PROGRESS
-Updated: 2026-12-11 (사람·차량 없음 수정 production ✅ — Deploy f273e79(PR #98, ADR-0120), Claude가 staging 확인 뒤 승인. production = 코드 f273e79 + 월드 `20261201-86b5612-8d96b9f4`)
+Updated: 2026-12-12 (느린 망 군중 지연 줄이기 — 배경 셀 fetch 'low' + 머티리얼은 군중 팩 뒤, 브랜치 `claude/crowd-pack-priority`, ADR-0121. production = 코드 f273e79 + 월드 `20261201-86b5612-8d96b9f4`)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: 없음(다음 후보 고르기) — 사람·차량 없음 수정 ✅ production(2026-12-11, PR #98, ADR-0120)
-- 원인: Chrome은 `new Worker` 스크립트를 최저 우선순위(VeryLow)로 요청 → Cloudflare HTTP/3가 월드 타일(High)부터 보내 느린 망에서 sim 워커(792 KB)가 몇 분씩 오지 않았다(틱 0 → 군중·교통 없음). physics(3.6 MB → 걷기 0 m)·KTX2 부트스트랩(→ 군중 텍스처)도 같은 이유. 빠른 망에서는 옛 코드도 정상이라 오래 드러나지 않았다.
-- 수정: 워커 URL을 Vite `?worker&url`로 공개(`SIM_/PHYSICS_/DECODE_WORKER_URL`) → `main.ts`가 boot 전에 fetch(High)로 선로딩(`worker-prefetch.ts`), KTX2 부트스트랩은 트랜스코더와 함께 받고 `_headers` `max-age=3600`.
-- 다음 후보: 군중 팩(3.9 MB) 선로딩 — 느린 망에서 근경 군중이 걷기 진입 뒤 1분가량 늦게 나온다(ADR-0120 Consequences). 그 밖에 렌더 CPU 3차(셀 슬롯 병합 — ADR-0100, 그림자 재질 진동 — ADR-0117), 공원 나무 밀도(월드 재빌드·게시 — 사용자 승인).
+## Current Task: 느린 망 근경 군중 지연 줄이기(2026-12-12, 사용자 요청, 브랜치 `claude/crowd-pack-priority`, ADR-0121) — PR·배포 확인 중
+- 원인: 첫 표시 직후 배경 셀 63.5 MB·머티리얼 24.5 MB·지면 분류 2.5 MB가 모두 High로 군중 팩(3.7 MB)과 대역폭을 나눠 느린 망에서 사람이 걷기 진입 뒤 ≈ 70 s 늦었다. `fetch` `priority: 'high'` = 기본 High(올릴 수 없음), `crowd.bin` gzip −10 %뿐(Cloudflare가 octet-stream 무압축).
+- 수정: streaming 점수 > `urgentScore` 1.5 셀은 `priority: 'low'`, game은 머티리얼·지면 분류를 군중 팩 뒤(최대 45 s)에 시작. 단위 테스트(스트리밍 2·게임 3) 추가.
+- Next step: PR 미리보기에서 걷기 진입 → 군중 등장 시간 비교(느린 망일 때) → 배포(위임) → 기록.
+## 이전 Task: 사람·차량 없음 수정 ✅ production(2026-12-11, PR #98, ADR-0120)
+- 원인: Chrome은 `new Worker` 스크립트를 최저 우선순위(VeryLow)로 요청 → Cloudflare HTTP/3가 월드 타일(High)부터 보내 느린 망에서 sim 워커(792 KB)가 몇 분씩 오지 않았다. 수정: 워커 URL `?worker&url` 공개 → boot 전 fetch(High) 선로딩, KTX2 부트스트랩 `max-age=3600`.
 ## 이전 Task: 렌더 CPU 2차 ✅ production(2026-12-10, PR #97, ADR-0119)
 - Done: 프로파일(걷기 21 ms/프레임) → 바인딩 버퍼 쓰기 집계 프레임당 1,516회·520 KiB, 그중 1 KiB `uniformArray` 버퍼 13개가 296회 — three r186 `Buffer.update()`가 늘 true라 그리기마다 배열 전체 writeBuffer. three 패치(UniformArrayNode 내용 버전 + NodeUniformBuffer.update 버전 비교, build 2개 + src 2개) → 741회·133 KiB, updateBinding 2.75 → 0.73 ms·writeBuffer 3.30 → 1.82 ms. 골든 6뷰 콘솔 오류 0·패치 전과 같은 화면(차이 = 바람·차량). `pnpm patch-commit`은 한글 사용자 경로 때문에 깨진 패치를 써서 상대 경로 git diff로 직접 만듦. 젖음 시각 renderGroup 시도는 효과 없어 되돌림. 프레임 시간 A/B는 사용자 Ollama가 GPU를 같이 써서(77 °C 열 감속) 중단.
 - Next step (정확히 한 걸음): 다음 후보 고르기 — 렌더 CPU 3차(셀 슬롯 병합 — ADR-0100, 그림자 재질 진동 — ADR-0117) 또는 공원 나무 밀도(월드 재빌드·게시 — 사용자 승인). 렌더 CPU 2차 프레임 시간 A/B는 GPU를 다른 프로그램(Ollama 등)이 안 쓸 때. 기록 브랜치 `claude/records-2026-12-10`(PR #97 배포 기록)은 다음 기능 PR에 실어 보낸다. 로컬 Playwright 스크립트는 `fakePointerLock`.

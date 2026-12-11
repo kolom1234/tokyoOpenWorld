@@ -29,10 +29,12 @@ const FETCH = { ...DEFAULT_STREAMING_CONFIG.fetch, maxConcurrent: 2 };
 function gatedFetcher() {
   const pending = new Map<CellKey, () => void>();
   const order: string[] = [];
+  const priorities: (string | undefined)[] = [];
   const invalidated: CellKey[] = [];
   const fetcher: Fetcher = {
-    fetchCell(key, _n, signal) {
+    fetchCell(key, _n, signal, priority) {
       order.push(cellIdString(key));
+      priorities.push(priority);
       return new Promise((resolve) => {
         const [, ix, iz] = cellIdString(key).split('_').map(Number);
         pending.set(key, () =>
@@ -45,7 +47,7 @@ function gatedFetcher() {
     },
     invalidate: async (key) => void invalidated.push(key),
   };
-  return { fetcher, pending, order, invalidated };
+  return { fetcher, pending, order, priorities, invalidated };
 }
 
 function fakePool(): DecodePool {
@@ -74,7 +76,7 @@ function gatedPool(): DecodePool & { aborted: CellKey[] } {
   };
 }
 
-function scheduler(fetcher: Fetcher, pool: DecodePool, buildId = WORLD_MINI_BUILD_ID) {
+function scheduler(fetcher: Fetcher, pool: DecodePool, buildId = WORLD_MINI_BUILD_ID, urgentScore?: number) {
   const done = new Map<CellKey, LoadResult>();
   const stages: string[] = [];
   const s = createLoadScheduler({
@@ -85,6 +87,7 @@ function scheduler(fetcher: Fetcher, pool: DecodePool, buildId = WORLD_MINI_BUIL
     config: FETCH,
     decodeCapacity: 2,
     verifyHash: true,
+    ...(urgentScore === undefined ? {} : { urgentScore }),
     onStage: (k: CellKey, st: LoadStage) => stages.push(`${cellIdString(k)}:${st}`),
     onDone: (k, r) => done.set(k, r),
   });
@@ -112,6 +115,24 @@ describe('load scheduler', () => {
     for (const k of [K(0, -1), K(-1, -1)]) g.pending.get(k)?.();
     await expect.poll(() => done.size, { timeout: 10_000 }).toBe(4); // 전체 병렬 실행 CPU 경합(해시 검증 디코드)
     expect([...done.values()].every((r) => r.ok)).toBe(true);
+  });
+
+  it('fetches cells above urgentScore with the low priority hint (ADR-0121)', async () => {
+    const g = gatedFetcher();
+    const { s } = scheduler(g.fetcher, fakePool(), WORLD_MINI_BUILD_ID, 1.5);
+    s.request(K(0, 0), -1); // 발밑
+    s.request(K(-1, 0), 1.5); // 경계 = 기본
+    expect(g.order).toEqual(['L0_0_0', 'L0_-1_0']);
+    g.pending.get(K(0, 0))?.();
+    s.request(K(0, -1), 1.6);
+    await expect.poll(() => g.order.length).toBe(3);
+    expect(g.priorities).toEqual([undefined, undefined, 'low']);
+    const h = gatedFetcher();
+    const plain = scheduler(h.fetcher, fakePool()); // urgentScore 없음 = 모두 기본
+    plain.s.request(K(0, 0), 99);
+    expect(h.priorities).toEqual([undefined]);
+    s.dispose();
+    plain.s.dispose();
   });
 
   it('cancel works while queued, fetching and decoding; cancelled cells never report', async () => {

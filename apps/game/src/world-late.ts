@@ -62,15 +62,31 @@ export function loadMaterialsLater(
   late: LateState,
   log: Logger,
   landcoverUrl?: string,
+  after: Promise<unknown> = Promise.resolve(),
 ): void {
   // 원경 지면 분류(M12-T04)도 같은 "머티리얼 안정" 조건 — 골든뷰가 단색 원경 지면으로 찍히지 않게.
-  const jobs: Promise<unknown>[] = [];
-  if (url !== undefined) jobs.push(render.loadMaterials(url).catch((e: unknown) => log.warn('materials', e)));
-  if (landcoverUrl !== undefined)
-    jobs.push(render.loadLandcover(landcoverUrl).catch((e: unknown) => log.warn('landcover', e)));
-  void Promise.allSettled(jobs).then(() => {
-    late.materialsSettled = true;
-  });
+  void after
+    .then(() => {
+      const jobs: Promise<unknown>[] = [];
+      if (url !== undefined) jobs.push(render.loadMaterials(url).catch((e: unknown) => log.warn('materials', e)));
+      if (landcoverUrl !== undefined)
+        jobs.push(render.loadLandcover(landcoverUrl).catch((e: unknown) => log.warn('landcover', e)));
+      return Promise.allSettled(jobs);
+    })
+    .then(() => {
+      late.materialsSettled = true;
+    });
+}
+
+/** 군중 팩을 기다리는 최대 시간(ADR-0121) — 넘으면 머티리얼도 함께 받는다. */
+export const CROWD_FIRST_MAX_MS = 45_000;
+
+/**
+ * 머티리얼·지면 분류(≈ 27 MB)는 군중 팩(≈ 3.7 MB) 뒤에 받는다 — 느린 망에서 같은 High로 겹치면 사람이 걷기 진입 뒤
+ * 1분 넘게 늦게 나왔다(ADR-0121). 군중 팩이 끝나거나 maxMs가 지나면 풀린다.
+ */
+export function afterCrowdPack(crowdPack: Promise<unknown>, maxMs = CROWD_FIRST_MAX_MS): Promise<void> {
+  return Promise.race([crowdPack, new Promise((r) => setTimeout(r, maxMs))]).then(() => undefined);
 }
 
 /** 플레이어 아바타(파이프라인 `characters`, Microsoft Rocketbox MIT — ADR-0057). Vite가 해시 에셋으로 만든다(/assets/*, immutable). */
@@ -118,13 +134,14 @@ const SCRAMBLE_SCENE = { radius: 45, count: 250 };
 /**
  * 군중: 첫 표시 뒤 sim.worker 시작(agents = DetourCrowd tier A, dummy = 원형 걷기) → render.pedestrians 연결 → 군중 팩 적재(≈ 3.9 MB). 실패 = 군중 없이.
  * 교통(M06-T05·T06): 같은 워커 — 차량 SAB → render.vehicles, sim ↔ physics 직결 포트.
+ * 돌려주는 약속 = 군중 팩 적재가 끝남(성공·실패 무관, 워커가 없으면 바로) — 머티리얼이 그 뒤에 받는다(ADR-0121).
  */
 export function startCrowdLater(
   v: { render: RenderService; sim: SimService; ground: GroundQuery; late: LateState },
   world: LoadedWorld,
   o: { mode: Exclude<CrowdMode, 'off'>; traffic: boolean },
   log: Logger,
-): void {
+): Promise<void> {
   const mode = o.mode;
   const s = world.spawnWF;
   const centerWF = { x: s.x, y: v.ground.groundHeightAt(s.x, s.z) ?? s.y, z: s.z };
@@ -141,7 +158,7 @@ export function startCrowdLater(
     : undefined;
   if (!buf) {
     v.late.crowdSettled = true;
-    return;
+    return Promise.resolve();
   }
   v.render.pedestrians.bindShared(buf);
   // 차량(M06-T06): 교통 SAB → render 차량 레이어, sim → physics 직결 포트(플레이어 60 m 안 키네마틱 바디).
@@ -149,7 +166,7 @@ export function startCrowdLater(
   if (traffic) void v.render.vehicles.bindShared(traffic).catch((e: unknown) => log.warn('vehicles', e));
   const physics = v.late.physics;
   if (physics) v.sim.connectPhysics((port) => physics.connectKinematicSource(port));
-  void v.render
+  const pack = v.render
     .loadCrowd(CROWD_URLS)
     .catch((e: unknown) => log.warn('crowd', e))
     .finally(() => {
@@ -158,6 +175,7 @@ export function startCrowdLater(
   const c = SIGNAL_PLANS.sites[0]?.centerWF;
   if (mode === 'scramble' && c?.[0] !== undefined && c[1] !== undefined)
     v.sim.crowdScenario({ x: c[0], y: 0, z: c[1] }, SCRAMBLE_SCENE.radius, SCRAMBLE_SCENE.count);
+  return pack;
 }
 
 /** 원경 군중 밀도(M06-T04): 1 s마다 sim 군중 수(A + B) ÷ 목표 최대(maxA + maxB) → render 원경 스프라이트(시간대·날씨가 원경에도). */

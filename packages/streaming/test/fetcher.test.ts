@@ -45,6 +45,15 @@ describe('fetcher', () => {
     expect(sleeps).toEqual([250, 500, 1000]);
   });
 
+  it('passes the background priority hint to every attempt (ADR-0121)', async () => {
+    const { fetcher, fetch } = setup([503, 'body']);
+    expect((await fetcher.fetchCell(KEY, 1000, undefined, 'low')).ok).toBe(true);
+    expect(fetch.priorities).toEqual(['low', 'low']);
+    const b = setup(['body']);
+    await b.fetcher.fetchCell(KEY, 1000);
+    expect(b.fetch.priorities).toEqual([undefined]); // 기본 = 브라우저 기본(High)
+  });
+
   it('gives up after 3 retries (4 attempts)', async () => {
     const { fetcher, fetch, sleeps } = setup([503]);
     expect(await fetcher.fetchCell(KEY, 1000)).toEqual({

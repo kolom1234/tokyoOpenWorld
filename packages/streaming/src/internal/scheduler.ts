@@ -21,6 +21,8 @@ export interface LoadSchedulerDeps {
   /** 디코드 대기 한도(= 워커 수 × perWorker, 06 §4). */
   decodeCapacity: number;
   verifyHash: boolean;
+  /** 이 점수보다 큰 셀은 fetch `priority: 'low'`(ADR-0121). 생략 = 모두 기본. */
+  urgentScore?: number;
   onStage?: (key: CellKey, stage: LoadStage) => void;
   /** 취소된 셀은 호출하지 않는다. */
   onDone: (key: CellKey, r: LoadResult) => void;
@@ -90,7 +92,10 @@ async function run(s: State, j: Job): Promise<void> {
   const rec = deps.index.get(j.key);
   s.fetching++;
   setStage(s, j, 'fetching');
-  const f = await deps.fetcher.fetchCell(j.key, rec?.byteLength ?? 0, j.ac.signal).finally(() => s.fetching--);
+  const low = deps.urgentScore !== undefined && j.score > deps.urgentScore;
+  const f = await deps.fetcher
+    .fetchCell(j.key, rec?.byteLength ?? 0, j.ac.signal, low ? 'low' : undefined)
+    .finally(() => s.fetching--);
   if (!f.ok) return finish(s, j, err({ stage: 'fetch', error: f.error }));
   if (j.ac.signal.aborted) return;
   s.decoding++;
