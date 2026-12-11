@@ -5,7 +5,7 @@ Updated: 2026-12-12 (느린 망 군중 지연 줄이기 — 배경 셀 fetch 'lo
 ## Current Task: 느린 망 근경 군중 지연 줄이기(2026-12-12, 사용자 요청, 브랜치 `claude/crowd-pack-priority`, ADR-0121) — PR·배포 확인 중
 - 원인: 첫 표시 직후 배경 셀 63.5 MB·머티리얼 24.5 MB·지면 분류 2.5 MB가 모두 High로 군중 팩(3.7 MB)과 대역폭을 나눠 느린 망에서 사람이 걷기 진입 뒤 ≈ 70 s 늦었다. `fetch` `priority: 'high'` = 기본 High(올릴 수 없음), `crowd.bin` gzip −10 %뿐(Cloudflare가 octet-stream 무압축).
 - 수정: streaming 점수 > `urgentScore` 1.5 셀은 `priority: 'low'` + 군중 팩을 받는 동안 HLOD와 점수 > `holdScore` 0.75 L0 셀 시작 보류(`holdBackground`), game은 머티리얼·지면 분류·나무·간판을 군중 팩 뒤(최대 45 s)에 시작(`loadAfterCrowd`). 단위 테스트(스트리밍 3·게임 3) 추가.
-- 측정(DevTools 300 KB/s, 걷기 진입 → 군중 등장): #98 98 s → 'low' + 머티리얼 순서 91 s(스로틀은 우선순위 무시) → hold(urgentScore 기준) 94 s(뷰 안 셀 6개 7.6 MB·나무·간판이 겹침) → holdScore 1.0 + 나무·간판 뒤로 100 s(HLOD 7개 8.7 MB가 겹침 — 점수가 레벨 크기로 나뉘어 작다) → L0만·0.75로 재측정.
+- 측정(DevTools 300 KB/s, 걷기 진입 → 군중 등장): #98 98 s → 'low' + 머티리얼 순서 91 s(스로틀은 우선순위 무시) → hold(urgentScore 기준) 94 s(뷰 안 셀 6개 7.6 MB·나무·간판이 겹침) → holdScore 1.0 + 나무·간판 뒤로 100 s(HLOD 7개 8.7 MB가 겹침 — 점수가 레벨 크기로 나뉘어 작다) → L0만·0.75 = **25 s**(겹친 것 = 아바타·트랜스코더·레일·미니맵 ≈ 7 MB). 빠른 망 A/B(#98 ↔ #99 각 2회): 걷기 10–11 s 같음, 군중 1.8–2.2 → 1.5–1.6 s, 머티리얼 완료 4.3–4.6 → 5.7–6.0 s.
 - Next step: PR 미리보기에서 걷기 진입 → 군중 등장 시간 비교(느린 망일 때) → 배포(위임) → 기록.
 ## 이전 Task: 사람·차량 없음 수정 ✅ production(2026-12-11, PR #98, ADR-0120)
 - 원인: Chrome은 `new Worker` 스크립트를 최저 우선순위(VeryLow)로 요청 → Cloudflare HTTP/3가 월드 타일(High)부터 보내 느린 망에서 sim 워커(792 KB)가 몇 분씩 오지 않았다. 수정: 워커 URL `?worker&url` 공개 → boot 전 fetch(High) 선로딩, KTX2 부트스트랩 `max-age=3600`.
