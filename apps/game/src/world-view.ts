@@ -248,8 +248,10 @@ function startLateLayers(
     const far = crowdFarDensitySystem(v.sim, render);
     deps.scheduler.add({ systems: () => [far] });
   }
-  // 머티리얼·지면 분류(≈ 27 MB)는 군중 팩 뒤(ADR-0121).
-  loadMaterialsLater(render, world.materialsUrl, late, wlog, world.landcoverUrl, afterCrowdPack(pack));
+  // 군중 팩이 먼저(ADR-0121): 그동안 배경 셀은 미루고, 머티리얼·지면 분류(≈ 27 MB)는 그 뒤에.
+  const gate = afterCrowdPack(pack);
+  late.streaming?.holdBackground(gate);
+  loadMaterialsLater(render, world.materialsUrl, late, wlog, world.landcoverUrl, gate);
   render.setSignalLamps(signalLampsOf(v.sim));
   if (deps.trains === false) late.trainsSettled = true;
   else

@@ -52,6 +52,7 @@ score  = max(score, score(parent) + 0.001)  if parent ∈ 같은 요청 후보 &
 - 동시 fetch 최대 8, 디코드 큐는 워커 수 × 2.
 - fetch 우선순위 힌트(ADR-0121): 점수 ≤ `urgentScore` 1.5(발밑 포함 — L0 384 m, 뷰 안 768 m, L1 1.5 km)는 브라우저 기본(High), 그 위 배경 셀은 `priority: 'low'`.
   HTTP/3가 우선순위 순으로 보내므로 첫 표시 뒤 일회성 에셋(군중 팩 등)이 배경 스트리밍 뒤로 밀리지 않는다.
+  `holdBackground(until)` 동안은 배경 셀을 아예 시작하지 않는다(game이 군중 팩 적재 동안 — 최대 45 s).
 - 대역폭 추정(EMA)과 `cells.idx`의 byteLength로 "3초 내 도착 불가" 요청은 한 레벨 위 HLOD를 먼저 요청.
 
 ## 5. HLOD 교체 규칙 (틈/중복 없는 전환)

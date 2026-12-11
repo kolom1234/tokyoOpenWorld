@@ -34,6 +34,8 @@ export interface LoadScheduler {
   /** 대기·fetch·디코드 어느 단계든 취소. 없던 셀이면 false. */
   cancel(key: CellKey): boolean;
   stageOf(key: CellKey): LoadStage | undefined;
+  /** until이 끝날 때까지 urgentScore 위 셀은 시작하지 않는다(대기열에 남음, ADR-0121). urgentScore가 없으면 효과 없음. */
+  hold(until: Promise<unknown>): void;
   stats(): { queued: number; fetching: number; decoding: number };
   dispose(): void;
 }
@@ -64,13 +66,17 @@ interface State {
   jobs: Map<CellKey, Job>;
   fetching: number;
   decoding: number;
+  /** 진행 중인 hold 수 — 0보다 크면 배경 셀(점수 > urgentScore)은 시작하지 않는다. */
+  holds: number;
 }
 
-/** 대기 중 최저 점수(동률은 키 오름차순). */
+/** 대기 중 최저 점수(동률은 키 오름차순). hold 중이면 배경 셀은 건너뛴다. */
 function nextQueued(s: State): Job | undefined {
+  const cap = s.holds > 0 ? s.deps.urgentScore : undefined;
   let best: Job | undefined;
   for (const j of s.jobs.values()) {
     if (j.stage !== 'queued') continue;
+    if (cap !== undefined && j.score > cap) continue;
     if (!best || j.score < best.score || (j.score === best.score && j.key < best.key)) best = j;
   }
   return best;
@@ -132,7 +138,7 @@ function pump(s: State): void {
 }
 
 export function createLoadScheduler(deps: LoadSchedulerDeps): LoadScheduler {
-  const s: State = { deps, jobs: new Map(), fetching: 0, decoding: 0 };
+  const s: State = { deps, jobs: new Map(), fetching: 0, decoding: 0, holds: 0 };
   return {
     request(key, score, sections) {
       if (!deps.index.has(key)) return false;
@@ -155,6 +161,14 @@ export function createLoadScheduler(deps: LoadSchedulerDeps): LoadScheduler {
       return true;
     },
     stageOf: (key) => s.jobs.get(key)?.stage,
+    hold(until) {
+      s.holds++;
+      const release = (): void => {
+        s.holds--;
+        pump(s);
+      };
+      until.then(release, release);
+    },
     stats() {
       let queued = 0;
       for (const j of s.jobs.values()) if (j.stage === 'queued') queued++;

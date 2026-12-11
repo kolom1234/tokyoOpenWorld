@@ -135,6 +135,26 @@ describe('load scheduler', () => {
     plain.s.dispose();
   });
 
+  it('hold() keeps background cells queued until it settles; near cells still start (ADR-0121)', async () => {
+    const g = gatedFetcher();
+    const { s } = scheduler(g.fetcher, fakePool(), WORLD_MINI_BUILD_ID, 1.5);
+    let release!: () => void;
+    s.hold(
+      new Promise<void>((r) => {
+        release = r;
+      }),
+    );
+    s.request(K(0, 0), 4); // 배경 — 미룸
+    s.request(K(-1, 0), 1); // 가까움 — 바로
+    expect(g.order).toEqual(['L0_-1_0']);
+    expect(s.stats().queued).toBe(1);
+    release();
+    await expect.poll(() => g.order.length).toBe(2);
+    expect(g.order[1]).toBe('L0_0_0');
+    expect(g.priorities).toEqual([undefined, 'low']);
+    s.dispose();
+  });
+
   it('cancel works while queued, fetching and decoding; cancelled cells never report', async () => {
     const g = gatedFetcher();
     const pool = gatedPool();

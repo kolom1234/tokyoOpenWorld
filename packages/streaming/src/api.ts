@@ -275,6 +275,11 @@ export interface StreamingService extends SystemProvider {
   groundHeightAt(x: number, z: number): number | undefined;
   /** 콜백은 wiring 1곳만(payload 소유권 단일 이전). 두 번째 등록은 프로그래밍 오류(throw). */
   onReady(cb: (p: CellPayload) => void): Unsubscribe;
+  /**
+   * until이 끝날 때까지 배경 셀(점수 > `priority.urgentScore`)의 새 fetch를 미룬다 — 가까운 셀은 그대로.
+   * 첫 표시 뒤 군중 팩처럼 먼저 와야 하는 일회성 에셋에 대역폭을 비켜 준다(ADR-0121). 이미 시작한 요청은 그대로 둔다.
+   */
+  holdBackground(until: Promise<unknown>): void;
   /** 캐시(없으면 네트워크)에서 다시 읽어 해당 섹션만 디코드(physics용). 실패 시 reject. */
   requestSections(key: CellKey, types: readonly SectionType[]): Promise<Partial<CellPayload>>;
   /** onReady로 넘긴 셀이 해제될 때(해제 직전). */

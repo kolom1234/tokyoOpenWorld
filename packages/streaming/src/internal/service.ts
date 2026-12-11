@@ -300,6 +300,7 @@ export function createStreaming(deps: StreamingDeps): StreamingService {
         if (s.readyCb === cb) s.readyCb = undefined;
       };
     },
+    holdBackground: (until) => s.sched.hold(until),
     requestSections: (key, types) => requestSections(s, key, types),
     onEvicted(cb) {
       s.evictedCbs.add(cb);
