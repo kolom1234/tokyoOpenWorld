@@ -1,12 +1,11 @@
 # PROGRESS
-Updated: 2026-12-12 (느린 망 군중 지연 줄이기 — 배경 셀 fetch 'low' + 머티리얼은 군중 팩 뒤, 브랜치 `claude/crowd-pack-priority`, ADR-0121. production = 코드 f273e79 + 월드 `20261201-86b5612-8d96b9f4`)
+Updated: 2026-12-12 (군중 팩 우선 적재 production ✅ — Deploy 2832ae6(PR #99, ADR-0121), Claude가 staging 확인 뒤 승인. production = 코드 2832ae6 + 월드 `20261201-86b5612-8d96b9f4`)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: 느린 망 근경 군중 지연 줄이기(2026-12-12, 사용자 요청, 브랜치 `claude/crowd-pack-priority`, ADR-0121) — PR·배포 확인 중
-- 원인: 첫 표시 직후 배경 셀 63.5 MB·머티리얼 24.5 MB·지면 분류 2.5 MB가 모두 High로 군중 팩(3.7 MB)과 대역폭을 나눠 느린 망에서 사람이 걷기 진입 뒤 ≈ 70 s 늦었다. `fetch` `priority: 'high'` = 기본 High(올릴 수 없음), `crowd.bin` gzip −10 %뿐(Cloudflare가 octet-stream 무압축).
-- 수정: streaming 점수 > `urgentScore` 1.5 셀은 `priority: 'low'` + 군중 팩을 받는 동안 HLOD와 점수 > `holdScore` 0.75 L0 셀 시작 보류(`holdBackground`), game은 머티리얼·지면 분류·나무·간판을 군중 팩 뒤(최대 45 s)에 시작(`loadAfterCrowd`). 단위 테스트(스트리밍 3·게임 3) 추가.
-- 측정(DevTools 300 KB/s, 걷기 진입 → 군중 등장): #98 98 s → 'low' + 머티리얼 순서 91 s(스로틀은 우선순위 무시) → hold(urgentScore 기준) 94 s(뷰 안 셀 6개 7.6 MB·나무·간판이 겹침) → holdScore 1.0 + 나무·간판 뒤로 100 s(HLOD 7개 8.7 MB가 겹침 — 점수가 레벨 크기로 나뉘어 작다) → L0만·0.75 = **25 s**(겹친 것 = 아바타·트랜스코더·레일·미니맵 ≈ 7 MB). 빠른 망 A/B(#98 ↔ #99 각 2회): 걷기 10–11 s 같음, 군중 1.8–2.2 → 1.5–1.6 s, 머티리얼 완료 4.3–4.6 → 5.7–6.0 s.
-- Next step: PR 미리보기에서 걷기 진입 → 군중 등장 시간 비교(느린 망일 때) → 배포(위임) → 기록.
+## Current Task: 없음(다음 후보 고르기) — 군중 팩 우선 적재 ✅ production(2026-12-12, PR #99, ADR-0121)
+- 결과: 느린 망(DevTools 300 KB/s) 걷기 진입 → 근경 군중 98 s → production 24 s. 빠른 망은 그대로(머티리얼 완료만 +1.4 s).
+- 방법: 배경 셀 fetch 'low'(`urgentScore` 1.5) + 군중 팩 동안 HLOD·점수 > `holdScore` 0.75 L0 보류(`holdBackground`) + 머티리얼·지면 분류·나무·간판은 군중 팩 뒤(`loadAfterCrowd`, 최대 45 s). 아바타·열차·미니맵은 함께.
+- 다음 후보: 렌더 CPU 3차(셀 슬롯 병합 — ADR-0100, 그림자 재질 진동 — ADR-0117), 공원 나무 밀도(월드 재빌드·게시 — 사용자 승인). 느린 망 첫 표시(≈ 27 MB, 300 KB/s에서 ≈ 100 s) 자체는 그대로.
 ## 이전 Task: 사람·차량 없음 수정 ✅ production(2026-12-11, PR #98, ADR-0120)
 - 원인: Chrome은 `new Worker` 스크립트를 최저 우선순위(VeryLow)로 요청 → Cloudflare HTTP/3가 월드 타일(High)부터 보내 느린 망에서 sim 워커(792 KB)가 몇 분씩 오지 않았다. 수정: 워커 URL `?worker&url` 공개 → boot 전 fetch(High) 선로딩, KTX2 부트스트랩 `max-age=3600`.
 ## 이전 Task: 렌더 CPU 2차 ✅ production(2026-12-10, PR #97, ADR-0119)
@@ -21,6 +20,7 @@ Updated: 2026-12-12 (느린 망 군중 지연 줄이기 — 배경 셀 fetch 'lo
 - ⚠️ 발견(2026-11-26): ① 원경 지형 미표시 → M12-T02에서 수정. ② ✅ M12-T08에서 수정 — 상공(300 m+)에서 군중 처음 채우기가 끝나지 않았다(`crowd-sim.ts` spawnCandidate `halfExtents.y = 150` — 플레이어 높이 기준) → 항공 골든뷰 ready 안 됨·원경 군중 0. ③ 골든 ready가 HLOD 도착 전에 나는 경우가 있다(aerial-shinjuku-400m 1회 원경 0).
 
 ## Recently Completed
+- 군중 팩 우선 적재 production(2026-12-12, Deploy 2832ae6 — Claude 승인, 잡 16:02 UTC 12-11): 300 KB/s 걷기 → 군중 98 → 24 s, 빠른 망 걷기 10–11 s 그대로, staging·production 걷기 1.9–2.1 m·C 자유 비행 23.9–25.3 m·구역 밖 18.2 m, 콘솔 오류 0(docs/13 §8).
 - 사람·차량 없음 수정 production(2026-12-11, Deploy f273e79 — Claude 승인, 잡 14:36 UTC): 느린 망 프리뷰 #98 차량 90·군중 950(옛 코드 틱 0), 부팅 A/B 잡음 안(+1.2 MB), staging·production 걷기 1.9 m·C 자유 비행 23.2–24.3 m·구역 밖 17.9 m, 콘솔 오류 0(docs/13 §8).
 - 렌더 CPU 2차 production(2026-12-10, Deploy 2622552 — Claude 승인, 잡 18:12 UTC 12-09): staging·production 걷기 1.9 m·C 자유 비행 23.2–24.5 m·구역 밖 18.2–18.5 m, 콘솔 오류 0, 골든 스크램블·요요기 로컬과 SSIM 0.978–0.994(docs/13 §8).
 - M12-T14 production(2026-12-08, Deploy b644b4e — Claude 승인, 잡 15:55 UTC): staging·production 걷기 1.9 m·C 자유 비행 23.8–24.3 m·구역 밖 17.9–18.2 m, 콘솔 오류 0, 골든 요요기 상공·메이지 잎 화소 로컬과 같음(docs/13 §8).
