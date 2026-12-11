@@ -40,10 +40,12 @@ export function createFakeCaches(): FakeCaches {
 export function scriptedFetch(
   steps: Array<number | 'throw' | 'body' | ArrayBuffer>,
   body: ArrayBuffer,
-): FetchLike & { calls: string[] } {
+): FetchLike & { calls: string[]; priorities: (string | undefined)[] } {
   const calls: string[] = [];
-  const f = async (url: string, init?: { signal?: AbortSignal }) => {
+  const priorities: (string | undefined)[] = [];
+  const f = async (url: string, init?: Parameters<FetchLike>[1]) => {
     calls.push(url);
+    priorities.push(init?.priority);
     if (init?.signal?.aborted) throw new DOMException('aborted', 'AbortError');
     const step = steps[Math.min(calls.length - 1, steps.length - 1)];
     if (step === 'throw') throw new TypeError('network down');
@@ -51,7 +53,7 @@ export function scriptedFetch(
     if (step instanceof ArrayBuffer) return new Response(step, { status: 200 });
     return new Response(null, { status: step ?? 500 });
   };
-  return Object.assign(f, { calls });
+  return Object.assign(f, { calls, priorities });
 }
 
 /** `<root>`를 `/fixtures/world-mini/*`로 서빙(apps/game vite 플러그인과 같은 경로). */

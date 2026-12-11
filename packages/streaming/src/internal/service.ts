@@ -173,6 +173,8 @@ function assemble(deps: StreamingDeps): Svc {
     config: cfg.fetch,
     decodeCapacity: Math.max(1, pool.stats().workers) * cfg.decode.perWorker,
     verifyHash: cfg.decode.verifyHash,
+    urgentScore: cfg.priority.urgentScore,
+    holdScore: cfg.priority.holdScore,
     onStage: (key, stage) => life.stage(key, stage),
     onDone: (key, r) => self && onDone(self, key, r),
   });
@@ -299,6 +301,7 @@ export function createStreaming(deps: StreamingDeps): StreamingService {
         if (s.readyCb === cb) s.readyCb = undefined;
       };
     },
+    holdBackground: (until) => s.sched.hold(until),
     requestSections: (key, types) => requestSections(s, key, types),
     onEvicted(cb) {
       s.evictedCbs.add(cb);

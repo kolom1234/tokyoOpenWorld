@@ -1,7 +1,15 @@
 // 셀 fetch: Cache Storage(`sanpo-world-<buildId>`) 조회 → 네트워크(AbortController, 지수 백오프 재시도) → 캐시 저장(상한 LRU).
 // 메인 스레드에서 돌지만 전부 비동기(파싱 없음). 바이트는 그대로 디코드 워커로 transfer. see docs/06-world-streaming.md §2, §7, ADR-0022·0023
 import { type CellKey, err, ok, type Result, unpackCellKey } from '@sanpo/core';
-import type { CacheStorageLike, CellFetchError, CellFetcherDeps, CellFetchResult, Fetcher, FetchLike } from '../api.ts';
+import type {
+  CacheStorageLike,
+  CellFetchError,
+  CellFetcherDeps,
+  CellFetchPriority,
+  CellFetchResult,
+  Fetcher,
+  FetchLike,
+} from '../api.ts';
 import { type CellCache, createCellCache } from './cell-cache.ts';
 
 /** Cache Storage 이름 접두사(06 §7). 부팅 시 다른 buildId 캐시는 purgeStaleCaches로 삭제. */
@@ -64,10 +72,17 @@ function cancelBody(r: Response): void {
   r.body?.cancel().catch(() => undefined);
 }
 
-async function attempt(f: FetchLike, url: string, expected: number, n: number, signal?: AbortSignal): Promise<Attempt> {
+async function attempt(
+  f: FetchLike,
+  url: string,
+  expected: number,
+  n: number,
+  signal?: AbortSignal,
+  priority?: CellFetchPriority,
+): Promise<Attempt> {
   let res: Response;
   try {
-    res = await f(url, signal ? { signal } : {});
+    res = await f(url, { ...(signal ? { signal } : {}), ...(priority ? { priority } : {}) });
   } catch (e) {
     if (signal?.aborted) return err({ ...aborted(n), retry: false });
     return err({ code: 'network', message: e instanceof Error ? e.message : String(e), attempts: n, retry: true });
@@ -100,9 +115,14 @@ export function createFetcher(deps: CellFetcherDeps): Fetcher {
     ? createCellCache({ storage, name: cacheName(deps.buildId), maxBytes: deps.config.cacheMaxBytes, log })
     : null;
 
-  async function network(url: string, expected: number, signal?: AbortSignal): Promise<Attempt> {
+  async function network(
+    url: string,
+    expected: number,
+    signal?: AbortSignal,
+    priority?: CellFetchPriority,
+  ): Promise<Attempt> {
     for (let n = 1; ; n++) {
-      const r = await attempt(fetchFn, url, expected, n, signal);
+      const r = await attempt(fetchFn, url, expected, n, signal, priority);
       if (r.ok) return r;
       if (!r.error.retry || n > deps.config.retries) return r;
       log.debug(`retry ${n}/${deps.config.retries}`, r.error.message);
@@ -115,13 +135,13 @@ export function createFetcher(deps: CellFetcherDeps): Fetcher {
   }
 
   return {
-    async fetchCell(key, expectedBytes, signal) {
+    async fetchCell(key, expectedBytes, signal, priority) {
       if (signal?.aborted) return err(aborted(0));
       const url = cellUrl(deps.baseUrl, key);
       const cached = await cache?.get(url, expectedBytes);
       if (signal?.aborted) return err(aborted(0));
       if (cached) return ok({ bytes: cached, fromCache: true });
-      const r = await network(url, expectedBytes, signal);
+      const r = await network(url, expectedBytes, signal, priority);
       if (!r.ok) {
         const { retry: _retry, ...e } = r.error;
         return err(e);

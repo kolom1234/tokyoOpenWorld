@@ -59,6 +59,13 @@ export interface PriorityConfig {
   footScore: number;
   /** 부모 선행: 부모가 같은 요청 후보면 자식 점수 ≥ 부모 점수 + 이 값. */
   parentEpsilon: number;
+  /**
+   * 이 점수 이하 셀(발밑 포함)만 fetch 우선순위 기본(High). 그 위(배경 셀)는 `priority: 'low'` —
+   * 첫 표시 뒤 군중 팩·아바타 같은 일회성 에셋이 배경 스트리밍 뒤로 밀리지 않게(HTTP/3는 우선순위 순으로 보낸다, ADR-0121).
+   */
+  urgentScore: number;
+  /** `holdBackground` 동안 시작해도 되는 L0 셀의 최대 점수(발밑 포함, HLOD는 모두 미룸) — urgentScore보다 좁다(ADR-0121). */
+  holdScore: number;
 }
 
 /** 셀 fetch 설정(06 §4, §7, ADR-0022). */
@@ -130,14 +137,20 @@ export interface Fetcher {
     key: CellKey,
     expectedBytes: number,
     signal?: AbortSignal,
+    priority?: CellFetchPriority,
   ): Promise<Result<CellFetchResult, CellFetchError>>;
   /** 캐시된 사본 삭제(워커가 hash32·컨테이너 손상을 보고했을 때 → 다음 요청은 네트워크). */
   invalidate(key: CellKey): Promise<void>;
   /** Cache Storage에 있다고 추적 중인 바이트(상한 LRU 기준, 통계용). */
   cacheBytes?(): number;
 }
+/** 셀 fetch 우선순위 힌트(`fetch` `priority`). 생략 = 브라우저 기본(High). 'low' = 배경 셀(ADR-0121). */
+export type CellFetchPriority = 'low';
 /** fetch 최소 형태(전역 fetch 또는 테스트 대역). */
-export type FetchLike = (url: string, init?: { signal?: AbortSignal }) => Promise<Response>;
+export type FetchLike = (
+  url: string,
+  init?: { signal?: AbortSignal; priority?: CellFetchPriority },
+) => Promise<Response>;
 /** Cache Storage 최소 형태(`globalThis.caches` 또는 테스트 대역). */
 export interface CacheStorageLike {
   open(name: string): Promise<CacheLike>;
@@ -264,6 +277,11 @@ export interface StreamingService extends SystemProvider {
   groundHeightAt(x: number, z: number): number | undefined;
   /** 콜백은 wiring 1곳만(payload 소유권 단일 이전). 두 번째 등록은 프로그래밍 오류(throw). */
   onReady(cb: (p: CellPayload) => void): Unsubscribe;
+  /**
+   * until이 끝날 때까지 HLOD와 점수 > `priority.holdScore`인 L0 셀의 새 fetch를 미룬다 — 플레이어 가까운 L0 셀은 그대로.
+   * 첫 표시 뒤 군중 팩처럼 먼저 와야 하는 일회성 에셋에 대역폭을 비켜 준다(ADR-0121). 이미 시작한 요청은 그대로 둔다.
+   */
+  holdBackground(until: Promise<unknown>): void;
   /** 캐시(없으면 네트워크)에서 다시 읽어 해당 섹션만 디코드(physics용). 실패 시 reject. */
   requestSections(key: CellKey, types: readonly SectionType[]): Promise<Partial<CellPayload>>;
   /** onReady로 넘긴 셀이 해제될 때(해제 직전). */

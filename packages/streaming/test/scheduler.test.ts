@@ -29,10 +29,12 @@ const FETCH = { ...DEFAULT_STREAMING_CONFIG.fetch, maxConcurrent: 2 };
 function gatedFetcher() {
   const pending = new Map<CellKey, () => void>();
   const order: string[] = [];
+  const priorities: (string | undefined)[] = [];
   const invalidated: CellKey[] = [];
   const fetcher: Fetcher = {
-    fetchCell(key, _n, signal) {
+    fetchCell(key, _n, signal, priority) {
       order.push(cellIdString(key));
+      priorities.push(priority);
       return new Promise((resolve) => {
         const [, ix, iz] = cellIdString(key).split('_').map(Number);
         pending.set(key, () =>
@@ -45,7 +47,7 @@ function gatedFetcher() {
     },
     invalidate: async (key) => void invalidated.push(key),
   };
-  return { fetcher, pending, order, invalidated };
+  return { fetcher, pending, order, priorities, invalidated };
 }
 
 function fakePool(): DecodePool {
@@ -74,7 +76,13 @@ function gatedPool(): DecodePool & { aborted: CellKey[] } {
   };
 }
 
-function scheduler(fetcher: Fetcher, pool: DecodePool, buildId = WORLD_MINI_BUILD_ID) {
+function scheduler(
+  fetcher: Fetcher,
+  pool: DecodePool,
+  buildId = WORLD_MINI_BUILD_ID,
+  urgentScore?: number,
+  holdScore?: number,
+) {
   const done = new Map<CellKey, LoadResult>();
   const stages: string[] = [];
   const s = createLoadScheduler({
@@ -85,6 +93,8 @@ function scheduler(fetcher: Fetcher, pool: DecodePool, buildId = WORLD_MINI_BUIL
     config: FETCH,
     decodeCapacity: 2,
     verifyHash: true,
+    ...(urgentScore === undefined ? {} : { urgentScore }),
+    ...(holdScore === undefined ? {} : { holdScore }),
     onStage: (k: CellKey, st: LoadStage) => stages.push(`${cellIdString(k)}:${st}`),
     onDone: (k, r) => done.set(k, r),
   });
@@ -112,6 +122,71 @@ describe('load scheduler', () => {
     for (const k of [K(0, -1), K(-1, -1)]) g.pending.get(k)?.();
     await expect.poll(() => done.size, { timeout: 10_000 }).toBe(4); // 전체 병렬 실행 CPU 경합(해시 검증 디코드)
     expect([...done.values()].every((r) => r.ok)).toBe(true);
+  });
+
+  it('fetches cells above urgentScore with the low priority hint (ADR-0121)', async () => {
+    const g = gatedFetcher();
+    const { s } = scheduler(g.fetcher, fakePool(), WORLD_MINI_BUILD_ID, 1.5);
+    s.request(K(0, 0), -1); // 발밑
+    s.request(K(-1, 0), 1.5); // 경계 = 기본
+    expect(g.order).toEqual(['L0_0_0', 'L0_-1_0']);
+    g.pending.get(K(0, 0))?.();
+    s.request(K(0, -1), 1.6);
+    await expect.poll(() => g.order.length).toBe(3);
+    expect(g.priorities).toEqual([undefined, undefined, 'low']);
+    const h = gatedFetcher();
+    const plain = scheduler(h.fetcher, fakePool()); // urgentScore 없음 = 모두 기본
+    plain.s.request(K(0, 0), 99);
+    expect(h.priorities).toEqual([undefined]);
+    s.dispose();
+    plain.s.dispose();
+  });
+
+  it('hold() keeps cells above holdScore queued until it settles; near cells still start (ADR-0121)', async () => {
+    const g = gatedFetcher();
+    const { s } = scheduler(g.fetcher, fakePool(), WORLD_MINI_BUILD_ID, 1.5);
+    let release!: () => void;
+    s.hold(
+      new Promise<void>((r) => {
+        release = r;
+      }),
+    );
+    s.request(K(0, 0), 4); // 배경 — 미룸
+    s.request(K(-1, 0), 1); // 가까움 — 바로
+    expect(g.order).toEqual(['L0_-1_0']);
+    expect(s.stats().queued).toBe(1);
+    release();
+    await expect.poll(() => g.order.length).toBe(2);
+    expect(g.order[1]).toBe('L0_0_0');
+    expect(g.priorities).toEqual([undefined, 'low']);
+    s.dispose();
+    // holdScore가 urgentScore보다 좁으면 hold 중엔 그 안쪽 L0만(1.2 = 기본 우선순위지만 미룸, HLOD는 점수 무관 미룸).
+    const h = gatedFetcher();
+    const hlod = packCellKey(1, 0, 0);
+    // 스케줄러는 색인의 has·get만 쓴다 — world-mini(L0 2×2)에 HLOD 셀 하나를 얹은 대역.
+    const index = {
+      has: (k: CellKey) => k === hlod || INDEX.has(k),
+      get: (k: CellKey) => INDEX.get(k === hlod ? K(0, 0) : k),
+    } as unknown as typeof INDEX;
+    const narrow = createLoadScheduler({
+      index,
+      fetcher: h.fetcher,
+      pool: fakePool(),
+      buildId: WORLD_MINI_BUILD_ID,
+      config: FETCH,
+      decodeCapacity: 2,
+      verifyHash: false,
+      urgentScore: 1.5,
+      holdScore: 1,
+      onDone: () => undefined,
+    });
+    narrow.hold(new Promise(() => undefined));
+    narrow.request(K(0, 0), 1.2);
+    expect(narrow.request(hlod, 0.1)).toBe(true);
+    narrow.request(K(-1, 0), 0.5);
+    expect(h.order).toEqual(['L0_-1_0']);
+    expect(narrow.stats().queued).toBe(2);
+    narrow.dispose();
   });
 
   it('cancel works while queued, fetching and decoding; cancelled cells never report', async () => {

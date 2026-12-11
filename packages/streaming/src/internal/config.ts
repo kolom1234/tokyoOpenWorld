@@ -25,6 +25,10 @@ export const DEFAULT_STREAMING_CONFIG: StreamingConfig = {
     teleportFactor: 0.05,
     footScore: -1,
     parentEpsilon: 1e-3,
+    // 첫 표시 반경(L0 384 m ÷ 256 m = 1.5)과 같은 점수까지 기본 우선순위, 그 밖은 'low'(ADR-0121).
+    urgentScore: 1.5,
+    // 군중 팩을 받는 동안(holdBackground)은 L0 192 m(뷰 안 384 m)까지만, HLOD는 미룸 — 첫 표시 범위는 이미 적재됨(ADR-0121).
+    holdScore: 0.75,
   },
   // L1 64 → 80: 고고도 R1 3.5 km의 해제 반경(4.375 km) 셀 수 최대 80(ADR-0021).
   residentMax: [72, 80, 64, 16],
