@@ -31,6 +31,7 @@ import { createGpuTimer, type GpuTimer } from './renderer/gpu-timer.ts';
 import { initRenderer } from './renderer/init.ts';
 import { createRoofMaps, type RoofMaps } from './roofs/roof-maps.ts';
 import { type Avatar, createAvatar } from './scene/avatar.ts';
+import { createPageUploader } from './scene/batch-upload.ts';
 import { batchKinds, type CellBatches, createCellBatches } from './scene/cell-batch.ts';
 import { type CellSet, createCellSet } from './scene/cell-node.ts';
 import { createHlodSwitch, type HlodSwitch } from './scene/hlod-switch.ts';
@@ -320,6 +321,17 @@ function finishContext(
   return ctx as RenderContext;
 }
 
+/** 셀 정적 배치(ADR-0122): 꺼지면 종류 없음(전부 개별 메시), WebGPU면 구간 스테이징 업로드. */
+function cellBatchesOf(
+  cfg: RenderConfig,
+  materials: MaterialRegistry,
+  graph: SceneGraph,
+  gpu: WebGPURenderer | null,
+): CellBatches {
+  const kinds = cfg.cellBatching ? batchKinds(materials, graph.roots) : [];
+  return createCellBatches(kinds, gpu ? createPageUploader(gpu) : null);
+}
+
 export async function createRenderContext(deps: RenderDeps): Promise<RenderContext> {
   const cfg = mergeConfig(DEFAULT_RENDER_CONFIG, deps.config ?? {});
   const log = deps.log.child('render');
@@ -330,7 +342,7 @@ export async function createRenderContext(deps: RenderDeps): Promise<RenderConte
   const materials = createMaterialRegistry(library, envUniforms, cfg.facade);
   const roofs = createRoofMaps(renderer, cfg.basisPath, log, backend === 'webgpu');
   const [hlod, view] = [createHlodSwitch(), createRenderView(cfg, deps.bus, log)];
-  const batches = createCellBatches(cfg.cellBatching ? batchKinds(materials, graph.roots) : []);
+  const batches = cellBatchesOf(cfg, materials, graph, backend === 'webgpu' ? renderer : null);
   renderer.toneMappingExposure = cfg.exposure;
   // 하드웨어 = 후처리 + 환경 프로브 + 그림자, 소프트웨어(SwiftShader — CI) = 직접 렌더 + 하늘 배경(ADR-0028). `debugForcePost` = CI 정지 떨림 e2e.
   const post = !software || cfg.debugForcePost;

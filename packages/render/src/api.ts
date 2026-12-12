@@ -90,7 +90,7 @@ export interface RenderConfig {
   debugGpuLoad: number;
   /** 소프트웨어 래스터(SwiftShader — CI)에서도 후처리 체인(GTAO·TAAU 등)을 켠다(`?forcePost=1`, 정지 떨림 e2e). 그림자·동적 해상도는 따로 끈다. */
   debugForcePost: boolean;
-  /** 셀 정적 메시 배치(ADR-0122 — L0 지형·도로·노면 표시·전선을 BatchedMesh 페이지로). false = 셀마다 개별 메시(`?batch=0`, 비용 A/B). */
+  /** 셀 정적 메시 배치(ADR-0122 — L0 지면·표시·전선·파사드·랜드마크 + HLOD를 BatchedMesh 페이지로). false = 셀마다 개별 메시(`?batch=0`, 비용 A/B). */
   cellBatching: boolean;
 }
 

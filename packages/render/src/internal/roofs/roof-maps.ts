@@ -15,7 +15,6 @@ import {
   type CompressedTexture,
   LinearFilter,
   LinearMipmapLinearFilter,
-  type Mesh,
   RGB_ETC1_Format,
   RGB_ETC2_Format,
   RGB_S3TC_DXT1_Format,
@@ -43,6 +42,11 @@ const ANISOTROPY = 4;
 /** 이 이상 걸린 한 번은 단계·세부를 로그로 남긴다(T11 수락 2 ms — staging·production에서만 드물게 2.5–4.8 ms, 원인 계측). */
 const SLOW_MS = 2;
 
+/** 지도 대상: 건물 메시 또는 배치 핸들(ADR-0122 — 페이지가 userData.roofMap을 인스턴스 데이터로 옮긴다). */
+export interface RoofTarget {
+  readonly userData: Record<string, unknown>;
+}
+
 /** 메인 스레드 단계: 트랜스코드 요청 · 첫 설치(배열 생성) · 층 쓰기 한 걸음. */
 type Phase = 'request' | 'create' | 'write';
 
@@ -53,7 +57,7 @@ interface Entry {
   cx: number;
   cz: number;
   vec: Vector4;
-  meshes: Mesh[];
+  meshes: RoofTarget[];
   slot: number;
   busy: boolean;
   failed: boolean;
@@ -73,7 +77,7 @@ export interface RoofMapStats {
 
 export interface RoofMaps {
   /** 셀 추가: 지도가 있으면 건물 메시에 userData.roofMap(층 −1로 시작)을 달고 등록. */
-  attach(key: CellKey, map: RoofMapData | undefined, originWF: Readonly<Vec3d>, meshes: readonly Mesh[]): void;
+  attach(key: CellKey, map: RoofMapData | undefined, originWF: Readonly<Vec3d>, meshes: readonly RoofTarget[]): void;
   detach(key: CellKey): void;
   /** renderPrep(setReady 뒤): 층 계획 → 트랜스코드 시작·층 쓰기 한 걸음 또는 설치 시작(≤ 1). 반환 = 그 수(0|1). */
   update(cameraWF: Readonly<Vec3d>): number;
@@ -241,7 +245,7 @@ function attach(
   key: CellKey,
   map: RoofMapData | undefined,
   o: Readonly<Vec3d>,
-  meshes: readonly Mesh[],
+  meshes: readonly RoofTarget[],
 ): void {
   detach(s, key);
   if (!map || s.off || meshes.length === 0) return;

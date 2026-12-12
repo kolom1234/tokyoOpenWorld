@@ -129,14 +129,21 @@ function createStaging(ctx: RenderContext) {
       },
       async compileStaged() {
         if (!holder) return;
-        // 배치 페이지(ADR-0122 — 대기 셀 인스턴스는 숨김)도 잠깐 묶음으로 옮겨 실제 페이지의 노드·파이프라인을 만든다.
-        const pages = ctx.batches.pages.flatMap((p) => (p.parent ? [[p, p.parent] as const] : []));
-        for (const [p] of pages) holder.add(p);
+        // 배치 페이지·쌍둥이(ADR-0122 — 대기 셀 인스턴스는 숨김)도 잠깐 묶음으로 옮겨 실제 페이지의 노드·파이프라인을 만든다.
+        // 빈 쌍둥이는 숨겨져 있다(batch-twin) — 컴파일 동안만 보이게.
+        const pages = ctx.batches.renderables().flatMap((p) => (p.parent ? [[p, p.parent, p.visible] as const] : []));
+        for (const [p] of pages) {
+          holder.add(p);
+          p.visible = true;
+        }
         const t0 = performance.now();
         try {
           if (holder.children.length > 0) await ctx.renderer.compileAsync(holder, ctx.view.camera, ctx.graph.scene);
         } finally {
-          for (const [p, parent] of pages) parent.add(p);
+          for (const [p, parent, visible] of pages) {
+            parent.add(p);
+            p.visible = visible;
+          }
         }
         ctx.log.info(
           `staged cells compiled (${holder.children.length} groups, ${pages.length} batch pages) ${Math.round(performance.now() - t0)} ms`,
