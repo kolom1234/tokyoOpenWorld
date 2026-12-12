@@ -31,6 +31,7 @@ import { createGpuTimer, type GpuTimer } from './renderer/gpu-timer.ts';
 import { initRenderer } from './renderer/init.ts';
 import { createRoofMaps, type RoofMaps } from './roofs/roof-maps.ts';
 import { type Avatar, createAvatar } from './scene/avatar.ts';
+import { batchKinds, type CellBatches, createCellBatches } from './scene/cell-batch.ts';
 import { type CellSet, createCellSet } from './scene/cell-node.ts';
 import { createHlodSwitch, type HlodSwitch } from './scene/hlod-switch.ts';
 import { createRenderView, type RenderView } from './scene/render-view.ts';
@@ -61,6 +62,8 @@ export interface RenderContext {
   readonly view: RenderView;
   readonly hlod: HlodSwitch;
   readonly cells: CellSet;
+  /** 셀 정적 메시 배치 페이지(ADR-0122) — `cellBatching: false`면 종류 없음(모두 개별 메시). */
+  readonly batches: CellBatches;
   /** 플레이어 아바타(dynamic 루트, M04-T05). */
   readonly avatar: Avatar;
   /** 거리 소품 인스턴스 풀(prop 루트, M05-T03). */
@@ -327,6 +330,7 @@ export async function createRenderContext(deps: RenderDeps): Promise<RenderConte
   const materials = createMaterialRegistry(library, envUniforms, cfg.facade);
   const roofs = createRoofMaps(renderer, cfg.basisPath, log, backend === 'webgpu');
   const [hlod, view] = [createHlodSwitch(), createRenderView(cfg, deps.bus, log)];
+  const batches = createCellBatches(cfg.cellBatching ? batchKinds(materials, graph.roots) : []);
   renderer.toneMappingExposure = cfg.exposure;
   // 하드웨어 = 후처리 + 환경 프로브 + 그림자, 소프트웨어(SwiftShader — CI) = 직접 렌더 + 하늘 배경(ADR-0028). `debugForcePost` = CI 정지 떨림 e2e.
   const post = !software || cfg.debugForcePost;
@@ -357,7 +361,8 @@ export async function createRenderContext(deps: RenderDeps): Promise<RenderConte
     materials,
     view,
     hlod,
-    cells: createCellSet(materials, graph.roots, hlod, roofs),
+    cells: createCellSet(materials, graph.roots, hlod, roofs, batches),
+    batches,
     roofs,
     ...actors,
     ...late,

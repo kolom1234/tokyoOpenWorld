@@ -14,6 +14,7 @@ describe('describeDebug', () => {
       drawCalls: 9,
       triangles: 230499,
       cells: 4,
+      batches: { pages: 0, instances: 0, capacityMB: 0, usedMB: 0 },
       originRebases: 2,
       renderOriginWF: { x: 4096, y: 0, z: 0 },
       hlodParents: 3,

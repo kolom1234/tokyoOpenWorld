@@ -1,11 +1,16 @@
 # PROGRESS
-Updated: 2026-12-12 (군중 팩 우선 적재 production ✅ — Deploy 2832ae6(PR #99, ADR-0121), Claude가 staging 확인 뒤 승인. production = 코드 2832ae6 + 월드 `20261201-86b5612-8d96b9f4`)
+Updated: 2026-12-13 (렌더 CPU 3차 1단계 — 셀 정적 메시 배치, 브랜치 `claude/render-cpu-3-batching`, ADR-0122. production = 코드 2832ae6 + 월드 `20261201-86b5612-8d96b9f4`)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: 없음(다음 후보 고르기) — 군중 팩 우선 적재 ✅ production(2026-12-12, PR #99, ADR-0121)
+## Current Task: 렌더 CPU 3차 — 셀 정적 메시 배치(ADR-0122) 1단계 ✅ 브랜치(PR 대기) → 2단계(파사드·랜드마크·HLOD)
+- 계기: 2026-12-12 전체 검토(S급 상업 기준) — 성능이 가장 큰 결손(1440p High p50 23–27·p95 42–46 ms, 메인 스레드 p95 36–38 ms vs 예산 6 ms).
+- 진단(headless 실제 GPU, 스크램블 질주): 메인 ≈ 17 ms/프레임 중 렌더 15.5 ms, 비용이 three 객체당 경로에 퍼짐(드로우 1회 ≈ 30–90 µs). 셀 정적 메시가 드로우의 60 %(걷기 L0 본 62·그림자 42·HLOD 76회).
+- 1단계 Done: `scene/{range-alloc,batch-page,cell-batch}.ts` — three BatchedMesh 페이지(구간 재사용·색인 오프셋 복사·3성분 8비트 속성 4성분 패딩), L0 지형·도로·노면 표시·전선. 부팅 대기 = 숨긴 인스턴스·compileStaged에 실제 페이지, precompileBase = 빈 페이지. `RenderConfig.cellBatching`(`?batch=0` A/B)·`RenderStats.batches`.
+  결과: 이 범주 33.5회 → 페이지 3–5개, 객체 처리 1.1–1.45 → 0.4 ms(계측, 실제 ≈ 0.5–0.8 ms/프레임). 순간이동 히치 = 끔과 같음(패딩 전엔 나빴다 — three가 Int8×3 갱신마다 전체 재패딩). 골든 4뷰 SSIM 0.982–0.998(차이 = 군중·차량·영상·바람), e2e 19/19, 단위 1,115.
+- Next step (정확히 한 걸음): PR 열기 → CI·preview → staging 스모크 → production(코드만). 그다음 2단계: 객체별 uniform(파사드 `roofMap`, HLOD 페이드 vec4 × 4)을 인스턴스 데이터 텍스처(`batchIndirectIndex`로 조회)로 옮기고 파사드 깊이 프리패스 쌍둥이(같은 페이지 공유 — 컬링 상태 공유)·그림자 캐스터·HLOD 디더 변형 전환을 배치로. 예상 몫 걷기 ≈ 5–6 ms(계측).
+- 다른 후보: 그림자 재질 진동(ADR-0117), 공원 나무 밀도(월드 재빌드·게시 — 사용자 승인). 느린 망 첫 표시(≈ 27 MB, 300 KB/s에서 ≈ 100 s) 자체는 그대로.
+## 이전 Task: 군중 팩 우선 적재 ✅ production(2026-12-12, PR #99, ADR-0121)
 - 결과: 느린 망(DevTools 300 KB/s) 걷기 진입 → 근경 군중 98 s → production 24 s. 빠른 망은 그대로(머티리얼 완료만 +1.4 s).
-- 방법: 배경 셀 fetch 'low'(`urgentScore` 1.5) + 군중 팩 동안 HLOD·점수 > `holdScore` 0.75 L0 보류(`holdBackground`) + 머티리얼·지면 분류·나무·간판은 군중 팩 뒤(`loadAfterCrowd`, 최대 45 s). 아바타·열차·미니맵은 함께.
-- 다음 후보: 렌더 CPU 3차(셀 슬롯 병합 — ADR-0100, 그림자 재질 진동 — ADR-0117), 공원 나무 밀도(월드 재빌드·게시 — 사용자 승인). 느린 망 첫 표시(≈ 27 MB, 300 KB/s에서 ≈ 100 s) 자체는 그대로.
 ## 이전 Task: 사람·차량 없음 수정 ✅ production(2026-12-11, PR #98, ADR-0120)
 - 원인: Chrome은 `new Worker` 스크립트를 최저 우선순위(VeryLow)로 요청 → Cloudflare HTTP/3가 월드 타일(High)부터 보내 느린 망에서 sim 워커(792 KB)가 몇 분씩 오지 않았다. 수정: 워커 URL `?worker&url` 공개 → boot 전 fetch(High) 선로딩, KTX2 부트스트랩 `max-age=3600`.
 ## 이전 Task: 렌더 CPU 2차 ✅ production(2026-12-10, PR #97, ADR-0119)

@@ -19,4 +19,5 @@ export const DEFAULT_RENDER_CONFIG: RenderConfig = {
   gpuBenchmarksPath: '/detect-gpu/',
   debugGpuLoad: 0,
   debugForcePost: false,
+  cellBatching: true,
 };

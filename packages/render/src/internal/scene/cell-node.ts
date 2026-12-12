@@ -5,6 +5,7 @@ import { Box3, BufferAttribute, BufferGeometry, Group, Mesh, Sphere, Vector3, ty
 import { createHlodFades } from '../materials/hlod.ts';
 import type { MaterialRegistry } from '../materials/registry.ts';
 import type { RoofMaps } from '../roofs/roof-maps.ts';
+import { type BatchHandle, batchKindOf, type CellBatches } from './cell-batch.ts';
 import type { HlodSwitch } from './hlod-switch.ts';
 import { toRender } from './origin.ts';
 import { releaseRenderObjects } from './release.ts';
@@ -24,9 +25,12 @@ export interface CellRenderNode {
   readonly originWF: Readonly<Vec3d>;
   /** hlod.mesh가 있으면 자식 페이드 벡터(메시 userData와 공유). */
   readonly hlodFades?: readonly Vector4[];
-  /** 슬롯별 그룹(각 레이어 루트의 자식). */
+  /** 슬롯별 그룹(각 레이어 루트의 자식) — 개별 메시가 있는 슬롯만. */
   readonly groups: readonly Group[];
   readonly meshes: readonly Mesh[];
+  /** 배치 페이지에 들어간 프리미티브(ADR-0122). */
+  readonly batched: readonly BatchHandle[];
+  readonly batches?: CellBatches;
   readonly triangles: number;
 }
 
@@ -109,14 +113,30 @@ export function hlodNeedsDither(fades: readonly Vector4[]): boolean {
   return false;
 }
 
+/** 배치 대상이면 페이지로 복사(원본 지오메트리는 GPU에 올리지 않고 버린다). 반환 = 핸들 또는 null(개별 메시로). */
+function tryBatch(
+  batches: CellBatches | undefined,
+  slot: MeshSlot,
+  prim: Primitive,
+  geometry: BufferGeometry,
+  p: CellPayload,
+  renderOriginWF: Readonly<Vec3d>,
+): BatchHandle | null {
+  const kind = batches ? batchKindOf(slot, prim.materialId) : undefined;
+  if (!batches || kind === undefined) return null;
+  return batches.add(kind, geometry, p.originWF, renderOriginWF);
+}
+
 export function createCellNode(
   p: CellPayload,
   materials: MaterialRegistry,
   roots: Readonly<Record<LayerRoot, Group>>,
   renderOriginWF: Readonly<Vec3d>,
+  batches?: CellBatches,
 ): CellRenderNode {
   const groups: Group[] = [];
   const meshes: Mesh[] = [];
+  const batched: BatchHandle[] = [];
   let triangles = 0;
   const hlodFades = p.meshes.hlod ? createHlodFades() : undefined;
   const cellSeed = cellSeedOf(p.key);
@@ -129,8 +149,15 @@ export function createCellNode(
     group.matrixAutoUpdate = false;
     for (const prim of mesh.primitives) {
       const hlod = slot === 'hlod';
+      const geometry = buildGeometry(prim);
+      const h = tryBatch(batches, slot, prim, geometry, p, renderOriginWF);
+      if (h) {
+        batched.push(h);
+        triangles += h.triangles;
+        continue;
+      }
       const material = hlod ? materials.getHlod(prim.materialId) : materials.get(prim.materialId);
-      const m = new Mesh(buildGeometry(prim), material);
+      const m = new Mesh(geometry, material);
       m.name = `${p.id}/${slot}/${prim.materialId}`;
       m.matrixAutoUpdate = false;
       // 그림자(M03-T03): 건물·랜드마크만 드리우고, HLOD(원경, 그림자 거리 600 m 밖)는 받지도 않는다.
@@ -147,6 +174,7 @@ export function createCellNode(
         group.add(prepassTwin(m, materials));
       }
     }
+    if (group.children.length === 0) continue;
     roots[SLOT_ROOT[slot]].add(group);
     groups.push(group);
   }
@@ -154,7 +182,9 @@ export function createCellNode(
     originWF: { ...p.originWF },
     groups,
     meshes,
+    batched,
     triangles,
+    ...(batches ? { batches } : {}),
     ...(hlodFades ? { hlodFades } : {}),
   };
   placeCellNode(node, renderOriginWF);
@@ -167,6 +197,7 @@ export function placeCellNode(node: CellRenderNode, renderOriginWF: Readonly<Vec
     toRender(g.position, node.originWF, renderOriginWF);
     g.updateMatrix();
   }
+  for (const h of node.batched) node.batches?.place(h, node.originWF, renderOriginWF);
 }
 
 export function disposeCellNode(node: CellRenderNode): void {
@@ -175,6 +206,7 @@ export function disposeCellNode(node: CellRenderNode): void {
     releaseRenderObjects(g);
   }
   for (const m of node.meshes) m.geometry.dispose();
+  for (const h of node.batched) node.batches?.remove(h);
 }
 
 /** 키 → 셀 노드 모음(교체·제거·원점 재설정 일괄 재배치). */
@@ -195,6 +227,7 @@ export function createCellSet(
   roots: Readonly<Record<LayerRoot, Group>>,
   hlod?: HlodSwitch,
   roofs?: RoofMaps,
+  batches?: CellBatches,
 ): CellSet {
   const cells = new Map<CellKey, CellRenderNode>();
   const dithering = new Set<CellKey>();
@@ -219,7 +252,7 @@ export function createCellSet(
     },
     add(p, origin) {
       remove(p.key);
-      const node = createCellNode(p, materials, roots, origin);
+      const node = createCellNode(p, materials, roots, origin, batches);
       cells.set(p.key, node);
       if (node.hlodFades) hlod?.attach(p.key, node.hlodFades);
       roofs?.attach(
