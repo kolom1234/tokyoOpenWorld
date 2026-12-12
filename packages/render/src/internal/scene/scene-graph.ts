@@ -7,6 +7,9 @@ const SKY_BACKGROUND = 0x9ec5ec;
 
 export type LayerRoot = 'terrain' | 'road' | 'building' | 'override' | 'prop' | 'vegetation' | 'dynamic' | 'light';
 
+/** 07 §3 머티리얼 순서 앞(renderOrder −1): 같은 지오메트리를 깊이만 먼저 → 파사드·지면은 보이는 픽셀만 셰이딩(ADR-0039). */
+export const PREPASS_RENDER_ORDER = -1;
+
 /** 메시 슬롯 → 소속 레이어 루트. */
 export const SLOT_ROOT: Readonly<Record<MeshSlot, LayerRoot>> = {
   terrain: 'terrain',

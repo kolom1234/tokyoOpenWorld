@@ -134,20 +134,25 @@ describe('cell batches', () => {
     expect(later?.page.getVisibleAt(later.instanceId)).toBe(true);
   });
 
-  it('maps only object-uniform-free L0 slots to kinds', () => {
+  it('maps L0 ground, decals, facades, landmarks and HLOD to kinds', () => {
     expect(batchKindOf('terrain', 'terrain_ground')).toBe('l0-ground');
     expect(batchKindOf('roads', 'terrain_ground')).toBe('l0-ground');
     expect(batchKindOf('decals', 'road_marking')).toBe('l0-marking');
     expect(batchKindOf('decals', 'power_wire')).toBe('l0-wire');
-    expect(batchKindOf('buildings', 'facade_default')).toBeUndefined();
-    expect(batchKindOf('hlod', 'terrain_ground')).toBeUndefined();
+    expect(batchKindOf('buildings', 'facade_default')).toBe('l0-facade');
+    expect(batchKindOf('overrides', 'landmark')).toBe('l0-landmark');
+    expect(batchKindOf('hlod', 'facade_default')).toBe('hlod-facade');
+    expect(batchKindOf('hlod', 'terrain_ground')).toBe('hlod-ground');
+    expect(batchKindOf('buildings', 'landmark')).toBeUndefined(); // 규약 밖 조합 = 개별 메시
+    expect(batchKindOf('hlod', 'landmark')).toBeUndefined();
   });
 });
 
 describe('cell node with batches', () => {
-  it('batches ground and decals, keeps buildings as meshes, re-places and removes on dispose', () => {
+  it('batches ground, decals and facades, keeps other primitives as meshes, re-places and removes on dispose', () => {
     const { reg, roots, batches } = setup({ instances: 8, vertices: 4096, indices: 8192 });
     const facade = { ...groundPrim(30), materialId: 'facade_default' };
+    const odd = { ...groundPrim(30), materialId: 'landmark' }; // buildings 슬롯의 랜드마크 = 규약 밖 → 메시
     const node = createCellNode(
       {
         key: packCellKey(0, 1, 2),
@@ -157,7 +162,7 @@ describe('cell node with batches', () => {
           terrain: { primitives: [groundPrim(50)] },
           roads: { primitives: [groundPrim(40)] },
           decals: { primitives: [{ ...groundPrim(20), materialId: 'road_marking' }] },
-          buildings: { primitives: [facade] },
+          buildings: { primitives: [facade, odd] },
         },
       } as never,
       reg,
@@ -165,10 +170,11 @@ describe('cell node with batches', () => {
       O,
       batches,
     );
-    expect(node.batched.map((h) => h.kind)).toEqual(['l0-ground', 'l0-ground', 'l0-marking']);
-    expect(node.meshes.map((m) => m.name)).toEqual(['L0_1_2/buildings/facade_default']);
+    expect(node.batched.map((h) => h.kind)).toEqual(['l0-ground', 'l0-ground', 'l0-marking', 'l0-facade']);
+    expect(node.batched[3]?.userData.roofTarget).toBe(true); // 지붕 사진 지도 대상(roofs.attach)
+    expect(node.meshes.map((m) => m.name)).toEqual(['L0_1_2/buildings/landmark']);
     expect(node.groups.map((g) => g.name)).toEqual(['L0_1_2/buildings']); // 비어 있는 슬롯 그룹은 만들지 않는다
-    expect(node.triangles).toBe(33 + 26 + 13 + 20); // 지형·도로·표시(배치) + 파사드(메시)
+    expect(node.triangles).toBe(33 + 26 + 13 + 20 + 20); // 지형·도로·표시·파사드(배치) + 랜드마크(메시)
     placeCellNode(node, { x: 256, y: 0, z: 0 });
     const m = new Matrix4();
     const h = node.batched[0];

@@ -137,6 +137,7 @@ export function createFrameSystems(ctx: RenderContext): { prep: GameSystem; draw
       ctx.envUniforms.time.value = (ctx.envUniforms.time.value + f.dtReal) % 3600;
       counters.fading = hlod.update(f.dtReal);
       cells.syncHlodMaterials();
+      ctx.batches.sync(); // 배치 인스턴스 데이터(HLOD 페이드·지붕 층 — ADR-0122 Amendment 1)
       const sceneChanged = counters.sceneVersion !== sceneVersion || counters.fading > 0;
       sceneVersion = counters.sceneVersion;
       counters.shadowUpdates =

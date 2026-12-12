@@ -11,7 +11,7 @@ import {
   type Scene,
   type WebGPURenderer,
 } from 'three/webgpu';
-import { BATCH_MATERIAL, type CellBatches } from '../scene/cell-batch.ts';
+import { BATCH_MATERIAL, type CellBatches, isHlodKind } from '../scene/cell-batch.ts';
 import { buildGeometry } from '../scene/cell-node.ts';
 import { releaseRenderObjects } from '../scene/release.ts';
 import { createHlodFades } from './hlod.ts';
@@ -100,9 +100,9 @@ export async function precompileBase(
   const holder = new Group();
   const geos = PRECOMPILE_IDS.map((id) => dummyGeometry(id, false));
   const pages = (batches?.kinds ?? []).map((k) =>
-    batches?.createDetachedPage(k, dummyGeometry(BATCH_MATERIAL[k], false)),
+    batches?.createDetachedPage(k, dummyGeometry(BATCH_MATERIAL[k], isHlodKind(k))),
   );
-  for (const p of pages) if (p) holder.add(p);
+  for (const p of pages) if (p) holder.add(...(p.twin ? [p, p.twin] : [p]));
   for (const [i, id] of PRECOMPILE_IDS.entries()) {
     const g = geos[i] as BufferGeometry;
     holder.add(dummyMesh(g, materials.get(id), false));
@@ -120,6 +120,7 @@ export async function precompileBase(
     for (const p of pages) {
       if (!p) continue;
       releaseRenderObjects(p);
+      if (p.twin) releaseRenderObjects(p.twin);
       p.dispose();
     }
   }

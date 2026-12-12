@@ -3,7 +3,7 @@
 <!-- 자동 생성 파일 — `pnpm codemap`(tools/codemap)으로만 갱신한다. 직접 편집 금지. see docs/16-context-protocol.md §5 -->
 
 > 형식: `경로 — 책임(파일 첫 줄 주석) | exports: 심볼…`. **grep으로만 사용**(전체 read 금지). 테스트 파일은 제외.
-> 파일 649개.
+> 파일 652개.
 
 ## apps/game
 - `apps/game/src/boot-flags.ts` — URL 플래그 보조 파서(boot.ts 400줄 제한으로 분리): 태양·군중·오디오. see docs/15-conventions.md §8 | exports: sunFlag, crowdFlag, audioFlagsOf
@@ -218,7 +218,8 @@
 - `packages/render/src/internal/materials/glass.ts` — M_GLASS 셰이딩(07 §4·§5-4, M03-T05): 유리 = 어두운 반사 유전체(PBR 스페큘러 — 환경 프로브, SSR은 T07) + 투과로 보이는 실내(발광 채널, | exports: interiorExposure, glassRoughness, BLIND_COLOR, GlassInput, GlassOutput, glassShading
 - `packages/render/src/internal/materials/ground-albedo.ts` — 지면 알베도 보정(M12-T13, ADR-0116): 재질 라이브러리 텍스처(ambientCG)는 절대 반사율이 맞춰져 있지 않다 — 지형이 쓰는 그룹 첫 레이어의 | exports: GROUND_TARGET, linearLuma, groundScaleOf
 - `packages/render/src/internal/materials/hlod-facade.ts` — HLOD 건물 파사드(07 §3·§5, M12-T01): L0 절차 파사드(facade/*)를 단순화 원경 메시에 근사 — 원경 전환 때 색·창 크기가 이어지게. | exports: HLOD_NIGHT_GAIN, HLOD_CURTAIN_MIN_FLOORS, HlodFacadeNodes, hlodFacade
-- `packages/render/src/internal/materials/hlod.ts` — HLOD 머티리얼: 기본 단색 PBR + 자식 16영역 표시·디더 페이드. 셀별 페이드 16개는 per-object uniform(vec4 × 4, objectGroup)으로, | exports: HlodFadeData, createHlodFades, createHlodMaterial
+- `packages/render/src/internal/materials/hlod.ts` — HLOD 머티리얼: 기본 단색 PBR + 자식 16영역 표시·디더 페이드. 셀별 페이드 16개는 per-object uniform(vec4 × 4, objectGroup) — 배치 페이지에서는 | exports: HlodFadeData, createHlodFades, createHlodMaterial
+- `packages/render/src/internal/materials/instance-data.ts` — 배치 페이지 인스턴스 데이터(렌더 CPU 3차 2단계, ADR-0122 Amendment 1): 객체별 uniform(onObjectUpdate — 파사드 roofMap·HLOD 페이드)을 | exports: InstanceDataHost, createInstanceDataTexture, writeInstanceVec4s, instanceVec4
 - `packages/render/src/internal/materials/ktx2-csp.ts` — KTX2Loader 워커를 CSP 호환으로(M03-T06, ADR-0032): 기본 init()은 트랜스코더 본문을 Blob 워커로 띄운다 → blob 워커는 페이지 CSP를 물려받고 | exports: KTX2_BOOTSTRAP_FILE, workerBody, useBootstrapWorker
 - `packages/render/src/internal/materials/landcover.ts` — 원경 지면 분류(M12-T04, ADR-0109): 파이프라인 `landcover` 텍스처(RGBA = 물·녹지·도로·선로 비율, 16 m, hlodExtentWF 전체)를 | exports: landcoverOriginU, LandcoverMeta, landcoverNodes, applyLandcover, loadLandcover, setLandcoverOrigin
 - `packages/render/src/internal/materials/landmark.ts` — 랜드마크 머티리얼(M05-T05, overrides.mesh): 정점 `_LMAT`(파이프라인 overrides/spec.ts LMAT 순서) → 표 색·거칠기·금속도 + 종류별 절차 무늬 | exports: LANDMARK_KINDS, screenExposure, lines, createLandmarkMaterial
@@ -253,19 +254,21 @@
 - `packages/render/src/internal/renderer/init.ts` — WebGPURenderer 초기화(WebGL2 폴백) + 깊이 전략 결정(reversed-Z 우선, 불가 시 logarithmic — ADR-0006). see docs/07-rendering.md §1 | exports: InitializedRenderer, resolveDepthMode, initRenderer
 - `packages/render/src/internal/roofs/layer-write.ts` — 지붕 사진 배열 층 쓰기(M12-T11, ADR-0114 Amendment 3): 셀 밉을 배열 GPU 텍스처 층에 writeTexture로 — 한 층(0.7 MB)을 한 번에 쓰면 | exports: STEP_BYTES, MipLevel, StripWrite, LayerWrite, planLayerWrite, gpuTextureOf, sameLayout, writeStep
 - `packages/render/src/internal/roofs/nodes.ts` — 지붕 사진 지도 셰이더 노드(M12-T11, ADR-0114): 배열 텍스처(자리표시 1×1 → 첫 설치 때 roof-maps가 `.value` 교체 — 파생 노드는 | exports: ROOF_NONE, roofTexture, roofMap, roofPhoto
-- `packages/render/src/internal/roofs/roof-maps.ts` — 지붕 사진 지도 관리(M12-T11, ADR-0114): 셀 roofs.map KTX2 → 전용 KTX2Loader(워커 1개, BC7 끔 → ETC1S가 BC1·ETC2 = 0.5 B/px로) | exports: ROOF_LAYERS, RoofMapStats, RoofMaps, createRoofMaps
+- `packages/render/src/internal/roofs/roof-maps.ts` — 지붕 사진 지도 관리(M12-T11, ADR-0114): 셀 roofs.map KTX2 → 전용 KTX2Loader(워커 1개, BC7 끔 → ETC1S가 BC1·ETC2 = 0.5 B/px로) | exports: ROOF_LAYERS, RoofTarget, RoofMapStats, RoofMaps, createRoofMaps
 - `packages/render/src/internal/roofs/slots.ts` — 지붕 사진 지도 배열 층(슬롯) 계획(M12-T11, ADR-0114) — 순수 함수: 카메라에 가까운 셀 capacity개가 층을 원한다(이미 가진 셀은 거리 0.8배 — | exports: RoofSlotState, RoofSlotPlan, planRoofSlots
 - `packages/render/src/internal/scene/avatar-model.ts` — 플레이어 아바타 모델(ADR-0048 → ADR-0057): Microsoft Rocketbox GLB(파이프라인 `characters` — 리그 23뼈, 클립 idle·walk·jog·sprint) | exports: AVATAR_HEIGHT_M, AvatarClipName, AvatarModelMeta, blendWeights, clipRate, AvatarModel, avatarMaterial, createAvatarModel, loadAvatarModel
 - `packages/render/src/internal/scene/avatar.ts` — 플레이어 아바타(09 §3 3인칭, M04-T05, ADR-0045): 자체 제작 절차 마네킹(캡슐 몸통·팔다리·구 머리)으로 시작 → `attach`로 Rocketbox 모델(ADR-0057, | exports: Avatar, createAvatar
-- `packages/render/src/internal/scene/batch-page.ts` — 셀 배치 페이지(렌더 CPU 3차, ADR-0122): three BatchedMesh 하나 = 렌더 객체 1개 — 보이는 셀마다 drawIndexed만 더한다(셀당 three 객체 비용 ≈ 30–90 µs → 1회). | exports: layoutKey, BatchPageSize, CellBatchPage
-- `packages/render/src/internal/scene/cell-batch.ts` — 셀 정적 메시 배치 관리(렌더 CPU 3차, ADR-0122): 배치 종류(슬롯 × 머티리얼)마다 CellBatchPage 여러 장(고정 용량 — 재할당·압축 없음). | exports: BatchKindId, BatchKind, BATCH_PAGE_SIZE, BATCH_MATERIAL, batchKindOf, BatchHandle, BatchStats, CellBatches, createCellBatches, batchKinds
+- `packages/render/src/internal/scene/batch-page.ts` — 셀 배치 페이지(렌더 CPU 3차, ADR-0122): three BatchedMesh 하나 = 렌더 객체 1개 — 보이는 셀마다 drawIndexed만 더한다(셀당 three 객체 비용 ≈ 30–90 µs → 1회). | exports: layoutKey, BatchPageSize, TwinSpec, PageExtras, InstanceReader, CellBatchPage
+- `packages/render/src/internal/scene/batch-twin.ts` — 배치 페이지 쌍둥이(렌더 CPU 3차 2단계, ADR-0122 Amendment 1): 주 페이지와 정점·색인 버퍼·기하 정보·행렬 텍스처·인스턴스 데이터를 함께 쓰고 | exports: BatchTwin
+- `packages/render/src/internal/scene/batch-upload.ts` — 배치 페이지 구간 GPU 업로드(ADR-0122 Amendment 1): 셀 하나를 페이지에 넣을 때 정점·색인 구간을 매핑된 스테이징 버퍼(mappedAtCreation)에 담아 | exports: RangeUpload, PageUploader, createPageUploader
+- `packages/render/src/internal/scene/cell-batch.ts` — 셀 정적 메시 배치 관리(렌더 CPU 3차, ADR-0122): 배치 종류(슬롯 × 머티리얼)마다 CellBatchPage 여러 장(고정 용량 — 재할당·압축 없음). | exports: BatchKindId, InstanceRead, BatchKind, BATCH_PAGE_SIZE, BATCH_MATERIAL, isHlodKind, batchKindOf, BatchHandle, BatchStats, CellBatches, createCellBatches, batchKinds
 - `packages/render/src/internal/scene/cell-node.ts` — 셀 → 렌더 노드: DecodedMesh 프리미티브 → BufferGeometry(TypedArray 그대로) + 공유 머티리얼, 슬롯별 Group(위치 = originWF − renderOrigin). see docs/07-rendering.md §2–3 | exports: CellRenderNode, threeAttributeName, buildGeometry, cellSeedOf, PREPASS_RENDER_ORDER, hlodNeedsDither, createCellNode, placeCellNode, disposeCellNode, CellSet, createCellSet
 - `packages/render/src/internal/scene/hlod-switch.ts` — HLOD 자식 표시 상태: 자식 셀이 live면 부모의 그 자식 영역을 0.3 s 디더로 숨기고, 자식이 해제되면 즉시 다시 보인다(구멍 없음). | exports: HLOD_CHILDREN, HLOD_FADE_S, HlodSwitch, createHlodSwitch
 - `packages/render/src/internal/scene/origin.ts` — 렌더 원점 재설정 순수 계산: 판정(거리 ≥ 2048 m), 256 m 격자 스냅, 노드 위치 = WF − renderOrigin(float64 → 대입 시 float32). see docs/01-architecture.md §7, docs/07-rendering.md §2 | exports: needsRebase, snapOrigin, toRender
 - `packages/render/src/internal/scene/range-alloc.ts` — 고정 용량 구간 할당기(렌더 CPU 3차, ADR-0122): 셀 배치 페이지의 정점·색인 범위. first-fit + 해제 때 이웃 빈 구간과 병합. | exports: RangeAllocator, createRangeAllocator
 - `packages/render/src/internal/scene/release.ts` — 장면에서 영구히 빼는 오브젝트의 렌더러 캐시 해제(M11-T02 누수 수정): three r186 RenderObject는 메시(Object3D)·머티리얼의 'dispose' 이벤트로만 | exports: releaseRenderObjects
 - `packages/render/src/internal/scene/render-view.ts` — 렌더 시점 상태: WF 카메라(float64) 보관, 원점 재설정 판정·실행(origin/rebased), three 카메라에 렌더 좌표 대입. see docs/07-rendering.md §2 | exports: RenderView, createRenderView
-- `packages/render/src/internal/scene/scene-graph.ts` — 씬 그래프 골격: scene → worldRoot(원점 고정) → 레이어 루트, skyRoot(카메라 상대). see docs/07-rendering.md §2 | exports: LayerRoot, SLOT_ROOT, SceneGraph, createSceneGraph
+- `packages/render/src/internal/scene/scene-graph.ts` — 씬 그래프 골격: scene → worldRoot(원점 고정) → 레이어 루트, skyRoot(카메라 상대). see docs/07-rendering.md §2 | exports: LayerRoot, PREPASS_RENDER_ORDER, SLOT_ROOT, SceneGraph, createSceneGraph
 - `packages/render/src/internal/scene/stable-prefix.ts` — 인스턴스 풀 부분 재작성(2026-12-08, ADR-0117): 풀 내용은 조각(블록 × 종류) 순서가 고정이라(셀 적재 순서 — Map 삽입 순), | exports: WrittenPool, stablePartPrefix, mergeUpdateRange
 - `packages/render/src/internal/service.ts` — createRender: 컨텍스트(초기화·씬·머티리얼·시점·셀) → 프레임 시스템(renderPrep 70 / render 80) → RenderService 외관. see docs/modules/render.md, docs/07-rendering.md §1–3 | exports: RENDER_PHASE, RENDER_PREP_PHASE, createRender
 - `packages/render/src/internal/signs/atlas.ts` — 간판 아틀라스 공용 노드(M05-T06): 간판 인스턴스(signs/material)와 파사드 1층 간판 띠(facade/retail)가 같은 텍스처를 쓴다. | exports: SIGN_BRANDS, signAtlasNode, signReady, setSignAtlas, signFace, signBg

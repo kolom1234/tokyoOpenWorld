@@ -9,7 +9,7 @@ import { type BatchHandle, batchKindOf, type CellBatches } from './cell-batch.ts
 import type { HlodSwitch } from './hlod-switch.ts';
 import { toRender } from './origin.ts';
 import { releaseRenderObjects } from './release.ts';
-import { type LayerRoot, SLOT_ROOT } from './scene-graph.ts';
+import { type LayerRoot, PREPASS_RENDER_ORDER, SLOT_ROOT } from './scene-graph.ts';
 
 /** glTF 속성 이름(DecodedMesh 규약) → three 속성 이름. 나머지는 소문자(`_BLDG` → `_bldg`). */
 const ATTRIBUTE_NAMES: Readonly<Record<string, string>> = {
@@ -92,8 +92,7 @@ export function cellSeedOf(key: CellKey): number {
   return (h >>> 0) % 4096;
 }
 
-/** 07 §3 머티리얼 순서 앞(renderOrder −1): 같은 지오메트리를 깊이만 먼저 → 파사드·지면은 보이는 픽셀만 셰이딩(ADR-0039). */
-export const PREPASS_RENDER_ORDER = -1;
+export { PREPASS_RENDER_ORDER };
 
 function prepassTwin(m: Mesh, materials: MaterialRegistry): Mesh {
   const d = new Mesh(m.geometry, materials.prepass());
@@ -152,6 +151,8 @@ export function createCellNode(
       const geometry = buildGeometry(prim);
       const h = tryBatch(batches, slot, prim, geometry, p, renderOriginWF);
       if (h) {
+        if (hlod) h.userData.hlodFade = hlodFades;
+        if (slot === 'buildings' && prim.materialId === 'facade_default') h.userData.roofTarget = true;
         batched.push(h);
         triangles += h.triangles;
         continue;
@@ -245,6 +246,7 @@ export function createCellSet(
       const id = m.userData.hlodMaterialId as string | undefined;
       if (id !== undefined) m.material = materials.getHlod(id, on);
     }
+    for (const h of node.batched) if (h.userData.hlodFade) batches?.setAlt(h, on);
   };
   return {
     get size() {
@@ -255,12 +257,10 @@ export function createCellSet(
       const node = createCellNode(p, materials, roots, origin, batches);
       cells.set(p.key, node);
       if (node.hlodFades) hlod?.attach(p.key, node.hlodFades);
-      roofs?.attach(
-        p.key,
-        p.roofMap,
-        p.originWF,
-        node.meshes.filter((m) => m.userData.roofTarget === true),
-      );
+      roofs?.attach(p.key, p.roofMap, p.originWF, [
+        ...node.meshes.filter((m) => m.userData.roofTarget === true),
+        ...node.batched.filter((h) => h.userData.roofTarget === true),
+      ]);
     },
     remove,
     groupsOf: (key) => cells.get(key)?.groups ?? [],

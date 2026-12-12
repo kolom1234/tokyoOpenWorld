@@ -1,5 +1,5 @@
 # ADR-0122: 렌더 CPU 3차 — 셀 정적 메시 배치(BatchedMesh 페이지), 1단계 = L0 지형·도로·노면 표시·전선
-- Status: Accepted (1단계)
+- Status: Accepted (1단계 2026-12-12, 2단계 = Amendment 1 2026-12-13)
 - Date: 2026-12-12
 
 ## Context
@@ -48,3 +48,38 @@
 - **한 페이지 + 키우기(`setGeometrySize`)**: 커질 때마다 전체 복사·GPU 버퍼 재생성(≈ 100 MB면 수십 ms 멈춤) — 고정 페이지 여러 장으로.
 - **색인 오프셋 대신 baseVertex**(three 백엔드 패치): WebGL2 코어에 baseVertex가 없다 — 오프셋 루프(≈ 20만 색인 < 0.5 ms)로 충분.
 - **파사드·랜드마크·HLOD도 지금**: 객체별 uniform(roofMap·페이드)을 인스턴스 데이터 텍스처(배치 id = `batchIndirectIndex`)로 옮기고, 파사드 깊이 프리패스 쌍둥이·그림자 캐스터·HLOD 디더 변형 전환을 함께 바꿔야 한다 → 2단계(다음 PR).
+
+## Amendment 1 (2026-12-13): 2단계 — L0 파사드·랜드마크·HLOD 배치
+### Decision
+1. **종류 추가**: `l0-facade`(buildings × facade_default — 그림자 드리움), `l0-landmark`(overrides × landmark — 그림자 드리움), `hlod-facade`·`hlod-ground`(hlod × facade_default·terrain_ground — 레벨 L1–L3 공용, 그림자 없음).
+   용량(실측 셀 크기): 파사드·랜드마크 1M 정점·2M 색인(≈ 25셀·54 / 37 MB), HLOD 파사드 2M·2.6M(≈ 20셀·74 MB), HLOD 지면 1M·4.7M(≈ 40셀·42 MB).
+2. **인스턴스 데이터 텍스처**(`materials/instance-data.ts`): 객체별 uniform(`onObjectUpdate`)을 페이지마다 RGBA32F `DataTexture`(가로 = 인스턴스당 vec4 수, 세로 = 인스턴스)로.
+   셰이더 `instanceVec4(slot, fallback)` = 그리는 객체가 이 텍스처를 가진 페이지면 `textureLoad(slot, batchIndirectIndex)`, 아니면 원래 uniform — 노드 빌드가 페이지마다 따로라(r186 캐시 키에 `_matricesTexture.uuid`) 빌드 때 `builder.object`로 고른다.
+   파사드 `roofMap`(1 vec4)은 정점에서 읽어 flat varying, HLOD 페이드(4 vec4)도 정점에서 한 번 계산해 varying(픽셀마다 텍셀 읽기 없음).
+   원천 Vector4(roof-maps·hlod-switch가 제자리에서 바꾼다)는 핸들 `userData`에 달리고, renderPrep(`batches.sync()` — HLOD 페이드·지붕 층 갱신 뒤)이 바뀐 값만 텍스처에 쓴다(바뀌면 4 KB 재업로드).
+3. **쌍둥이**(`scene/batch-twin.ts` — `BatchTwin`): 주 페이지의 정점·색인 버퍼·기하 정보·행렬 텍스처·인스턴스 데이터를 함께 쓰고 머티리얼만 다른 두 번째 렌더 객체.
+   파사드 깊이 선패스 = mirror(같이 보임, renderOrder −1), HLOD 디더 변형 = swap(인스턴스마다 불투명 페이지 ↔ 디더 쌍둥이 — `CellSet.syncHlodMaterials`가 `setAlt`).
+   보이기·컬링 결과(indirect 텍스처·multiDraw 배열)는 따로 둔다 — 같은 패스에서 한 indirect 텍스처를 두 객체가 다른 내용으로 올리면 나중 업로드가 앞 draw를 덮는다(`queue.writeTexture`는 그 패스 submit보다 먼저 실행).
+   보이는 인스턴스가 없는 쌍둥이는 객체째 숨긴다(빈 렌더 객체도 패스마다 ≈ 8 µs — 디더 쌍둥이는 대부분 비어 있다). `compileStaged`는 컴파일 동안만 보이게 한다.
+4. **구간 업로드**(`scene/batch-upload.ts`): 셀 하나의 정점·색인 구간을 매핑된 스테이징 버퍼(`mappedAtCreation`)에 담아 `copyBufferToBuffer` 한 번 + submit — three 갱신 범위(`queue.writeBuffer`)를 쓰지 않는다.
+   GPU 버퍼가 아직 없으면(첫 렌더 전) three가 만들 때 CPU 배열 전체를 올린다. WebGL2·three가 늘려 둔 속성·4바이트 맞춤이 아닌 구간은 three 경로.
+
+### Consequences
+같은 조건(월드 `20261201-86b5612-8d96b9f4`, 로컬 dev 5199, headless 실제 GPU Chrome 2560×1440 High, 가짜 Pointer Lock, `?batch=0` ↔ 기본 번갈아).
+- **렌더 객체 호출/프레임**(three `_renderObjectDirect`): 걷기 330 → 175(그림자 95 → 58, 본 패스 210 → 91), 신주쿠 상공 180 m 319 → 156(그림자 113 → 55, 본 패스 181 → 76). `stats.drawCalls`(GPU 그리기 수)는 그대로.
+- **메인 스레드 작업/프레임**(CDP 프로파일 합 − `submit`·`getCurrentTexture` 대기 − 유휴): 걷기 12.45 / 11.38 → 8.69 / 8.60 ms, 상공 12.29 / 11.83 → 8.89 / 8.37 ms — **≈ −3.3 ms(−28 %)**.
+  이 기계는 GPU·합성 대기(`submit` 7–15 ms)에 묶여 프레임 시간 A/B(걷기 20.8 / 25.1 ↔ 23.5 / 25.2, 상공 22.4 / 22.7 ↔ 21.2 / 22.4 ms)는 흔들림 안 — 렌더 CPU가 병목인 기기(사용자 노트북 production p50 33 ms)에서 효과가 난다.
+- **GPU**(`?gpuTiming=1`): 프레임 6.2–8.4 ms(흔들림 ±1 ms), 장면 패스를 같은 회차 후처리 패스로 정규화하면 +2–14 %(≈ +0.2–0.4 ms) — 정점마다 행렬 4·indirect 1텍셀 읽기(three BatchNode).
+- **순간이동(스크램블 → 신주쿠 서쪽 ≈ 3 km, 25 s)**: 첫 구현은 > 100 ms 프레임이 끔 3·4회 → 켬 10·7회로 **나빠졌다**. 원인 둘:
+  ① 셀 데이터가 개별 메시의 `mappedAtCreation` 버퍼 생성(MB당 ≈ 0.2 ms) 대신 three 갱신 범위 `queue.writeBuffer`(이 환경 MB당 ≈ 9 ms, 한 번 최대 218 ms)로 갔다 — 25초 동안 +107 MB → 메인 스레드 +440 ms. → 4번 구간 업로드: writeBuffer 110–128 MB(끔 108–121 MB, 나머지는 다른 시스템), 스테이징 135 MB를 15–18 ms에.
+  ② 새 페이지·쌍둥이의 첫 노드 빌드(페이지마다 캐시 키가 달라서 ≈ 0.2–0.3 s).
+  뒤(번갈아 3회씩): > 100 ms 끔 6·6·6 / 켬 7·6·5회, 최대 302–459 / 416–434 ms, > 50 ms 11–20 / 13–17회 — 같은 수준. 긴 작업(> 50 ms) 메인 스레드 합 끔 522 / 켬 400 ms(노드 빌드 256 / 300 ms).
+- **메모리**: 순간이동 뒤 신주쿠 서쪽(225 인스턴스) 페이지 11장·용량 455 MB·사용 350 MB(CPU 사본과 GPU 버퍼 각각). 사용분은 개별 메시와 같고 빈 용량 ≈ 105 MB가 늘었다(예산 JS 힙 ≤ 1.5 GB·GPU ≤ 2.0 GB 안).
+- **화면**: 골든 core 4뷰 SSIM(끔 대비) 주택가 0.998·스크램블 0.987·신주쿠 0.980·요요기 상공 0.995(지붕 사진 포함) — 1단계와 같은 범위. 차이 이미지 = 보행자·차량·영상 화면·나무 바람·TAA 잡음뿐.
+- 남은 몫: 페이지·쌍둥이를 새로 만들 때의 노드 빌드. three BatchNode가 행렬·indirect 텍스처를 객체별 갱신으로 읽고 캐시 키에서 uuid를 빼면(three 패치) 페이지가 노드 빌드를 공유한다 — 순간이동이 끔과 같은 수준이라 미뤘다.
+
+### Alternatives
+- **HLOD 디더를 한 페이지에서**(늘 alphaHash): discard가 깊이 쓰기를 늦춰 원경 겹침 비용이 커진다(ADR-0039) → 쌍둥이 swap.
+- **디더 전환 때 셀을 다른 페이지로 옮기기**: HLOD 셀 ≈ 10만 정점을 페이드마다 복사·업로드 → 쌍둥이(같은 버퍼, 보이기만).
+- **쌍둥이가 indirect 텍스처까지 공유**: 같은 패스의 두 업로드가 겹쳐 앞 draw가 뒤 내용으로 그려진다(위 3) → 컬링 결과는 따로.
+- **three BatchNode 패치로 노드 빌드 공유**: 효과가 크지만 three 내부(텍스처 바인딩 갱신·이전 프레임 행렬) 패치가 넓다 — 남은 몫으로.
