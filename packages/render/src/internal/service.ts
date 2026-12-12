@@ -48,6 +48,7 @@ function statsOf(ctx: RenderContext): RenderStats {
     drawCalls: renderer.info.render.drawCalls,
     triangles: renderer.info.render.triangles,
     cells: ctx.cells.size,
+    batches: ctx.batches.stats(),
     originRebases: view.rebases,
     renderOriginWF: { ...view.renderOriginWF },
     hlodParents: ctx.hlod.size,
@@ -124,19 +125,28 @@ function createStaging(ctx: RenderContext) {
     api: {
       stageCells(on: boolean) {
         holder = on ? (holder ?? new Group()) : holder;
+        if (on) ctx.batches.setStaging(true);
       },
       async compileStaged() {
-        if (!holder || holder.children.length === 0) return;
+        if (!holder) return;
+        // 배치 페이지(ADR-0122 — 대기 셀 인스턴스는 숨김)도 잠깐 묶음으로 옮겨 실제 페이지의 노드·파이프라인을 만든다.
+        const pages = ctx.batches.pages.flatMap((p) => (p.parent ? [[p, p.parent] as const] : []));
+        for (const [p] of pages) holder.add(p);
         const t0 = performance.now();
-        await ctx.renderer.compileAsync(holder, ctx.view.camera, ctx.graph.scene);
+        try {
+          if (holder.children.length > 0) await ctx.renderer.compileAsync(holder, ctx.view.camera, ctx.graph.scene);
+        } finally {
+          for (const [p, parent] of pages) parent.add(p);
+        }
         ctx.log.info(
-          `staged cells compiled (${holder.children.length} groups) ${Math.round(performance.now() - t0)} ms`,
+          `staged cells compiled (${holder.children.length} groups, ${pages.length} batch pages) ${Math.round(performance.now() - t0)} ms`,
         );
       },
       commitStaged() {
         for (const [g, parent] of parents) if (g.parent === holder) parent.add(g);
         parents.clear();
         holder = null;
+        ctx.batches.commitStaged();
         ctx.counters.sceneVersion++;
       },
     } satisfies Pick<RenderService, 'stageCells' | 'compileStaged' | 'commitStaged'>,
@@ -169,7 +179,7 @@ async function precompileAll(ctx: RenderContext, onProgress?: (p: PrecompileProg
   // 셀 머티리얼 기본 변형을 대기 LUT·장면 컴파일과 동시에(GPU 프로세스가 병렬로 만든다 — ADR-0086). 소프트웨어 래스터는 셀 컴파일이 짧아 생략.
   const base = ctx.software
     ? Promise.resolve()
-    : precompileBase(renderer, graph.scene, view.camera, ctx.materials).catch((e: unknown) =>
+    : precompileBase(renderer, graph.scene, view.camera, ctx.materials, ctx.batches).catch((e: unknown) =>
         log.warn('base precompile', e),
       );
   const steps = await ctx.atmosphere.prepare(yieldFrame, () => ctx.compileScope.frame(() => ctx.post.warmup()));

@@ -29,6 +29,7 @@ scene
 ## 3. 셀 → 메시 변환
 - `DecodedMesh` → `BufferGeometry` (TypedArray 그대로 `BufferAttribute`), 머티리얼 클래스별 공유 머티리얼 인스턴스.
 - 셀당 드로우콜 목표: L0 ≤ 30, L1 ≤ 8, L2/L3 ≤ 4. HLOD는 머티리얼별 1개(현재 지형·건물 = 2, ADR-0025).
+- 셀 정적 메시 배치(ADR-0122, `scene/cell-batch.ts`): L0 지형·도로(`terrain_ground`)·노면 표시·전선은 셀마다 메시를 만들지 않고 종류별 BatchedMesh 페이지(고정 용량, 구간 재사용)로 복사 → three 렌더 객체가 셀 수가 아니라 페이지 수(보이는 셀마다 drawIndexed만). 객체별 uniform이 있는 파사드(roofMap)·랜드마크·HLOD(페이드)는 아직 개별 메시. `?batch=0` = 끔.
 - 하늘 가시도(M12-T05, ADR-0110): L0 지형·도로·건물 정점 `_SKY`(빌드 때 1 m DSM 12 방위 지평선 → 코사인 가중 하늘 비율) → 간접광 AO × mix(0.35, 1, 하늘)(`materials/sky-ao.ts`). 골목·고층 사이 큰 차폐(화면공간 GTAO가 못 보는 범위). 없는 빌드 = 255.
 - HLOD 지형 = 원경 지면 분류(M12-T04, ADR-0109, `materials/landcover.ts`): `shared/landcover`(물·녹지·도로·선로 비율 16 m)를 월드 xz(화면 위치 + 렌더 원점)로 샘플링 → L0 지형과 같은 레이어 평균색(도시 바닥 = 콘크리트 + 아스팔트 35 %, 도로 = 아스팔트, 녹지 = 잔디, 선로 = 자갈 + 도시 35 %)·물(짙은 청록, 거칠기 0.12). 없으면 도시 바닥 한 색.
 - HLOD 건물 = L0 파사드 근사(M12-T01, `materials/hlod-facade.ts`): 벽 = L0와 같은 레이어 평균 알베도·ORM × 팔레트 × 빗물 얼룩 평균, 창 = L0 클래스 표 격자(면 폭 맞춤 없음)의 유리·블라인드·프레임 몫,

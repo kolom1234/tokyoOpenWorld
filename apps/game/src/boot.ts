@@ -45,10 +45,7 @@ import { createWorldView, type WorldView } from './world-view.ts';
 export interface BootFlags {
   debug: boolean;
   perf?: boolean; // `?perf=1` → 측정 핸들 `__SANPO_DEBUG__`만(오버레이·stats-gl·debug 로그 없음 — `pnpm perf`·`pnpm soak`, M11-T01)
-  /**
-   * `?world=mini` → 저장소 픽스처 world-mini(/fixtures/world-mini)를 API 대신 사용(dev·PR preview·staging·CI e2e).
-   * `?world=local` → 로컬 파이프라인 빌드(data/build/<SANPO_LOCAL_BUILD>, vite dev 전용 /local-world).
-   */
+  /** `?world=mini` → 픽스처 world-mini(dev·preview·staging·CI e2e), `?world=local` → 로컬 빌드(data/build/<SANPO_LOCAL_BUILD>, vite dev /local-world). */
   world?: 'mini' | 'local';
   /** `?backend=webgl` → WebGPU가 있어도 WebGL2 백엔드 강제(폴백 경로 확인). */
   backend?: 'webgl';
@@ -70,6 +67,8 @@ export interface BootFlags {
   noShadows?: boolean;
   /** `?nightLights=0` → 야간 실제 광원(클러스터) 끔 — 비용 A/B. */
   noNightLights?: boolean;
+  /** `?batch=0` → 셀 정적 메시 배치 끔(ADR-0122 — 렌더 CPU A/B). */
+  noBatch?: boolean;
   /** `?audio=0` → 오디오 끔, `?vol=<0–1.5>` → 시작 마스터 볼륨(M09-T04). */
   audio?: { off?: boolean; vol?: number };
   /** `?facade=flat` → 파사드 단색(셰이더 비용 A/B). */
@@ -133,6 +132,7 @@ export function parseFlags(search: string): BootFlags {
     ...(q.get('clock') === 'run' ? { clockRun: true } : {}),
     ...(q.get('shadows') === '0' ? { noShadows: true } : {}),
     ...(q.get('nightLights') === '0' ? { noNightLights: true } : {}),
+    ...(q.get('batch') === '0' ? { noBatch: true } : {}),
     ...audioFlagsOf(q),
     ...(q.get('facade') === 'flat' ? { flatFacade: true } : {}),
     ...(parseWetFlag(q.get('wet')) !== undefined ? { wet: parseWetFlag(q.get('wet')) as number } : {}),
@@ -215,6 +215,7 @@ function renderConfigOf(flags: BootFlags, golden: GoldenView | undefined, shell?
     ...(flags.gpuTiming ? { gpuTiming: true } : {}),
     ...(flags.noShadows ? { shadows: false } : {}),
     ...(flags.noNightLights ? { nightLights: false } : {}),
+    ...(flags.noBatch ? { cellBatching: false } : {}),
     ...(flags.flatFacade ? { facade: 'flat' as const } : {}),
     ...(quality ? { quality } : {}),
     ...(flags.post ? { post: flags.post } : {}),
@@ -338,8 +339,7 @@ function addGoldenWatch(scheduler: Scheduler, world: WorldView, golden: GoldenVi
     root,
     streaming: () => world.streaming?.stats(),
     render: () => world.render.stats(),
-    // 나무 에셋(M05-T04)도 첫 표시 뒤 적재 — 붙기 전에 찍으면 나무가 빠진다(오모테산도 골든뷰).
-    // 군중(M06-T07)도 — 팩 적재 + 처음 채우기(스크램블 골든뷰 = 군중 밀도).
+    // 나무(M05-T04)·군중(M06-T07 — 팩 + 처음 채우기)도 첫 표시 뒤 적재 — 붙기 전에 찍으면 빠진다(오모테산도·스크램블 골든뷰).
     extra: () =>
       world.materialsSettled && world.treesSettled && world.signsSettled && world.crowdSettled && world.trainsSettled,
   });

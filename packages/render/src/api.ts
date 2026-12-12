@@ -90,6 +90,8 @@ export interface RenderConfig {
   debugGpuLoad: number;
   /** 소프트웨어 래스터(SwiftShader — CI)에서도 후처리 체인(GTAO·TAAU 등)을 켠다(`?forcePost=1`, 정지 떨림 e2e). 그림자·동적 해상도는 따로 끈다. */
   debugForcePost: boolean;
+  /** 셀 정적 메시 배치(ADR-0122 — L0 지형·도로·노면 표시·전선을 BatchedMesh 페이지로). false = 셀마다 개별 메시(`?batch=0`, 비용 A/B). */
+  cellBatching: boolean;
 }
 
 /** 공유 머티리얼 라이브러리 상태(M03-T01). 'manifest' = 평균색만, 'ready' = KTX2 배열 적용. */
@@ -111,6 +113,8 @@ export interface RenderStats {
   drawCalls: number;
   triangles: number;
   cells: number;
+  /** 셀 배치 페이지(ADR-0122): 페이지·인스턴스 수, 정점·색인 배열 용량·사용 MB(CPU 사본·GPU 버퍼 각각). */
+  batches: { pages: number; instances: number; capacityMB: number; usedMB: number };
   originRebases: number; // 세션 동안 원점 재설정 횟수
   renderOriginWF: Readonly<Vec3d>;
   /** 자식 숨김 상태를 가진 HLOD 부모 수·페이드 진행 중인 자식 수. */
@@ -285,13 +289,10 @@ export interface RenderService extends SystemProvider {
   screenshot(o: ScreenshotOptions): Promise<Blob>;
   readonly backend: RenderBackend;
   readonly depth: DepthMode;
-  /** 셀 메시 추가(소유권 이전: 배열을 GPU 버퍼로 그대로 사용). 같은 키가 있으면 교체. */
+  /** 셀 메시 추가(배치 대상 = 페이지로 복사(ADR-0122), 나머지 = 배열을 GPU 버퍼로 그대로 — 소유권 이전). 같은 키가 있으면 교체. */
   addCell(p: CellPayload): void;
   removeCell(key: CellKey): void;
-  /**
-   * HLOD 부모(L1–L3)의 자식 영역(0..15, 05 §4) 표시. false = 0.3 s 디더 페이드로 숨김, true = 즉시 보임(자식 제거 전 호출 → 구멍 없음).
-   * 부모가 아직 없어도 기억했다가 붙을 때 적용한다.
-   */
+  /** HLOD 부모(L1–L3)의 자식 영역(0..15, 05 §4) 표시. false = 0.3 s 디더로 숨김, true = 즉시 보임(자식 제거 전 호출 → 구멍 없음). 부모가 없어도 기억해 둔다. */
   setHlodChildVisible(parent: CellKey, child: number, visible: boolean): void;
   /**
    * 공유 머티리얼 라이브러리 적재(world.json files.materials, 05 §1): manifest → 평균색 → KTX2 배열 3장 교체(재컴파일 없음).
@@ -300,10 +301,7 @@ export interface RenderService extends SystemProvider {
   loadMaterials(manifestUrl: string): Promise<MaterialLibraryStats>;
   /** 환경(태양·달 방향 등, sim 계산값) — 대기·조명이 소비한다. 07 §6: render는 천문 계산을 하지 않는다. */
   setEnvironment(e: Readonly<EnvironmentState>): void;
-  /**
-   * 첫 표시 전 선컴파일(06 §6): 대기 LUT + 장면에 있는 것(소품 풀·역 시설 — 첫 조명 셰이더 파이프라인) → 아바타, 단계마다 onProgress(부팅 로딩 표시 — M06).
-   * 스폰 셀 머티리얼은 compileStaged가 실제 셀로 만든다.
-   */
+  /** 첫 표시 전 선컴파일(06 §6): 대기 LUT + 장면에 있는 것(소품 풀·역 시설) → 아바타, 단계마다 onProgress(M06). 스폰 셀 머티리얼은 compileStaged가 실제 셀로. */
   precompile(onProgress?: (p: PrecompileProgress) => void): Promise<void>;
   /**
    * 첫 표시 뒤 선컴파일(ADR-0085): 고정 머티리얼 ID별 기본·HLOD 변형(더미 메시, 묶음마다 한 프레임 양보) — 아직 스트리밍되지 않은 셀의 첫 사용 끊김 방지.

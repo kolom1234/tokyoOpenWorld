@@ -3,7 +3,7 @@
 <!-- 자동 생성 파일 — `pnpm codemap`(tools/codemap)으로만 갱신한다. 직접 편집 금지. see docs/16-context-protocol.md §5 -->
 
 > 형식: `경로 — 책임(파일 첫 줄 주석) | exports: 심볼…`. **grep으로만 사용**(전체 read 금지). 테스트 파일은 제외.
-> 파일 646개.
+> 파일 649개.
 
 ## apps/game
 - `apps/game/src/boot-flags.ts` — URL 플래그 보조 파서(boot.ts 400줄 제한으로 분리): 태양·군중·오디오. see docs/15-conventions.md §8 | exports: sunFlag, crowdFlag, audioFlagsOf
@@ -257,9 +257,12 @@
 - `packages/render/src/internal/roofs/slots.ts` — 지붕 사진 지도 배열 층(슬롯) 계획(M12-T11, ADR-0114) — 순수 함수: 카메라에 가까운 셀 capacity개가 층을 원한다(이미 가진 셀은 거리 0.8배 — | exports: RoofSlotState, RoofSlotPlan, planRoofSlots
 - `packages/render/src/internal/scene/avatar-model.ts` — 플레이어 아바타 모델(ADR-0048 → ADR-0057): Microsoft Rocketbox GLB(파이프라인 `characters` — 리그 23뼈, 클립 idle·walk·jog·sprint) | exports: AVATAR_HEIGHT_M, AvatarClipName, AvatarModelMeta, blendWeights, clipRate, AvatarModel, avatarMaterial, createAvatarModel, loadAvatarModel
 - `packages/render/src/internal/scene/avatar.ts` — 플레이어 아바타(09 §3 3인칭, M04-T05, ADR-0045): 자체 제작 절차 마네킹(캡슐 몸통·팔다리·구 머리)으로 시작 → `attach`로 Rocketbox 모델(ADR-0057, | exports: Avatar, createAvatar
+- `packages/render/src/internal/scene/batch-page.ts` — 셀 배치 페이지(렌더 CPU 3차, ADR-0122): three BatchedMesh 하나 = 렌더 객체 1개 — 보이는 셀마다 drawIndexed만 더한다(셀당 three 객체 비용 ≈ 30–90 µs → 1회). | exports: layoutKey, BatchPageSize, CellBatchPage
+- `packages/render/src/internal/scene/cell-batch.ts` — 셀 정적 메시 배치 관리(렌더 CPU 3차, ADR-0122): 배치 종류(슬롯 × 머티리얼)마다 CellBatchPage 여러 장(고정 용량 — 재할당·압축 없음). | exports: BatchKindId, BatchKind, BATCH_PAGE_SIZE, BATCH_MATERIAL, batchKindOf, BatchHandle, BatchStats, CellBatches, createCellBatches, batchKinds
 - `packages/render/src/internal/scene/cell-node.ts` — 셀 → 렌더 노드: DecodedMesh 프리미티브 → BufferGeometry(TypedArray 그대로) + 공유 머티리얼, 슬롯별 Group(위치 = originWF − renderOrigin). see docs/07-rendering.md §2–3 | exports: CellRenderNode, threeAttributeName, buildGeometry, cellSeedOf, PREPASS_RENDER_ORDER, hlodNeedsDither, createCellNode, placeCellNode, disposeCellNode, CellSet, createCellSet
 - `packages/render/src/internal/scene/hlod-switch.ts` — HLOD 자식 표시 상태: 자식 셀이 live면 부모의 그 자식 영역을 0.3 s 디더로 숨기고, 자식이 해제되면 즉시 다시 보인다(구멍 없음). | exports: HLOD_CHILDREN, HLOD_FADE_S, HlodSwitch, createHlodSwitch
 - `packages/render/src/internal/scene/origin.ts` — 렌더 원점 재설정 순수 계산: 판정(거리 ≥ 2048 m), 256 m 격자 스냅, 노드 위치 = WF − renderOrigin(float64 → 대입 시 float32). see docs/01-architecture.md §7, docs/07-rendering.md §2 | exports: needsRebase, snapOrigin, toRender
+- `packages/render/src/internal/scene/range-alloc.ts` — 고정 용량 구간 할당기(렌더 CPU 3차, ADR-0122): 셀 배치 페이지의 정점·색인 범위. first-fit + 해제 때 이웃 빈 구간과 병합. | exports: RangeAllocator, createRangeAllocator
 - `packages/render/src/internal/scene/release.ts` — 장면에서 영구히 빼는 오브젝트의 렌더러 캐시 해제(M11-T02 누수 수정): three r186 RenderObject는 메시(Object3D)·머티리얼의 'dispose' 이벤트로만 | exports: releaseRenderObjects
 - `packages/render/src/internal/scene/render-view.ts` — 렌더 시점 상태: WF 카메라(float64) 보관, 원점 재설정 판정·실행(origin/rebased), three 카메라에 렌더 좌표 대입. see docs/07-rendering.md §2 | exports: RenderView, createRenderView
 - `packages/render/src/internal/scene/scene-graph.ts` — 씬 그래프 골격: scene → worldRoot(원점 고정) → 레이어 루트, skyRoot(카메라 상대). see docs/07-rendering.md §2 | exports: LayerRoot, SLOT_ROOT, SceneGraph, createSceneGraph
