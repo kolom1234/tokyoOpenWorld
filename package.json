@@ -31,8 +31,8 @@
     "pipeline": "node tools/pipeline/src/cli.ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
-    "@playwright/test": "1.65.1",
+    "@biomejs/biome": "2.6.10",
+    "@playwright/test": "1.65.2",
     "@types/node": "22.20.7",
     "dependency-cruiser": "18.9.0",
     "typescript": "6.0.3",
