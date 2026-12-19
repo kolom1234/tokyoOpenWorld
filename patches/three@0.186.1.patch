@@ -1,5 +1,5 @@
 diff --git a/build/three.webgpu.js b/build/three.webgpu.js
-index 48b30e6..0a6410e 100644
+index 48b30e6..3e0f51d 100644
 --- a/build/three.webgpu.js
 +++ b/build/three.webgpu.js
 @@ -14283,6 +14283,14 @@ class UniformArrayNode extends BufferNode {
@@ -17,7 +17,104 @@ index 48b30e6..0a6410e 100644
  	}
  
  	/**
-@@ -40407,6 +40415,11 @@ const getViewPosition = /*@__PURE__*/ Fn( ( [ screenPosition, depth, projectionM
+@@ -19155,8 +19163,9 @@ function createBatchingMatrixNode( matricesTexture, id ) {
+  * @param {Node<uint>} id - The indirect instance ID.
+  * @returns {Node<mat4>} The previous frame batching matrix node.
+  */
+-function getPreviousNode( batchMesh, id ) {
++function getPreviousData( batchMesh ) {
+ 
++	// sanpo patch (ADR-0122 Amendment 2): per-object previous matrices only — the node is built once per shared build (batch()).
+ 	let data = _previousBatchingMatrices.get( batchMesh );
+ 
+ 	if ( data === undefined ) {
+@@ -19164,17 +19173,15 @@ function getPreviousNode( batchMesh, id ) {
+ 		const { image, format, type } = batchMesh._matricesTexture;
+ 
+ 		const previousMatricesTexture = new DataTexture( image.data.slice(), image.width, image.height, format, type );
++		previousMatricesTexture.needsUpdate = true;
+ 
+-		data = {
+-			previousMatricesTexture,
+-			node: createBatchingMatrixNode( previousMatricesTexture, id )
+-		};
++		data = { previousMatricesTexture };
+ 
+ 		_previousBatchingMatrices.set( batchMesh, data );
+ 
+ 	}
+ 
+-	return data.node;
++	return data;
+ 
+ }
+ 
+@@ -19205,11 +19212,24 @@ const batch = /*@__PURE__*/ Fn( ( [ batchMesh ], builder ) => {
+ 
+ 	const batchingIdNode = builder.getDrawIndex() === null ? instanceIndex : drawIndex;
+ 
+-	const indirectId = getIndirectIndex( batchMesh._indirectTexture, int( batchingIdNode ) );
++	// sanpo patch (ADR-0122 Amendment 2): the matrices / indirect textures follow the drawn object (per-object update) and the
++	// render-object cache key has no texture uuid, so BatchedMesh pages with the same material share one node build
++	// (was: one build per page, ≈ 0.2–0.3 s on the main thread for every new page).
++	const indirectTexture = texture( batchMesh._indirectTexture );
++	const matricesTexture = texture( batchMesh._matricesTexture );
++
++	OnObjectUpdate( ( { object } ) => {
++
++		indirectTexture.value = object._indirectTexture;
++		matricesTexture.value = object._matricesTexture;
++
++	} );
++
++	const indirectId = getIndirectIndex( indirectTexture, int( batchingIdNode ) );
+ 
+ 	batchIndirectIndex.assign( indirectId );
+ 
+-	const batchingMatrix = createBatchingMatrixNode( batchMesh._matricesTexture, indirectId );
++	const batchingMatrix = createBatchingMatrixNode( matricesTexture, indirectId );
+ 
+ 	const colorsTexture = batchMesh._colorsTexture;
+ 
+@@ -19227,16 +19247,24 @@ const batch = /*@__PURE__*/ Fn( ( [ batchMesh ], builder ) => {
+ 
+ 	if ( builder.needsPreviousData() ) {
+ 
++		const previousMatricesTexture = texture( getPreviousData( batchMesh ).previousMatricesTexture );
++
++		OnObjectUpdate( ( { object } ) => {
++
++			previousMatricesTexture.value = getPreviousData( object ).previousMatricesTexture;
++
++		} );
++
+ 		OnAfterObjectUpdate( ( { object } ) => {
+ 
+-			const previousBatchData = _previousBatchingMatrices.get( object );
++			const previousBatchData = getPreviousData( object );
+ 
+ 			previousBatchData.previousMatricesTexture.image.data.set( object._matricesTexture.image.data );
+ 			previousBatchData.previousMatricesTexture.needsUpdate = true;
+ 
+ 		} );
+ 
+-		const previousBatchingMatrixNode = getPreviousNode( batchMesh, indirectId );
++		const previousBatchingMatrixNode = createBatchingMatrixNode( previousMatricesTexture, indirectId );
+ 		positionPrevious.assign( previousBatchingMatrixNode.mul( positionPrevious ).xyz );
+ 
+ 	}
+@@ -31290,7 +31318,9 @@ class RenderObject {
+ 
+ 		if ( object.isBatchedMesh ) {
+ 
+-			cacheKey += object._matricesTexture.uuid + ',';
++			// sanpo patch (ADR-0122 Amendment 2): matrices / indirect textures are resolved per object (batch()) — no uuid,
++			// so pages with the same material and attribute layout share one node build. Batch colors stay baked (uuid kept).
++			cacheKey += 'batch,';
+ 
+ 			if ( object._colorsTexture !== null ) {
+ 
+@@ -40407,6 +40437,11 @@ const getViewPosition = /*@__PURE__*/ Fn( ( [ screenPosition, depth, projectionM
  		screenPosition = vec2( screenPosition.x, screenPosition.y.oneMinus() ).mul( 2.0 ).sub( 1.0 );
  		clipSpacePosition = vec4( vec3( screenPosition, depth ), 1.0 );
  
@@ -29,7 +126,7 @@ index 48b30e6..0a6410e 100644
  	} else {
  
  		clipSpacePosition = vec4( vec3( screenPosition.x, screenPosition.y.oneMinus(), depth ).mul( 2.0 ).sub( 1.0 ), 1.0 );
-@@ -62718,6 +62731,9 @@ class Renderer {
+@@ -62718,6 +62753,9 @@ class Renderer {
  
  		const total = compilationPromises.length;
  		let loaded = 0;
@@ -39,7 +136,7 @@ index 48b30e6..0a6410e 100644
  
  		for ( const item of compilationPromises ) {
  
-@@ -62735,14 +62751,8 @@ class Renderer {
+@@ -62735,14 +62773,8 @@ class Renderer {
  			this._bindings.updateForRender( renderObject );
  			this._isPreCompiling = false;
  
@@ -56,7 +153,7 @@ index 48b30e6..0a6410e 100644
  
  			this._isPreCompiling = true;
  			this._nodes.updateAfter( renderObject );
-@@ -62761,6 +62771,8 @@ class Renderer {
+@@ -62761,6 +62793,8 @@ class Renderer {
  
  		}
  
@@ -65,7 +162,7 @@ index 48b30e6..0a6410e 100644
  	}
  
  	/**
-@@ -66011,6 +66023,25 @@ class NodeUniformBuffer extends UniformBuffer {
+@@ -66011,6 +66045,25 @@ class NodeUniformBuffer extends UniformBuffer {
  
  	}
  
@@ -92,7 +189,7 @@ index 48b30e6..0a6410e 100644
  
  /**
 diff --git a/build/three.webgpu.nodes.js b/build/three.webgpu.nodes.js
-index e96c4ae..4305fe4 100644
+index e96c4ae..40cb74b 100644
 --- a/build/three.webgpu.nodes.js
 +++ b/build/three.webgpu.nodes.js
 @@ -14283,6 +14283,14 @@ class UniformArrayNode extends BufferNode {
@@ -110,7 +207,104 @@ index e96c4ae..4305fe4 100644
  	}
  
  	/**
-@@ -40407,6 +40415,11 @@ const getViewPosition = /*@__PURE__*/ Fn( ( [ screenPosition, depth, projectionM
+@@ -19155,8 +19163,9 @@ function createBatchingMatrixNode( matricesTexture, id ) {
+  * @param {Node<uint>} id - The indirect instance ID.
+  * @returns {Node<mat4>} The previous frame batching matrix node.
+  */
+-function getPreviousNode( batchMesh, id ) {
++function getPreviousData( batchMesh ) {
+ 
++	// sanpo patch (ADR-0122 Amendment 2): per-object previous matrices only — the node is built once per shared build (batch()).
+ 	let data = _previousBatchingMatrices.get( batchMesh );
+ 
+ 	if ( data === undefined ) {
+@@ -19164,17 +19173,15 @@ function getPreviousNode( batchMesh, id ) {
+ 		const { image, format, type } = batchMesh._matricesTexture;
+ 
+ 		const previousMatricesTexture = new DataTexture( image.data.slice(), image.width, image.height, format, type );
++		previousMatricesTexture.needsUpdate = true;
+ 
+-		data = {
+-			previousMatricesTexture,
+-			node: createBatchingMatrixNode( previousMatricesTexture, id )
+-		};
++		data = { previousMatricesTexture };
+ 
+ 		_previousBatchingMatrices.set( batchMesh, data );
+ 
+ 	}
+ 
+-	return data.node;
++	return data;
+ 
+ }
+ 
+@@ -19205,11 +19212,24 @@ const batch = /*@__PURE__*/ Fn( ( [ batchMesh ], builder ) => {
+ 
+ 	const batchingIdNode = builder.getDrawIndex() === null ? instanceIndex : drawIndex;
+ 
+-	const indirectId = getIndirectIndex( batchMesh._indirectTexture, int( batchingIdNode ) );
++	// sanpo patch (ADR-0122 Amendment 2): the matrices / indirect textures follow the drawn object (per-object update) and the
++	// render-object cache key has no texture uuid, so BatchedMesh pages with the same material share one node build
++	// (was: one build per page, ≈ 0.2–0.3 s on the main thread for every new page).
++	const indirectTexture = texture( batchMesh._indirectTexture );
++	const matricesTexture = texture( batchMesh._matricesTexture );
++
++	OnObjectUpdate( ( { object } ) => {
++
++		indirectTexture.value = object._indirectTexture;
++		matricesTexture.value = object._matricesTexture;
++
++	} );
++
++	const indirectId = getIndirectIndex( indirectTexture, int( batchingIdNode ) );
+ 
+ 	batchIndirectIndex.assign( indirectId );
+ 
+-	const batchingMatrix = createBatchingMatrixNode( batchMesh._matricesTexture, indirectId );
++	const batchingMatrix = createBatchingMatrixNode( matricesTexture, indirectId );
+ 
+ 	const colorsTexture = batchMesh._colorsTexture;
+ 
+@@ -19227,16 +19247,24 @@ const batch = /*@__PURE__*/ Fn( ( [ batchMesh ], builder ) => {
+ 
+ 	if ( builder.needsPreviousData() ) {
+ 
++		const previousMatricesTexture = texture( getPreviousData( batchMesh ).previousMatricesTexture );
++
++		OnObjectUpdate( ( { object } ) => {
++
++			previousMatricesTexture.value = getPreviousData( object ).previousMatricesTexture;
++
++		} );
++
+ 		OnAfterObjectUpdate( ( { object } ) => {
+ 
+-			const previousBatchData = _previousBatchingMatrices.get( object );
++			const previousBatchData = getPreviousData( object );
+ 
+ 			previousBatchData.previousMatricesTexture.image.data.set( object._matricesTexture.image.data );
+ 			previousBatchData.previousMatricesTexture.needsUpdate = true;
+ 
+ 		} );
+ 
+-		const previousBatchingMatrixNode = getPreviousNode( batchMesh, indirectId );
++		const previousBatchingMatrixNode = createBatchingMatrixNode( previousMatricesTexture, indirectId );
+ 		positionPrevious.assign( previousBatchingMatrixNode.mul( positionPrevious ).xyz );
+ 
+ 	}
+@@ -31290,7 +31318,9 @@ class RenderObject {
+ 
+ 		if ( object.isBatchedMesh ) {
+ 
+-			cacheKey += object._matricesTexture.uuid + ',';
++			// sanpo patch (ADR-0122 Amendment 2): matrices / indirect textures are resolved per object (batch()) — no uuid,
++			// so pages with the same material and attribute layout share one node build. Batch colors stay baked (uuid kept).
++			cacheKey += 'batch,';
+ 
+ 			if ( object._colorsTexture !== null ) {
+ 
+@@ -40407,6 +40437,11 @@ const getViewPosition = /*@__PURE__*/ Fn( ( [ screenPosition, depth, projectionM
  		screenPosition = vec2( screenPosition.x, screenPosition.y.oneMinus() ).mul( 2.0 ).sub( 1.0 );
  		clipSpacePosition = vec4( vec3( screenPosition, depth ), 1.0 );
  
@@ -122,7 +316,7 @@ index e96c4ae..4305fe4 100644
  	} else {
  
  		clipSpacePosition = vec4( vec3( screenPosition.x, screenPosition.y.oneMinus(), depth ).mul( 2.0 ).sub( 1.0 ), 1.0 );
-@@ -62718,6 +62731,9 @@ class Renderer {
+@@ -62718,6 +62753,9 @@ class Renderer {
  
  		const total = compilationPromises.length;
  		let loaded = 0;
@@ -132,7 +326,7 @@ index e96c4ae..4305fe4 100644
  
  		for ( const item of compilationPromises ) {
  
-@@ -62735,14 +62751,8 @@ class Renderer {
+@@ -62735,14 +62773,8 @@ class Renderer {
  			this._bindings.updateForRender( renderObject );
  			this._isPreCompiling = false;
  
@@ -149,7 +343,7 @@ index e96c4ae..4305fe4 100644
  
  			this._isPreCompiling = true;
  			this._nodes.updateAfter( renderObject );
-@@ -62761,6 +62771,8 @@ class Renderer {
+@@ -62761,6 +62793,8 @@ class Renderer {
  
  		}
  
@@ -158,7 +352,7 @@ index e96c4ae..4305fe4 100644
  	}
  
  	/**
-@@ -66011,6 +66023,25 @@ class NodeUniformBuffer extends UniformBuffer {
+@@ -66011,6 +66045,25 @@ class NodeUniformBuffer extends UniformBuffer {
  
  	}
  
@@ -184,6 +378,111 @@ index e96c4ae..4305fe4 100644
  }
  
  /**
+diff --git a/src/nodes/accessors/Batch.js b/src/nodes/accessors/Batch.js
+index f0b2e65..8642469 100644
+--- a/src/nodes/accessors/Batch.js
++++ b/src/nodes/accessors/Batch.js
+@@ -2,12 +2,12 @@
+ import { normalLocal } from './Normal.js';
+ import { positionLocal, positionPrevious } from './Position.js';
+ import { vec3, mat3, mat4, int, ivec2, float, Fn } from '../tsl/TSLBase.js';
+-import { textureLoad } from './TextureNode.js';
++import { texture, textureLoad } from './TextureNode.js';
+ import { textureSize } from './TextureSizeNode.js';
+ import { tangentLocal } from './Tangent.js';
+ import { instanceIndex, drawIndex } from '../core/IndexNode.js';
+ import { varyingProperty } from '../core/PropertyNode.js';
+-import { OnAfterObjectUpdate } from '../utils/EventNode.js';
++import { OnAfterObjectUpdate, OnObjectUpdate } from '../utils/EventNode.js';
+ import { DataTexture } from '../../textures/DataTexture.js';
+ 
+ const _previousBatchingMatrices = /*@__PURE__*/ new WeakMap();
+@@ -77,8 +77,9 @@ function createBatchingMatrixNode( matricesTexture, id ) {
+  * @param {Node<uint>} id - The indirect instance ID.
+  * @returns {Node<mat4>} The previous frame batching matrix node.
+  */
+-function getPreviousNode( batchMesh, id ) {
++function getPreviousData( batchMesh ) {
+ 
++	// sanpo patch (ADR-0122 Amendment 2): per-object previous matrices only — the node is built once per shared build (batch()).
+ 	let data = _previousBatchingMatrices.get( batchMesh );
+ 
+ 	if ( data === undefined ) {
+@@ -86,17 +87,15 @@ function getPreviousNode( batchMesh, id ) {
+ 		const { image, format, type } = batchMesh._matricesTexture;
+ 
+ 		const previousMatricesTexture = new DataTexture( image.data.slice(), image.width, image.height, format, type );
++		previousMatricesTexture.needsUpdate = true;
+ 
+-		data = {
+-			previousMatricesTexture,
+-			node: createBatchingMatrixNode( previousMatricesTexture, id )
+-		};
++		data = { previousMatricesTexture };
+ 
+ 		_previousBatchingMatrices.set( batchMesh, data );
+ 
+ 	}
+ 
+-	return data.node;
++	return data;
+ 
+ }
+ 
+@@ -127,11 +126,24 @@ export const batch = /*@__PURE__*/ Fn( ( [ batchMesh ], builder ) => {
+ 
+ 	const batchingIdNode = builder.getDrawIndex() === null ? instanceIndex : drawIndex;
+ 
+-	const indirectId = getIndirectIndex( batchMesh._indirectTexture, int( batchingIdNode ) );
++	// sanpo patch (ADR-0122 Amendment 2): the matrices / indirect textures follow the drawn object (per-object update) and the
++	// render-object cache key has no texture uuid, so BatchedMesh pages with the same material share one node build
++	// (was: one build per page, ≈ 0.2–0.3 s on the main thread for every new page).
++	const indirectTexture = texture( batchMesh._indirectTexture );
++	const matricesTexture = texture( batchMesh._matricesTexture );
++
++	OnObjectUpdate( ( { object } ) => {
++
++		indirectTexture.value = object._indirectTexture;
++		matricesTexture.value = object._matricesTexture;
++
++	} );
++
++	const indirectId = getIndirectIndex( indirectTexture, int( batchingIdNode ) );
+ 
+ 	batchIndirectIndex.assign( indirectId );
+ 
+-	const batchingMatrix = createBatchingMatrixNode( batchMesh._matricesTexture, indirectId );
++	const batchingMatrix = createBatchingMatrixNode( matricesTexture, indirectId );
+ 
+ 	const colorsTexture = batchMesh._colorsTexture;
+ 
+@@ -149,16 +161,24 @@ export const batch = /*@__PURE__*/ Fn( ( [ batchMesh ], builder ) => {
+ 
+ 	if ( builder.needsPreviousData() ) {
+ 
++		const previousMatricesTexture = texture( getPreviousData( batchMesh ).previousMatricesTexture );
++
++		OnObjectUpdate( ( { object } ) => {
++
++			previousMatricesTexture.value = getPreviousData( object ).previousMatricesTexture;
++
++		} );
++
+ 		OnAfterObjectUpdate( ( { object } ) => {
+ 
+-			const previousBatchData = _previousBatchingMatrices.get( object );
++			const previousBatchData = getPreviousData( object );
+ 
+ 			previousBatchData.previousMatricesTexture.image.data.set( object._matricesTexture.image.data );
+ 			previousBatchData.previousMatricesTexture.needsUpdate = true;
+ 
+ 		} );
+ 
+-		const previousBatchingMatrixNode = getPreviousNode( batchMesh, indirectId );
++		const previousBatchingMatrixNode = createBatchingMatrixNode( previousMatricesTexture, indirectId );
+ 		positionPrevious.assign( previousBatchingMatrixNode.mul( positionPrevious ).xyz );
+ 
+ 	}
 diff --git a/src/nodes/accessors/UniformArrayNode.js b/src/nodes/accessors/UniformArrayNode.js
 index bf2dc07..7d377ff 100644
 --- a/src/nodes/accessors/UniformArrayNode.js
@@ -219,6 +518,21 @@ index 09c471b..fa41333 100644
  	} else {
  
  		clipSpacePosition = vec4( vec3( screenPosition.x, screenPosition.y.oneMinus(), depth ).mul( 2.0 ).sub( 1.0 ), 1.0 );
+diff --git a/src/renderers/common/RenderObject.js b/src/renderers/common/RenderObject.js
+index 8c1091d..20bf586 100644
+--- a/src/renderers/common/RenderObject.js
++++ b/src/renderers/common/RenderObject.js
+@@ -833,7 +833,9 @@ class RenderObject {
+ 
+ 		if ( object.isBatchedMesh ) {
+ 
+-			cacheKey += object._matricesTexture.uuid + ',';
++			// sanpo patch (ADR-0122 Amendment 2): matrices / indirect textures are resolved per object (batch()) — no uuid,
++			// so pages with the same material and attribute layout share one node build. Batch colors stay baked (uuid kept).
++			cacheKey += 'batch,';
+ 
+ 			if ( object._colorsTexture !== null ) {
+ 
 diff --git a/src/renderers/common/Renderer.js b/src/renderers/common/Renderer.js
 index c05aa68..857628f 100644
 --- a/src/renderers/common/Renderer.js

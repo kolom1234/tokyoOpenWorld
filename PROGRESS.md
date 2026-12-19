@@ -1,17 +1,16 @@
 # PROGRESS
-Updated: 2026-12-13 (렌더 CPU 3차 2단계 — 파사드·랜드마크·HLOD 배치, 브랜치 `claude/render-cpu-3b-batching`, ADR-0122 Amendment 1. production = 코드 a66194b(1단계) + 월드 `20261201-86b5612-8d96b9f4`)
+Updated: 2026-12-19 (렌더 CPU 3차 Amendment 2 — 페이지 노드 빌드 공유 three 패치, 브랜치 `claude/batch-node-share`. production = 코드 22211e7(2단계) + 월드 `20261201-86b5612-8d96b9f4`)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: 렌더 CPU 3차 — 셀 정적 메시 배치(ADR-0122) 2단계 ✅ 브랜치(PR 대기) · 1단계 ✅ production(2026-12-13, PR #100)
+## Current Task: 렌더 CPU 3차 — 페이지 노드 빌드 공유(ADR-0122 Amendment 2) ✅ 브랜치(PR 대기) · 1·2단계 ✅ production(PR #100 2026-12-13, PR #101 2026-12-19)
 - 계기: 2026-12-12 전체 검토(S급 상업 기준) — 성능이 가장 큰 결손(1440p High p50 23–27·p95 42–46 ms, 메인 스레드 p95 36–38 ms vs 예산 6 ms).
-- 1단계(PR #100, production): L0 지형·도로·노면 표시·전선 → BatchedMesh 페이지(`scene/{range-alloc,batch-page,cell-batch}.ts`).
-- 2단계 Done(Amendment 1): 종류 `l0-facade`·`l0-landmark`·`hlod-facade`·`hlod-ground`. 객체별 uniform → 페이지 인스턴스 데이터 텍스처(`materials/instance-data.ts` `instanceVec4` — roofMap·HLOD 페이드, 정점에서 읽어 varying),
-  파사드 깊이 선패스·HLOD 디더 = 쌍둥이(`scene/batch-twin.ts` — 같은 버퍼, 자기 보이기·indirect, 비면 숨김), 셀 구간 = 스테이징 버퍼 복사(`scene/batch-upload.ts` — three writeBuffer가 MB당 ≈ 9 ms).
-  결과: 렌더 객체 호출 걷기 330 → 175·상공 319 → 156/프레임, 메인 스레드 작업 ≈ −3.3 ms(12.0 → 8.6 ms), GPU 장면 패스 +2–14 %(잡음 ±1 ms), 순간이동 > 100 ms = 끔과 같음(6·6·6 / 7·6·5), 메모리 빈 용량 +≈ 105 MB(순간이동 뒤 용량 455·사용 350 MB),
-  골든 4뷰 SSIM 0.980–0.998(1단계와 같은 범위), e2e 19/19, 렌더 단위 137(`test/cell-batch-twin.test.ts` 6개 추가).
-- Next step (정확히 한 걸음): PR 열기 → CI·preview → 병합 → staging 스모크(`smoke.cjs` 방식: 타이틀 → 새 산책 → 걷기·C·구역 밖·C 뒤, 콘솔 오류 0) → production 승인(위임) → docs/13 §8 기록.
-  그다음 후보: 페이지 노드 빌드 공유(three BatchNode 패치 — 행렬·indirect 텍스처를 객체별 갱신으로, 캐시 키에서 uuid 제거 → 새 페이지 0.2–0.3 s 빌드 제거), 그림자 재질 진동(ADR-0117), 공원 나무 밀도(월드 재빌드·게시 — 사용자 승인).
-- 측정 방법(로컬): `.claude/launch.json`에 port 5199 + `SANPO_LOCAL_BUILD=20261201-86b5612-8d96b9f4` 임시 구성(커밋 안 함), headless 실제 GPU Chrome + 가짜 잠금 스크립트(드로우 분류·CDP 프로파일·긴 작업 집계·순간이동 업로드 계측·`?gpuTiming=1`), 같은 세션 `?batch=0` ↔ 기본 번갈아.
+- 1단계(PR #100): L0 지형·도로·노면 표시·전선 → BatchedMesh 페이지. 2단계(PR #101, Amendment 1): 파사드·랜드마크·HLOD + 인스턴스 데이터 텍스처·쌍둥이·스테이징 업로드 — 렌더 객체 330 → 175/프레임, 메인 작업 ≈ −3.3 ms.
+- Amendment 2 Done: three 패치(`patches/three@0.186.1.patch` + `Batch.js`·`RenderObject.js`) — BatchedMesh 행렬·indirect·이전 행렬 텍스처를 `OnObjectUpdate`로 그리는 객체마다 교체, 캐시 키에서 `_matricesTexture.uuid` 제거 → 같은 종류 페이지가 노드 빌드 공유. `instanceVec4`도 같은 방식.
+  결과: 순간이동 중 배치 노드 빌드 0회, > 100 ms 프레임 끔 8·6·3 → 켬 4·2·2, > 50 ms 36·32·42 → 19·22·19, 긴 작업 합 183 ms(패치 전 400). 정상 걷기 22.0·21.3 → 18.0·18.5 ms(CPU에 묶인 회차). 골든 4뷰 SSIM 0.979–0.998(차이 = 사람·차·영상·나무).
+- Next step (정확히 한 걸음): PR 열기 → CI·preview → 병합 → staging 스모크(`smoke.cjs`) → production 승인(위임) → docs/13 §8 기록.
+  그다음 후보: 그림자 패스 비용(L0 그림자 캐스터 축소·재질 진동 ADR-0117), 공원 나무 밀도(월드 재빌드·게시 — 사용자 승인), perf 재측정(`pnpm perf` — 배치 뒤 p50·p95를 예산과 비교).
+- 측정 방법(로컬): `.claude/launch.json`에 port 5199 + `SANPO_LOCAL_BUILD=20261201-86b5612-8d96b9f4` 임시 구성(커밋 안 함), headless 실제 GPU Chrome + 가짜 잠금, 같은 세션 `?batch=0` ↔ 기본 번갈아.
+  ⚠️ Claude 앱 브라우저 창(preview_start가 연 탭)에 게임이 떠 있으면 GPU를 나눠 써 측정이 수 배 느려진다 — 측정 전 탭을 닫는다(서버는 계속 돈다).
 ## 이전 Task: 군중 팩 우선 적재 ✅ production(2026-12-12, PR #99, ADR-0121)
 - 결과: 느린 망(DevTools 300 KB/s) 걷기 진입 → 근경 군중 98 s → production 24 s. 빠른 망은 그대로(머티리얼 완료만 +1.4 s).
 ## 이전 Task: 사람·차량 없음 수정 ✅ production(2026-12-11, PR #98, ADR-0120)
@@ -28,6 +27,7 @@ Updated: 2026-12-13 (렌더 CPU 3차 2단계 — 파사드·랜드마크·HLOD �
 - ⚠️ 발견(2026-11-26): ① 원경 지형 미표시 → M12-T02에서 수정. ② ✅ M12-T08에서 수정 — 상공(300 m+)에서 군중 처음 채우기가 끝나지 않았다(`crowd-sim.ts` spawnCandidate `halfExtents.y = 150` — 플레이어 높이 기준) → 항공 골든뷰 ready 안 됨·원경 군중 0. ③ 골든 ready가 HLOD 도착 전에 나는 경우가 있다(aerial-shinjuku-400m 1회 원경 0).
 
 ## Recently Completed
+- 렌더 CPU 3차 2단계 production(2026-12-19, Deploy 22211e7 — Claude 승인 12:18 UTC, 잡 12:19): staging·production 부팅 15.5·15.3 s, 걷기 2.5 m·C 자유 비행 28.2–28.3 m·구역 밖 28.1–28.2 m·C 뒤 2.7 m, 배치 페이지 11, 콘솔 오류 0(docs/13 §8).
 - 렌더 CPU 3차 1단계 production(2026-12-13, Deploy a66194b — Claude 승인 16:32 UTC 12-12): staging·production 부팅 10.7·12.3 s, 걷기 2.5 m·C 자유 비행 28.1–28.3 m·구역 밖 28.0–28.1 m·C 뒤 2.7 m, 배치 페이지 4, 콘솔 오류 0. 배포 직후 첫 production 방문은 엣지 MISS로 74.7 s(docs/13 §8).
 - 군중 팩 우선 적재 production(2026-12-12, Deploy 2832ae6 — Claude 승인, 잡 16:02 UTC 12-11): 300 KB/s 걷기 → 군중 98 → 24 s, 빠른 망 걷기 10–11 s 그대로, staging·production 걷기 1.9–2.1 m·C 자유 비행 23.9–25.3 m·구역 밖 18.2 m, 콘솔 오류 0(docs/13 §8).
 - 사람·차량 없음 수정 production(2026-12-11, Deploy f273e79 — Claude 승인, 잡 14:36 UTC): 느린 망 프리뷰 #98 차량 90·군중 950(옛 코드 틱 0), 부팅 A/B 잡음 안(+1.2 MB), staging·production 걷기 1.9 m·C 자유 비행 23.2–24.3 m·구역 밖 17.9 m, 콘솔 오류 0(docs/13 §8).

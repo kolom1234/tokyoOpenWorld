@@ -88,7 +88,7 @@ function dummyMesh(g: BufferGeometry, material: Material, hlod: boolean): Mesh {
 /**
  * 첫 표시 전(ADR-0086): L0 셀 머티리얼 기본 변형(+ 파사드 깊이 프리패스)을 더미 메시 한 묶음으로 — 스폰 셀이 내려받아지는 동안 GPU가 병렬로 만든다
  * (셀이 오면 compileStaged는 캐시만). 장면 밖 묶음(일반 프레임이 동기로 그리지 않게, compileDetached와 같은 이유).
- * 배치 종류(ADR-0122)는 빈 페이지로 — 페이지마다 노드 캐시 키가 달라 CPU 노드 빌드는 실제 페이지에서 다시 들지만 GPU 파이프라인(같은 WGSL)은 캐시된다.
+ * 배치 종류(ADR-0122)는 빈 페이지로 — 노드 빌드는 같은 종류 페이지끼리 공유(Amendment 2)지만 이 페이지를 버리면 캐시에서 빠져 첫 실제 페이지가 한 번 더 만든다. GPU 파이프라인(같은 WGSL)은 캐시된다.
  */
 export async function precompileBase(
   renderer: WebGPURenderer,
