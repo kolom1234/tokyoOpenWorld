@@ -41,7 +41,7 @@ export interface BatchKind {
 
 /**
  * 페이지 용량(정점·색인·인스턴스) — 2026-12-12 실측 셀 크기(스크램블 도보·신주쿠 상공): 지형 ≈ 3.2만 정점·19.5만 색인, 도로 4–8만·19–27만,
- * 노면 표시 0.7만(최대 12.8만)·2.1만(13.1만), 전선 0.5만·1만. 지형+도로 ≈ 11셀(≈ 44 MB — 새 페이지마다 노드 빌드 ≈ 0.2 s라 크게), 표시·전선 ≈ 15–25셀.
+ * 노면 표시 0.7만(최대 12.8만)·2.1만(13.1만), 전선 0.5만·1만. 지형+도로 ≈ 11셀(≈ 44 MB — 새 페이지는 GPU 버퍼를 용량째 만든다(three mappedAtCreation)라 크게; 노드 빌드는 같은 종류끼리 공유 — Amendment 2), 표시·전선 ≈ 15–25셀.
  */
 export const BATCH_PAGE_SIZE: Readonly<Record<BatchKindId, BatchPageSize>> = {
   'l0-ground': { instances: 64, vertices: 1_048_576, indices: 5_242_880 },
@@ -216,7 +216,7 @@ class PagePool {
     return { page, instanceId };
   }
 
-  /** 빈 페이지는 종류마다 1장만 남긴다(다시 만들면 노드 빌드가 다시 든다 — 페이지마다 캐시 키가 다르다). */
+  /** 빈 페이지는 종류마다 1장만 남긴다(다시 만들면 GPU 버퍼를 용량째 다시 만든다 — 지면·HLOD 페이지 40–75 MB). */
   pruneEmpty(page: CellBatchPage): void {
     const kind = this.kindOf.get(page);
     const empty = this.pages.filter((p) => this.kindOf.get(p) === kind && p.instanceCount === 0);

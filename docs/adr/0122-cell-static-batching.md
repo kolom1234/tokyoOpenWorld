@@ -1,5 +1,5 @@
 # ADR-0122: 렌더 CPU 3차 — 셀 정적 메시 배치(BatchedMesh 페이지), 1단계 = L0 지형·도로·노면 표시·전선
-- Status: Accepted (1단계 2026-12-12, 2단계 = Amendment 1 2026-12-13)
+- Status: Accepted (1단계 2026-12-12, 2단계 = Amendment 1 2026-12-13, 노드 빌드 공유 = Amendment 2 2026-12-19)
 - Date: 2026-12-12
 
 ## Context
@@ -83,3 +83,32 @@
 - **디더 전환 때 셀을 다른 페이지로 옮기기**: HLOD 셀 ≈ 10만 정점을 페이드마다 복사·업로드 → 쌍둥이(같은 버퍼, 보이기만).
 - **쌍둥이가 indirect 텍스처까지 공유**: 같은 패스의 두 업로드가 겹쳐 앞 draw가 뒤 내용으로 그려진다(위 3) → 컬링 결과는 따로.
 - **three BatchNode 패치로 노드 빌드 공유**: 효과가 크지만 three 내부(텍스처 바인딩 갱신·이전 프레임 행렬) 패치가 넓다 — 남은 몫으로.
+
+## Amendment 2 (2026-12-19): 페이지 노드 빌드 공유 — three 패치
+### Context
+- three r186은 BatchedMesh의 행렬·indirect 텍스처를 셰이더 노드에 **값으로 굽고**(`batch()` → `textureLoad(batchMesh._matricesTexture)`), 렌더 객체 캐시 키에 `_matricesTexture.uuid`를 넣는다.
+  → 같은 머티리얼·속성 형식의 페이지도 페이지마다 노드 빌드(메인 스레드 ≈ 0.2–0.3 s)를 따로 한다. 순간이동처럼 페이지·쌍둥이가 새로 생기면 그 빌드가 긴 작업이 됐다(Amendment 1: 긴 작업 400 ms 중 빌드 300 ms).
+- three 바인딩은 렌더 객체마다 복제되고(`NodeBuilderState.createBindings`), 텍스처 바인딩은 갱신 때 노드의 `.value`를 읽어 바뀌면 바인드 그룹을 다시 만든다(`NodeSampledTexture.update` → `reset()` → generation 불일치).
+  객체 갱신(`OnObjectUpdate`)은 그리기마다 바인딩 갱신보다 먼저 돈다(`NodeFrame.updateNode` OBJECT = 매번).
+
+### Decision
+1. **three 패치**(`patches/three@0.186.1.patch` — build 2개 + src `nodes/accessors/Batch.js`·`renderers/common/RenderObject.js`):
+   - `batch()`: 행렬·indirect 텍스처 노드를 만들고 `OnObjectUpdate`가 그리는 객체의 `_matricesTexture`·`_indirectTexture`로 `.value`를 바꿔 끼운다. 이전 프레임 행렬(속도 벡터)도 객체별 텍스처(`getPreviousData`)를 같은 방식으로.
+   - `RenderObject.getCacheKey`: BatchedMesh는 `_matricesTexture.uuid` 대신 고정 `'batch,'`(배치 색 텍스처는 여전히 구워지므로 그 uuid는 남긴다).
+2. **인스턴스 데이터**(`instanceVec4`)도 같은 방식 — 빌드 때 고른 텍스처 노드의 `.value`를 `OnObjectUpdate`가 그리는 페이지의 `instanceData`로.
+   규칙: 배치 페이지 머티리얼은 객체별 텍스처를 노드에 굽지 않는다(같은 종류 페이지가 빌드를 공유한다).
+3. 각 렌더 객체는 늘 같은 페이지를 그리므로 바인드 그룹 재생성은 그 객체의 첫 그리기 한 번뿐이다(두 번째부터 `.value` = 바인딩의 텍스처).
+
+### Consequences
+같은 조건(월드 `20261201-86b5612-8d96b9f4`, 로컬 dev 5199, headless 실제 GPU Chrome 2560×1440 High, 가짜 Pointer Lock, `?batch=0` ↔ 기본 번갈아 3회).
+- **순간이동(스크램블 → 신주쿠 서쪽, 25 s)**: 배치 노드 빌드 0회(끔은 개별 메시 빌드 9회, 최대 136–197 ms). > 100 ms 프레임 끔 8·6·3 / 켬 4·2·2회, > 50 ms 36·32·42 / 19·22·19회, 최대 375–519 / 108–271 ms, 프레임 수 1,104–1,226 / 1,318–1,357.
+  Amendment 1(패치 전)은 켬이 끔과 같은 수준이었다(6·6·6 / 7·6·5회) — 이제 켬이 낫다. 프로파일 긴 작업(> 50 ms) 합 183 ms(패치 전 켬 400 ms·끔 522 ms), 노드 빌드 없음.
+- **정상 상태**(이번 회차는 기계가 CPU에 묶여 `submit` 대기 0.4–3 ms): 걷기 프레임 끔 22.0·21.3 → 켬 18.0·18.5 ms, 메인 작업 20.8·20.0 → 16.1·13.7 ms. 상공 17.9·25.3 → 17.8·17.6 ms(끔 회차 흔들림).
+- **화면**: 골든 core 4뷰 SSIM(끔 대비) 주택가 0.998·스크램블 0.980·신주쿠 0.979·요요기 상공 0.997 — 차이 이미지 = 보행자·차량·영상 화면·나무뿐, 건물·지면은 같다(행렬·인스턴스 데이터가 페이지를 바꿔도 맞다).
+- **측정 주의**: Claude 앱 브라우저 창에 같은 게임 탭이 떠 있으면 GPU를 나눠 써서 headless 측정이 수 배 느려진다(켬 25초 266프레임) — 측정 전에 그 탭을 닫는다.
+- three를 올리면 이 패치를 다시 확인한다(업스트림 `Batch.js`·`RenderObject.getCacheKey` — ADR-0119 패치와 같은 파일).
+
+### Alternatives
+- **페이지를 미리 많이 만들어 두기**: 빌드 수는 그대로이고 빈 GPU 버퍼만 는다.
+- **빌드를 유휴 시간으로 미루기**(compileAsync 선빌드): 새 페이지 생성 시점이 순간이동 한가운데라 미룰 곳이 없다.
+- **한 종류 = 한 페이지(키우기)**: Amendment 1 이전 기각 사유와 같다(전체 복사·버퍼 재생성).

@@ -30,6 +30,7 @@
 - `pnpm patch-commit`은 사용자 경로(한글)를 8진 이스케이프한 절대 경로로 diff 머리를 써서 pnpm이 읽지 못했다.
 - 그래서 원본(`pnpm patch --ignore-existing`)과 편집본을 상대 경로 `git diff --no-index`로 비교해 머리를 `a/`·`b/`로 고쳤다.
 - three를 올리면 이 패치(와 ADR-0040·0086)를 다시 확인한다 — 업스트림이 바인딩 변경 추적을 넣었는지.
+- 같은 패치 파일에 ADR-0122 Amendment 2(BatchedMesh 행렬·indirect 텍스처 객체별 교체 + 캐시 키에서 uuid 제거, `Batch.js`·`RenderObject.js`)가 함께 있다(2026-12-19).
 
 ## Consequences
 - **바인딩 버퍼 쓰기(걷기, 같은 장면)**: 1,516 → 741회/프레임, 520 → 133 KiB/프레임. 1 KiB 배열 버퍼가 목록에서 사라졌다.
