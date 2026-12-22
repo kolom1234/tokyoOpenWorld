@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ConfigKv, Env, WorldBucket, WorldObject, WorldObjectBody } from '../src/env.ts';
 import { handleRequest } from '../src/index.ts';
-import { contentRange } from '../src/routes/world.ts';
+import { CELL_CONTENT_TYPE, contentRange } from '../src/routes/world.ts';
 import { parseWorldPath } from '../src/validate.ts';
 
 const BUILD = '20260927-abcdef0-12345678';
@@ -203,6 +203,26 @@ describe('edge cache (F05)', () => {
       expect(await again.text()).toBe('0123456789');
     }
     expect(bucket.gets).toBe(1);
+  });
+
+  it('labels cells with an edge-compressible type on MISS, HIT and entries cached before the rule (ADR-0123)', async () => {
+    const store = installEdgeCache();
+    const other = `/world/${BUILD}/global/rail.bin`;
+    const env: Env = { WORLD: countingBucket(new Set([path, other].map((p) => p.slice(1)))) };
+    const ctx = context();
+    const type = async (p: string, init?: RequestInit) => {
+      const res = await handleRequest(new Request(`https://example.test${p}`, init), env, ctx);
+      await ctx.flush();
+      return [res.status, res.headers.get('X-Sanpo-Cache'), res.headers.get('Content-Type')];
+    };
+    expect(await type(path)).toEqual([200, 'MISS', CELL_CONTENT_TYPE]);
+    // 엣지에 남은 저장본은 R2의 옛 타입 그대로 → 나갈 때 고친다.
+    expect(store.get(`https://example.test${path}`)?.headers.get('Content-Type')).toBe('application/octet-stream');
+    expect(await type(path)).toEqual([200, 'HIT', CELL_CONTENT_TYPE]);
+    expect((await type(path, { method: 'HEAD' }))[2]).toBe(CELL_CONTENT_TYPE);
+    // 이미 압축된 다른 파일과 오류 JSON은 그대로.
+    expect(await type(other)).toEqual([200, 'MISS', 'application/octet-stream']);
+    expect((await type(`/world/${BUILD}/cells/9_9.tkc`))[2]).toContain('application/json');
   });
 
   it('negative-caches 404 on validated paths for 5 minutes (R2 read once)', async () => {

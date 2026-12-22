@@ -23,7 +23,7 @@
 | sim 틱 | ≤ 12 ms @30 Hz (워커) | 동상 |
 | JS 힙 | ≤ 1.5 GB | `performance.memory`(Chromium) |
 | GPU 메모리 추정 | ≤ 2.0 GB | renderer.info + 텍스처 합산 |
-| 초기 다운로드 | ≤ 60 MB | 부팅 완료 시 전송 바이트 |
+| 초기 다운로드 | ≤ 60 MB | 첫 표시까지 끝난 요청의 전송 바이트 — 배포본 `GOLDEN_BOOT=1`(dev 서버는 코드가 번들 전이라 `pnpm perf`는 데이터·에셋만 판정, ADR-0123) |
 | 첫 플레이 가능 | ≤ 12 s (100 Mbps, 캐시 없음) | 부팅 타임라인 |
 | 스트리밍 정지 | 0회 (도보·차량 60 km/h) | "발밑 셀 미적재" 이벤트 수 |
 - 결과는 `perf-results/<date>.json`(원본, AI 읽기 금지) + `docs/generated/perf-latest.md`(자동 요약: 지표·예산 대비·초과 항목, ≤ 60줄). 예산 초과 시 원인 태스크 생성.

@@ -9,10 +9,22 @@ import { parseWorldPath } from '../validate.ts';
 /** buildId 경로는 내용이 바뀌지 않는다(새 데이터 = 새 buildId). */
 const IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 
-/** 진단 헤더(`X-Sanpo-Cache`: HIT·MISS·BYPASS) — 스모크·perf 확인용. 응답 헤더가 불변이면 복사. */
-function withCacheStatus(res: Response, status: 'HIT' | 'MISS' | 'BYPASS'): Response {
+/**
+ * 셀(.tkc) 응답의 Content-Type(ADR-0123): Cloudflare 엣지는 정해진 타입만 방문자에게 압축해 보내는데 `application/octet-stream`은 목록에 없다.
+ * 목록 안의 이진 직렬화 타입을 써서 엣지가 zstd·br로 압축하게 한다(셀 메시 = meshopt만 — 범용 압축으로 −41 %). 클라이언트는 타입을 읽지 않는다(arrayBuffer).
+ */
+export const CELL_CONTENT_TYPE = 'application/x-protobuf';
+
+/** 객체 응답(200·206·304)의 셀 타입 — 이 규칙 전에 엣지 캐시에 들어간 응답(1년)도 나갈 때 고친다. 404 등 JSON 오류는 그대로. */
+function setCellType(headers: Headers, key: string, status: number): void {
+  if (key.endsWith('.tkc') && status < 400) headers.set('Content-Type', CELL_CONTENT_TYPE);
+}
+
+/** 진단 헤더(`X-Sanpo-Cache`: HIT·MISS·BYPASS) — 스모크·perf 확인용 + 셀 타입. 응답 헤더가 불변이면 복사. */
+function finish(res: Response, key: string, status: 'HIT' | 'MISS' | 'BYPASS'): Response {
   const out = new Response(res.body, res);
   out.headers.set('X-Sanpo-Cache', status);
+  setCellType(out.headers, key, out.status);
   return out;
 }
 
@@ -101,6 +113,7 @@ async function headObject(bucket: WorldBucket, key: string): Promise<Response> {
   if (obj === null) return new Response(null, { status: 404, headers: { 'Cache-Control': NOT_FOUND_CACHE_CONTROL } });
   const headers = objectHeaders(obj);
   headers.set('Content-Length', String(obj.size));
+  setCellType(headers, key, 200);
   return new Response(null, { status: 200, headers });
 }
 
@@ -129,10 +142,10 @@ export async function handleWorldData(request: Request, env: Env, ctx?: WorkerCo
   const cache = plain ? edgeCache() : undefined;
   const key = cacheKey(url);
   const cached = await cache?.match(key);
-  if (cached !== undefined) return withCacheStatus(cached, 'HIT');
+  if (cached !== undefined) return finish(cached, parsed.key, 'HIT');
   const res = await getObject(env.WORLD, parsed.key, plan);
   if (cache !== undefined && ctx !== undefined && CACHEABLE_STATUSES.has(res.status)) {
     ctx.waitUntil(cache.put(key, res.clone()));
   }
-  return withCacheStatus(res, cache === undefined ? 'BYPASS' : 'MISS');
+  return finish(res, parsed.key, cache === undefined ? 'BYPASS' : 'MISS');
 }

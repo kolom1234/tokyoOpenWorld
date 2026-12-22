@@ -1,5 +1,6 @@
 // `pnpm perf` 결과 → 예산 판정(14 §2)·perf-results/<날짜>.json(원본)·docs/generated/perf-latest.md(요약 ≤ 60줄).
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { type TransferMB, totalMB } from './boot-transfer.ts';
 import { pct, round, type StatSample } from './perf-helpers.ts';
 
 export interface PathRun {
@@ -18,7 +19,10 @@ export interface PathRun {
 
 export interface BootRun {
   firstDisplayS: number;
-  transferMB: number;
+  /** 첫 표시까지 끝난 요청(종류별 MB). */
+  transfer: TransferMB;
+  /** 배포본(GOLDEN_BASE_URL)이면 true. dev 서버는 코드가 번들·압축 전이라 예산 판정에서 뺀다. */
+  bundled: boolean;
   log: string[];
 }
 
@@ -109,9 +113,11 @@ function budgetRows(s: Summary[], boot: BootRun | null): Row[] {
     return [name, budget, fmt(vals, unit), vals.every(ok)];
   });
   if (boot) {
-    const mb = round(boot.transferMB, 1);
+    const code = boot.transfer.code;
+    const mb = round(totalMB(boot.transfer) - (boot.bundled ? 0 : code), 1);
+    const note = boot.bundled ? '' : ` (데이터·에셋만 — dev 서버 코드 ${round(code, 1)} MB는 번들 전이라 제외)`;
     const sec = round(boot.firstDisplayS, 2);
-    rows.push(['초기 다운로드', '≤ 60 MB', `${mb} MB`, mb <= 60], ['첫 표시', '≤ 12 s', `${sec} s`, sec <= 12]);
+    rows.push(['초기 다운로드', '≤ 60 MB', `${mb} MB${note}`, mb <= 60], ['첫 표시', '≤ 12 s', `${sec} s`, sec <= 12]);
   }
   return rows;
 }

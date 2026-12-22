@@ -44,7 +44,7 @@ Layer: L2 | Depends: core, geo, tile-format, meshoptimizer(디코더) | Used by:
 - 모드·품질 티어는 `InterestPoint`가 아닌 `InterestFrame`으로 입력(서비스가 `mode/changed`·`quality/changed` 추적).
 - `live` = render ack. physics 콜라이더는 `requestSections`로 별도 공급.
 - 디코드 결과 배열은 소비자에게 소유권 이전(메인에서 재사용 금지). 예외: heightfield(ground 질의용 보관).
-- Cache Storage 이름에 buildId 포함, 부팅 시 타 buildId 삭제.
+- Cache Storage 이름에 buildId 포함, 부팅 시 타 buildId 삭제. 저장본 `Content-Length` = 푼 크기(압축 전송이면 응답에 없다 — 상한 계산용, ADR-0123).
 - 메인 스레드는 fetch 대기·postMessage(transfer)만 — TKC/glb 파싱·gzip·hash32는 전부 워커(ADR-0022). `decode()`로 넘긴 바이트는 분리된다.
 - 디코드 결과 배열은 모두 독립 버퍼(서로·입력과 공유 없음). transfer 목록 = `transferList(payload)`(중복 없음).
 - 취소된 요청은 결과를 내지 않는다(워커는 단계 경계에서 멈추고 `cancelled`, 메인은 즉시 `aborted`).
