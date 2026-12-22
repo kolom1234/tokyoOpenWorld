@@ -1,8 +1,8 @@
 # PROGRESS
-Updated: 2026-12-22 (렌더 CPU 3차 Amendment 3 — 페이지 GPU 버퍼 직접·CPU 배열 없음, 브랜치 `claude/perf-batch-2026-12-20`. production = 코드 5d5ceee(Amendment 2) + 월드 `20261201-86b5612-8d96b9f4`)
+Updated: 2026-12-22 (렌더 CPU 3차 Amendment 3 — 페이지 GPU 버퍼 직접·CPU 배열 없음 production ✅. production = 코드 54c7c5d + 월드 `20261201-86b5612-8d96b9f4`)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: 배치 상주량 줄이기 ① 페이지 GPU 버퍼 직접(ADR-0122 Amendment 3) ✅ 브랜치(PR 전) · 성능 재측정(2026-12-20) ✅ · 렌더 CPU 3차 1·2단계·Amendment 2 ✅ production(PR #100 12-13, #101 12-19, #108 12-20)
+## Current Task: 배치 상주량 줄이기 ① 페이지 GPU 버퍼 직접(ADR-0122 Amendment 3) ✅ production(PR #110, 2026-12-22) · 렌더 CPU 3차 1·2단계·Amendment 2 ✅ production(PR #100 12-13, #101 12-19, #108 12-20)
 - 계기: 2026-12-12 전체 검토(S급 상업 기준) — 성능이 가장 큰 결손(1440p High p50 23–27·p95 42–46 ms, 메인 스레드 p95 36–38 ms vs 예산 6 ms).
 - 렌더 CPU 3차(ADR-0122): 1단계 L0 지형·도로·노면 표시·전선, 2단계(Amendment 1) 파사드·랜드마크·HLOD + 인스턴스 데이터·쌍둥이·스테이징 업로드(렌더 객체 330 → 175/프레임), Amendment 2 three 패치로 페이지 노드 빌드 공유(순간이동 > 100 ms 프레임 8·6·3 → 4·2·2).
 - 재측정 결과(`pnpm perf`, `PERF_QUERY=batch=0` ↔ 기본 3쌍 — ADR-0122 §`pnpm perf` A/B, docs/14 §2):
@@ -13,7 +13,7 @@ Updated: 2026-12-22 (렌더 CPU 3차 Amendment 3 — 페이지 GPU 버퍼 직접
 - Amendment 3 Done(2026-12-22): WebGPU 페이지 = 용량째 GPU 버퍼 직접(`PageUploader.adopt` — three createAttribute가 건너뜀) + 형식만 담은 작은 배열(count 고정), 셀 원본은 스테이징에 GPU 형식으로 바로 씀(`writeGpu`). 정렬 경계(`geometry.boundingSphere`) 원점 고정. 선컴파일 페이지는 작게(65,536).
   결과: JS 힙 켬 445·506 / 끔 601·611 MB(전 켬 1,121·1,233), 순간이동 최악 프레임 383–435 → 156–166 ms(코드 A/B 3회), 골든 core SSIM 0.971–0.999(차이 = 사람·차·영상·나무), 콘솔 오류 0, e2e 19/19.
   전원 재측정(12-22): `pnpm perf` 코드 A/B(변경 전 4·후 3회) = 프레임 p50·p95 차이 못 찾음, JS 힙 최대 1,260–1,712 → 496–606 MB. VRAM 압박 1.6 GB 3쌍 = 켬 20.4–30.6 / 끔 30.2–30.9 ms(15구간 모두 켬 ≤ 끔). 배터리에서 실패한 시간 기준 단위 테스트 7파일도 전원에서 27/27 통과.
-- Next step (정확히 한 걸음): Amendment 3 PR 병합 → staging 스모크(headless) → production 승인·확인 → docs/13 §8 기록(다음 브랜치). 그다음 ② 용량 맞추기·공간 단위 페이지 + 페이지 컬링(VRAM 상주 집합 — 압박에서 불리하다는 근거가 약해져 우선순위 재검토).
+- Next step (정확히 한 걸음): 다음 성능 작업 고르기(사용자 결정) — 프레임·메인 스레드·초기 다운로드 예산은 여전히 초과. 후보 = ② 용량 맞추기·공간 단위 페이지 + 페이지 컬링(VRAM 상주 집합 — 압박에서 불리하다는 근거가 약해져 우선순위 재검토).
   그다음 후보: 그림자 패스 비용(L0 그림자 캐스터 축소·재질 진동 ADR-0117), 공원 나무 밀도(월드 재빌드·게시 — 사용자 승인).
 - 측정 방법(로컬): `.claude/launch.json`에 port 5199 + `SANPO_LOCAL_BUILD=20261201-86b5612-8d96b9f4` 임시 구성(커밋 안 함), headless 실제 GPU Chrome + 가짜 잠금, 같은 세션 `?batch=0` ↔ 기본 번갈아.
   ⚠️ Claude 앱 브라우저 창(preview_start가 연 탭)에 게임이 떠 있으면 GPU를 나눠 써 측정이 수 배 느려진다 — 측정 전 탭을 닫는다(서버는 계속 돈다).
