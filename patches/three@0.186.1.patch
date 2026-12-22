@@ -1,5 +1,5 @@
 diff --git a/build/three.webgpu.js b/build/three.webgpu.js
-index 48b30e6..3e0f51d 100644
+index 48b30e6..10950bb 100644
 --- a/build/three.webgpu.js
 +++ b/build/three.webgpu.js
 @@ -14283,6 +14283,14 @@ class UniformArrayNode extends BufferNode {
@@ -17,7 +17,34 @@ index 48b30e6..3e0f51d 100644
  	}
  
  	/**
-@@ -19155,8 +19163,9 @@ function createBatchingMatrixNode( matricesTexture, id ) {
+@@ -18866,7 +18874,12 @@ function createInstanceMatrixNode( builder, instanceMatrix ) {
+ 
+ 		if ( uniformBufferSize <= builder.getUniformBufferLimit() ) {
+ 
+-			instanceMatrixNode = buffer( instanceMatrix.array, 'mat4', matrixCount ).element( instanceIndex );
++			// sanpo patch (ADR-0124): the uniform buffer follows the attribute version (NodeUniformBuffer.update).
++
++			const matrixBuffer = buffer( instanceMatrix.array, 'mat4', matrixCount );
++			matrixBuffer.sanpoSource = instanceMatrix;
++
++			instanceMatrixNode = matrixBuffer.element( instanceIndex );
+ 
+ 		} else {
+ 
+@@ -19038,6 +19051,12 @@ const instance = /*@__PURE__*/ Fn( ( [ matrices, colors = null ], builder ) => {
+ 
+ 			const { previousInstanceMatrix } = _previousInstanceMatrices.get( object );
+ 
++			// sanpo patch (ADR-0124): copy only when the matrices changed since the last copy (was: the whole array every frame).
++
++			if ( previousInstanceMatrix.sanpoVersion === matrices.version ) return;
++
++			previousInstanceMatrix.sanpoVersion = matrices.version;
++
+ 			previousInstanceMatrix.array.set( matrices.array );
+ 			previousInstanceMatrix.version = matrices.version;
+ 
+@@ -19155,8 +19174,9 @@ function createBatchingMatrixNode( matricesTexture, id ) {
   * @param {Node<uint>} id - The indirect instance ID.
   * @returns {Node<mat4>} The previous frame batching matrix node.
   */
@@ -28,7 +55,7 @@ index 48b30e6..3e0f51d 100644
  	let data = _previousBatchingMatrices.get( batchMesh );
  
  	if ( data === undefined ) {
-@@ -19164,17 +19173,15 @@ function getPreviousNode( batchMesh, id ) {
+@@ -19164,17 +19184,15 @@ function getPreviousNode( batchMesh, id ) {
  		const { image, format, type } = batchMesh._matricesTexture;
  
  		const previousMatricesTexture = new DataTexture( image.data.slice(), image.width, image.height, format, type );
@@ -49,7 +76,7 @@ index 48b30e6..3e0f51d 100644
  
  }
  
-@@ -19205,11 +19212,24 @@ const batch = /*@__PURE__*/ Fn( ( [ batchMesh ], builder ) => {
+@@ -19205,11 +19223,24 @@ const batch = /*@__PURE__*/ Fn( ( [ batchMesh ], builder ) => {
  
  	const batchingIdNode = builder.getDrawIndex() === null ? instanceIndex : drawIndex;
  
@@ -76,7 +103,7 @@ index 48b30e6..3e0f51d 100644
  
  	const colorsTexture = batchMesh._colorsTexture;
  
-@@ -19227,16 +19247,24 @@ const batch = /*@__PURE__*/ Fn( ( [ batchMesh ], builder ) => {
+@@ -19227,16 +19258,30 @@ const batch = /*@__PURE__*/ Fn( ( [ batchMesh ], builder ) => {
  
  	if ( builder.needsPreviousData() ) {
  
@@ -91,8 +118,14 @@ index 48b30e6..3e0f51d 100644
  		OnAfterObjectUpdate( ( { object } ) => {
  
 -			const previousBatchData = _previousBatchingMatrices.get( object );
++			// sanpo patch (ADR-0124): copy + upload only when the matrices changed since the last copy (was: every frame).
++
 +			const previousBatchData = getPreviousData( object );
++			const matricesVersion = object._matricesTexture.version;
++
++			if ( previousBatchData.sanpoVersion === matricesVersion ) return;
  
++			previousBatchData.sanpoVersion = matricesVersion;
  			previousBatchData.previousMatricesTexture.image.data.set( object._matricesTexture.image.data );
  			previousBatchData.previousMatricesTexture.needsUpdate = true;
  
@@ -103,7 +136,7 @@ index 48b30e6..3e0f51d 100644
  		positionPrevious.assign( previousBatchingMatrixNode.mul( positionPrevious ).xyz );
  
  	}
-@@ -31290,7 +31318,9 @@ class RenderObject {
+@@ -31290,7 +31335,9 @@ class RenderObject {
  
  		if ( object.isBatchedMesh ) {
  
@@ -114,7 +147,7 @@ index 48b30e6..3e0f51d 100644
  
  			if ( object._colorsTexture !== null ) {
  
-@@ -40407,6 +40437,11 @@ const getViewPosition = /*@__PURE__*/ Fn( ( [ screenPosition, depth, projectionM
+@@ -40407,6 +40454,11 @@ const getViewPosition = /*@__PURE__*/ Fn( ( [ screenPosition, depth, projectionM
  		screenPosition = vec2( screenPosition.x, screenPosition.y.oneMinus() ).mul( 2.0 ).sub( 1.0 );
  		clipSpacePosition = vec4( vec3( screenPosition, depth ), 1.0 );
  
@@ -126,7 +159,7 @@ index 48b30e6..3e0f51d 100644
  	} else {
  
  		clipSpacePosition = vec4( vec3( screenPosition.x, screenPosition.y.oneMinus(), depth ).mul( 2.0 ).sub( 1.0 ), 1.0 );
-@@ -62718,6 +62753,9 @@ class Renderer {
+@@ -62718,6 +62770,9 @@ class Renderer {
  
  		const total = compilationPromises.length;
  		let loaded = 0;
@@ -136,7 +169,7 @@ index 48b30e6..3e0f51d 100644
  
  		for ( const item of compilationPromises ) {
  
-@@ -62735,14 +62773,8 @@ class Renderer {
+@@ -62735,14 +62790,8 @@ class Renderer {
  			this._bindings.updateForRender( renderObject );
  			this._isPreCompiling = false;
  
@@ -153,7 +186,7 @@ index 48b30e6..3e0f51d 100644
  
  			this._isPreCompiling = true;
  			this._nodes.updateAfter( renderObject );
-@@ -62761,6 +62793,8 @@ class Renderer {
+@@ -62761,6 +62810,8 @@ class Renderer {
  
  		}
  
@@ -162,7 +195,18 @@ index 48b30e6..3e0f51d 100644
  	}
  
  	/**
-@@ -66011,6 +66045,25 @@ class NodeUniformBuffer extends UniformBuffer {
+@@ -65406,7 +65457,9 @@ class Renderer {
+ 
+ 			}
+ 
+-			overrideMaterial.alphaTest = material.alphaTest;
++			// sanpo patch (ADR-0124): without the setter — it bumps the version whenever casters switch between 0 and > 0, and every
++			// shadow render object then recomputes its material cache key each frame. Each object keeps its own value from its build.
++			overrideMaterial._alphaTest = material.alphaTest;
+ 			overrideMaterial.alphaMap = material.alphaMap;
+ 			overrideMaterial.displacementMap = material.displacementMap;
+ 			overrideMaterial.displacementScale = material.displacementScale;
+@@ -66011,6 +66064,28 @@ class NodeUniformBuffer extends UniformBuffer {
  
  	}
  
@@ -176,10 +220,13 @@ index 48b30e6..3e0f51d 100644
 +
 +		const node = this.nodeUniform;
 +
-+		if ( node.isArrayBufferNode !== true || node.sanpoVersion === undefined ) return true;
-+		if ( this._sanpoVersion === node.sanpoVersion ) return false;
++		// instance matrices (ADR-0124): the version of the attribute they come from
++		const version = node.sanpoSource !== undefined ? node.sanpoSource.version : ( node.isArrayBufferNode === true ? node.sanpoVersion : undefined );
 +
-+		this._sanpoVersion = node.sanpoVersion;
++		if ( version === undefined ) return true;
++		if ( this._sanpoVersion === version ) return false;
++
++		this._sanpoVersion = version;
 +
 +		return true;
 +
@@ -188,8 +235,93 @@ index 48b30e6..3e0f51d 100644
  }
  
  /**
+@@ -84141,6 +84216,33 @@ const typeArraysToVertexFormatPrefixForItemSize1 = new Map( [
+ 	[ Float32Array, 'float32' ]
+ ] );
+ 
++// sanpo patch (ADR-0124): large attribute writes go through a mapped staging buffer. queue.writeBuffer took about 4 ms per MB on the main
++// thread and sometimes blocked for 100 ms or more. The copy is submitted right away, so the order against other queue work is unchanged.
++const SANPO_STAGING_MIN_BYTES = 65536;
++
++function sanpoWriteBuffer( device, buffer, bufferOffset, array, dataOffset, size ) {
++
++	const bpe = isTypedArray( array ) ? array.BYTES_PER_ELEMENT : 1;
++	const bytes = size * bpe;
++
++	if ( bpe === 1 || bytes < SANPO_STAGING_MIN_BYTES || bytes % 4 !== 0 || bufferOffset % 4 !== 0 ) {
++
++		device.queue.writeBuffer( buffer, bufferOffset, array, dataOffset, size );
++		return;
++
++	}
++
++	const staging = device.createBuffer( { label: 'sanpo_staging', size: bytes, usage: GPUBufferUsage.COPY_SRC, mappedAtCreation: true } );
++	new Uint8Array( staging.getMappedRange() ).set( new Uint8Array( array.buffer, array.byteOffset + dataOffset * bpe, bytes ) );
++	staging.unmap();
++
++	const encoder = device.createCommandEncoder( { label: 'sanpo_staging' } );
++	encoder.copyBufferToBuffer( staging, 0, buffer, bufferOffset, bytes );
++	device.queue.submit( [ encoder.finish() ] );
++	staging.destroy();
++
++}
++
+ /**
+  * A WebGPU backend utility module for managing shader attributes.
+  *
+@@ -84332,12 +84434,7 @@ class WebGPUAttributeUtils {
+ 
+ 			// Not using update ranges
+ 
+-			device.queue.writeBuffer(
+-				buffer,
+-				0,
+-				array,
+-				0
+-			);
++			sanpoWriteBuffer( device, buffer, 0, array, 0, isTypedArray( array ) ? array.length : array.byteLength );
+ 
+ 		} else {
+ 
+@@ -84365,13 +84462,7 @@ class WebGPUAttributeUtils {
+ 
+ 				const bufferOffset = dataOffset * ( isTyped ? array.BYTES_PER_ELEMENT : 1 ); // bufferOffset is always in bytes
+ 
+-				device.queue.writeBuffer(
+-					buffer,
+-					bufferOffset,
+-					array,
+-					dataOffset,
+-					size
+-				);
++				sanpoWriteBuffer( device, buffer, bufferOffset, array, dataOffset, size );
+ 
+ 			}
+ 
+@@ -89100,6 +89191,21 @@ class WebGPUBackend extends Backend {
+ 
+ 			}
+ 
++		} else if ( object.sanpoDraws !== undefined ) {
++
++			// sanpo patch (ADR-0124): one render object draws several instanced index ranges —
++			// 5 numbers per range: index count, instance count, first index, base vertex, first instance
++
++			const draws = object.sanpoDraws;
++
++			for ( let i = 0, l = object.sanpoDrawCount * 5; i < l; i += 5 ) {
++
++				passEncoderGPU.drawIndexed( draws[ i ], draws[ i + 1 ], draws[ i + 2 ], draws[ i + 3 ], draws[ i + 4 ] );
++
++				info.update( object, draws[ i ], draws[ i + 1 ] );
++
++			}
++
+ 		} else if ( hasIndex === true ) {
+ 
+ 			const { vertexCount: indexCount, instanceCount, firstVertex: firstIndex } = drawParams;
 diff --git a/build/three.webgpu.nodes.js b/build/three.webgpu.nodes.js
-index e96c4ae..40cb74b 100644
+index e96c4ae..796bb58 100644
 --- a/build/three.webgpu.nodes.js
 +++ b/build/three.webgpu.nodes.js
 @@ -14283,6 +14283,14 @@ class UniformArrayNode extends BufferNode {
@@ -207,7 +339,34 @@ index e96c4ae..40cb74b 100644
  	}
  
  	/**
-@@ -19155,8 +19163,9 @@ function createBatchingMatrixNode( matricesTexture, id ) {
+@@ -18866,7 +18874,12 @@ function createInstanceMatrixNode( builder, instanceMatrix ) {
+ 
+ 		if ( uniformBufferSize <= builder.getUniformBufferLimit() ) {
+ 
+-			instanceMatrixNode = buffer( instanceMatrix.array, 'mat4', matrixCount ).element( instanceIndex );
++			// sanpo patch (ADR-0124): the uniform buffer follows the attribute version (NodeUniformBuffer.update).
++
++			const matrixBuffer = buffer( instanceMatrix.array, 'mat4', matrixCount );
++			matrixBuffer.sanpoSource = instanceMatrix;
++
++			instanceMatrixNode = matrixBuffer.element( instanceIndex );
+ 
+ 		} else {
+ 
+@@ -19038,6 +19051,12 @@ const instance = /*@__PURE__*/ Fn( ( [ matrices, colors = null ], builder ) => {
+ 
+ 			const { previousInstanceMatrix } = _previousInstanceMatrices.get( object );
+ 
++			// sanpo patch (ADR-0124): copy only when the matrices changed since the last copy (was: the whole array every frame).
++
++			if ( previousInstanceMatrix.sanpoVersion === matrices.version ) return;
++
++			previousInstanceMatrix.sanpoVersion = matrices.version;
++
+ 			previousInstanceMatrix.array.set( matrices.array );
+ 			previousInstanceMatrix.version = matrices.version;
+ 
+@@ -19155,8 +19174,9 @@ function createBatchingMatrixNode( matricesTexture, id ) {
   * @param {Node<uint>} id - The indirect instance ID.
   * @returns {Node<mat4>} The previous frame batching matrix node.
   */
@@ -218,7 +377,7 @@ index e96c4ae..40cb74b 100644
  	let data = _previousBatchingMatrices.get( batchMesh );
  
  	if ( data === undefined ) {
-@@ -19164,17 +19173,15 @@ function getPreviousNode( batchMesh, id ) {
+@@ -19164,17 +19184,15 @@ function getPreviousNode( batchMesh, id ) {
  		const { image, format, type } = batchMesh._matricesTexture;
  
  		const previousMatricesTexture = new DataTexture( image.data.slice(), image.width, image.height, format, type );
@@ -239,7 +398,7 @@ index e96c4ae..40cb74b 100644
  
  }
  
-@@ -19205,11 +19212,24 @@ const batch = /*@__PURE__*/ Fn( ( [ batchMesh ], builder ) => {
+@@ -19205,11 +19223,24 @@ const batch = /*@__PURE__*/ Fn( ( [ batchMesh ], builder ) => {
  
  	const batchingIdNode = builder.getDrawIndex() === null ? instanceIndex : drawIndex;
  
@@ -266,7 +425,7 @@ index e96c4ae..40cb74b 100644
  
  	const colorsTexture = batchMesh._colorsTexture;
  
-@@ -19227,16 +19247,24 @@ const batch = /*@__PURE__*/ Fn( ( [ batchMesh ], builder ) => {
+@@ -19227,16 +19258,30 @@ const batch = /*@__PURE__*/ Fn( ( [ batchMesh ], builder ) => {
  
  	if ( builder.needsPreviousData() ) {
  
@@ -281,8 +440,14 @@ index e96c4ae..40cb74b 100644
  		OnAfterObjectUpdate( ( { object } ) => {
  
 -			const previousBatchData = _previousBatchingMatrices.get( object );
++			// sanpo patch (ADR-0124): copy + upload only when the matrices changed since the last copy (was: every frame).
++
 +			const previousBatchData = getPreviousData( object );
++			const matricesVersion = object._matricesTexture.version;
++
++			if ( previousBatchData.sanpoVersion === matricesVersion ) return;
  
++			previousBatchData.sanpoVersion = matricesVersion;
  			previousBatchData.previousMatricesTexture.image.data.set( object._matricesTexture.image.data );
  			previousBatchData.previousMatricesTexture.needsUpdate = true;
  
@@ -293,7 +458,7 @@ index e96c4ae..40cb74b 100644
  		positionPrevious.assign( previousBatchingMatrixNode.mul( positionPrevious ).xyz );
  
  	}
-@@ -31290,7 +31318,9 @@ class RenderObject {
+@@ -31290,7 +31335,9 @@ class RenderObject {
  
  		if ( object.isBatchedMesh ) {
  
@@ -304,7 +469,7 @@ index e96c4ae..40cb74b 100644
  
  			if ( object._colorsTexture !== null ) {
  
-@@ -40407,6 +40437,11 @@ const getViewPosition = /*@__PURE__*/ Fn( ( [ screenPosition, depth, projectionM
+@@ -40407,6 +40454,11 @@ const getViewPosition = /*@__PURE__*/ Fn( ( [ screenPosition, depth, projectionM
  		screenPosition = vec2( screenPosition.x, screenPosition.y.oneMinus() ).mul( 2.0 ).sub( 1.0 );
  		clipSpacePosition = vec4( vec3( screenPosition, depth ), 1.0 );
  
@@ -316,7 +481,7 @@ index e96c4ae..40cb74b 100644
  	} else {
  
  		clipSpacePosition = vec4( vec3( screenPosition.x, screenPosition.y.oneMinus(), depth ).mul( 2.0 ).sub( 1.0 ), 1.0 );
-@@ -62718,6 +62753,9 @@ class Renderer {
+@@ -62718,6 +62770,9 @@ class Renderer {
  
  		const total = compilationPromises.length;
  		let loaded = 0;
@@ -326,7 +491,7 @@ index e96c4ae..40cb74b 100644
  
  		for ( const item of compilationPromises ) {
  
-@@ -62735,14 +62773,8 @@ class Renderer {
+@@ -62735,14 +62790,8 @@ class Renderer {
  			this._bindings.updateForRender( renderObject );
  			this._isPreCompiling = false;
  
@@ -343,7 +508,7 @@ index e96c4ae..40cb74b 100644
  
  			this._isPreCompiling = true;
  			this._nodes.updateAfter( renderObject );
-@@ -62761,6 +62793,8 @@ class Renderer {
+@@ -62761,6 +62810,8 @@ class Renderer {
  
  		}
  
@@ -352,7 +517,18 @@ index e96c4ae..40cb74b 100644
  	}
  
  	/**
-@@ -66011,6 +66045,25 @@ class NodeUniformBuffer extends UniformBuffer {
+@@ -65406,7 +65457,9 @@ class Renderer {
+ 
+ 			}
+ 
+-			overrideMaterial.alphaTest = material.alphaTest;
++			// sanpo patch (ADR-0124): without the setter — it bumps the version whenever casters switch between 0 and > 0, and every
++			// shadow render object then recomputes its material cache key each frame. Each object keeps its own value from its build.
++			overrideMaterial._alphaTest = material.alphaTest;
+ 			overrideMaterial.alphaMap = material.alphaMap;
+ 			overrideMaterial.displacementMap = material.displacementMap;
+ 			overrideMaterial.displacementScale = material.displacementScale;
+@@ -66011,6 +66064,28 @@ class NodeUniformBuffer extends UniformBuffer {
  
  	}
  
@@ -366,10 +542,13 @@ index e96c4ae..40cb74b 100644
 +
 +		const node = this.nodeUniform;
 +
-+		if ( node.isArrayBufferNode !== true || node.sanpoVersion === undefined ) return true;
-+		if ( this._sanpoVersion === node.sanpoVersion ) return false;
++		// instance matrices (ADR-0124): the version of the attribute they come from
++		const version = node.sanpoSource !== undefined ? node.sanpoSource.version : ( node.isArrayBufferNode === true ? node.sanpoVersion : undefined );
 +
-+		this._sanpoVersion = node.sanpoVersion;
++		if ( version === undefined ) return true;
++		if ( this._sanpoVersion === version ) return false;
++
++		this._sanpoVersion = version;
 +
 +		return true;
 +
@@ -378,8 +557,93 @@ index e96c4ae..40cb74b 100644
  }
  
  /**
+@@ -84141,6 +84216,33 @@ const typeArraysToVertexFormatPrefixForItemSize1 = new Map( [
+ 	[ Float32Array, 'float32' ]
+ ] );
+ 
++// sanpo patch (ADR-0124): large attribute writes go through a mapped staging buffer. queue.writeBuffer took about 4 ms per MB on the main
++// thread and sometimes blocked for 100 ms or more. The copy is submitted right away, so the order against other queue work is unchanged.
++const SANPO_STAGING_MIN_BYTES = 65536;
++
++function sanpoWriteBuffer( device, buffer, bufferOffset, array, dataOffset, size ) {
++
++	const bpe = isTypedArray( array ) ? array.BYTES_PER_ELEMENT : 1;
++	const bytes = size * bpe;
++
++	if ( bpe === 1 || bytes < SANPO_STAGING_MIN_BYTES || bytes % 4 !== 0 || bufferOffset % 4 !== 0 ) {
++
++		device.queue.writeBuffer( buffer, bufferOffset, array, dataOffset, size );
++		return;
++
++	}
++
++	const staging = device.createBuffer( { label: 'sanpo_staging', size: bytes, usage: GPUBufferUsage.COPY_SRC, mappedAtCreation: true } );
++	new Uint8Array( staging.getMappedRange() ).set( new Uint8Array( array.buffer, array.byteOffset + dataOffset * bpe, bytes ) );
++	staging.unmap();
++
++	const encoder = device.createCommandEncoder( { label: 'sanpo_staging' } );
++	encoder.copyBufferToBuffer( staging, 0, buffer, bufferOffset, bytes );
++	device.queue.submit( [ encoder.finish() ] );
++	staging.destroy();
++
++}
++
+ /**
+  * A WebGPU backend utility module for managing shader attributes.
+  *
+@@ -84332,12 +84434,7 @@ class WebGPUAttributeUtils {
+ 
+ 			// Not using update ranges
+ 
+-			device.queue.writeBuffer(
+-				buffer,
+-				0,
+-				array,
+-				0
+-			);
++			sanpoWriteBuffer( device, buffer, 0, array, 0, isTypedArray( array ) ? array.length : array.byteLength );
+ 
+ 		} else {
+ 
+@@ -84365,13 +84462,7 @@ class WebGPUAttributeUtils {
+ 
+ 				const bufferOffset = dataOffset * ( isTyped ? array.BYTES_PER_ELEMENT : 1 ); // bufferOffset is always in bytes
+ 
+-				device.queue.writeBuffer(
+-					buffer,
+-					bufferOffset,
+-					array,
+-					dataOffset,
+-					size
+-				);
++				sanpoWriteBuffer( device, buffer, bufferOffset, array, dataOffset, size );
+ 
+ 			}
+ 
+@@ -89100,6 +89191,21 @@ class WebGPUBackend extends Backend {
+ 
+ 			}
+ 
++		} else if ( object.sanpoDraws !== undefined ) {
++
++			// sanpo patch (ADR-0124): one render object draws several instanced index ranges —
++			// 5 numbers per range: index count, instance count, first index, base vertex, first instance
++
++			const draws = object.sanpoDraws;
++
++			for ( let i = 0, l = object.sanpoDrawCount * 5; i < l; i += 5 ) {
++
++				passEncoderGPU.drawIndexed( draws[ i ], draws[ i + 1 ], draws[ i + 2 ], draws[ i + 3 ], draws[ i + 4 ] );
++
++				info.update( object, draws[ i ], draws[ i + 1 ] );
++
++			}
++
+ 		} else if ( hasIndex === true ) {
+ 
+ 			const { vertexCount: indexCount, instanceCount, firstVertex: firstIndex } = drawParams;
 diff --git a/src/nodes/accessors/Batch.js b/src/nodes/accessors/Batch.js
-index f0b2e65..8642469 100644
+index f0b2e65..3a119be 100644
 --- a/src/nodes/accessors/Batch.js
 +++ b/src/nodes/accessors/Batch.js
 @@ -2,12 +2,12 @@
@@ -456,7 +720,7 @@ index f0b2e65..8642469 100644
  
  	const colorsTexture = batchMesh._colorsTexture;
  
-@@ -149,16 +161,24 @@ export const batch = /*@__PURE__*/ Fn( ( [ batchMesh ], builder ) => {
+@@ -149,16 +161,30 @@ export const batch = /*@__PURE__*/ Fn( ( [ batchMesh ], builder ) => {
  
  	if ( builder.needsPreviousData() ) {
  
@@ -471,8 +735,14 @@ index f0b2e65..8642469 100644
  		OnAfterObjectUpdate( ( { object } ) => {
  
 -			const previousBatchData = _previousBatchingMatrices.get( object );
++			// sanpo patch (ADR-0124): copy + upload only when the matrices changed since the last copy (was: every frame).
++
 +			const previousBatchData = getPreviousData( object );
++			const matricesVersion = object._matricesTexture.version;
++
++			if ( previousBatchData.sanpoVersion === matricesVersion ) return;
  
++			previousBatchData.sanpoVersion = matricesVersion;
  			previousBatchData.previousMatricesTexture.image.data.set( object._matricesTexture.image.data );
  			previousBatchData.previousMatricesTexture.needsUpdate = true;
  
@@ -483,6 +753,37 @@ index f0b2e65..8642469 100644
  		positionPrevious.assign( previousBatchingMatrixNode.mul( positionPrevious ).xyz );
  
  	}
+diff --git a/src/nodes/accessors/Instance.js b/src/nodes/accessors/Instance.js
+index 2723fa9..01136ce 100644
+--- a/src/nodes/accessors/Instance.js
++++ b/src/nodes/accessors/Instance.js
+@@ -42,7 +42,12 @@ function createInstanceMatrixNode( builder, instanceMatrix ) {
+ 
+ 		if ( uniformBufferSize <= builder.getUniformBufferLimit() ) {
+ 
+-			instanceMatrixNode = buffer( instanceMatrix.array, 'mat4', matrixCount ).element( instanceIndex );
++			// sanpo patch (ADR-0124): the uniform buffer follows the attribute version (NodeUniformBuffer.update).
++
++			const matrixBuffer = buffer( instanceMatrix.array, 'mat4', matrixCount );
++			matrixBuffer.sanpoSource = instanceMatrix;
++
++			instanceMatrixNode = matrixBuffer.element( instanceIndex );
+ 
+ 		} else {
+ 
+@@ -214,6 +219,12 @@ export const instance = /*@__PURE__*/ Fn( ( [ matrices, colors = null ], builder
+ 
+ 			const { previousInstanceMatrix } = _previousInstanceMatrices.get( object );
+ 
++			// sanpo patch (ADR-0124): copy only when the matrices changed since the last copy (was: the whole array every frame).
++
++			if ( previousInstanceMatrix.sanpoVersion === matrices.version ) return;
++
++			previousInstanceMatrix.sanpoVersion = matrices.version;
++
+ 			previousInstanceMatrix.array.set( matrices.array );
+ 			previousInstanceMatrix.version = matrices.version;
+ 
 diff --git a/src/nodes/accessors/UniformArrayNode.js b/src/nodes/accessors/UniformArrayNode.js
 index bf2dc07..7d377ff 100644
 --- a/src/nodes/accessors/UniformArrayNode.js
@@ -534,7 +835,7 @@ index 8c1091d..20bf586 100644
  			if ( object._colorsTexture !== null ) {
  
 diff --git a/src/renderers/common/Renderer.js b/src/renderers/common/Renderer.js
-index c05aa68..857628f 100644
+index c05aa68..b099308 100644
 --- a/src/renderers/common/Renderer.js
 +++ b/src/renderers/common/Renderer.js
 @@ -1057,6 +1057,9 @@ class Renderer {
@@ -573,11 +874,22 @@ index c05aa68..857628f 100644
  	}
  
  	/**
+@@ -3745,7 +3744,9 @@ class Renderer {
+ 
+ 			}
+ 
+-			overrideMaterial.alphaTest = material.alphaTest;
++			// sanpo patch (ADR-0124): without the setter — it bumps the version whenever casters switch between 0 and > 0, and every
++			// shadow render object then recomputes its material cache key each frame. Each object keeps its own value from its build.
++			overrideMaterial._alphaTest = material.alphaTest;
+ 			overrideMaterial.alphaMap = material.alphaMap;
+ 			overrideMaterial.displacementMap = material.displacementMap;
+ 			overrideMaterial.displacementScale = material.displacementScale;
 diff --git a/src/renderers/common/nodes/NodeUniformBuffer.js b/src/renderers/common/nodes/NodeUniformBuffer.js
-index f2fe3ff..15f14cc 100644
+index f2fe3ff..0af69ee 100644
 --- a/src/renderers/common/nodes/NodeUniformBuffer.js
 +++ b/src/renderers/common/nodes/NodeUniformBuffer.js
-@@ -115,6 +115,25 @@ class NodeUniformBuffer extends UniformBuffer {
+@@ -115,6 +115,28 @@ class NodeUniformBuffer extends UniformBuffer {
  
  	}
  
@@ -591,10 +903,13 @@ index f2fe3ff..15f14cc 100644
 +
 +		const node = this.nodeUniform;
 +
-+		if ( node.isArrayBufferNode !== true || node.sanpoVersion === undefined ) return true;
-+		if ( this._sanpoVersion === node.sanpoVersion ) return false;
++		// instance matrices (ADR-0124): the version of the attribute they come from
++		const version = node.sanpoSource !== undefined ? node.sanpoSource.version : ( node.isArrayBufferNode === true ? node.sanpoVersion : undefined );
 +
-+		this._sanpoVersion = node.sanpoVersion;
++		if ( version === undefined ) return true;
++		if ( this._sanpoVersion === version ) return false;
++
++		this._sanpoVersion = version;
 +
 +		return true;
 +
@@ -603,3 +918,96 @@ index f2fe3ff..15f14cc 100644
  }
  
  export default NodeUniformBuffer;
+diff --git a/src/renderers/webgpu/WebGPUBackend.js b/src/renderers/webgpu/WebGPUBackend.js
+index e6345e4..02a9a03 100644
+--- a/src/renderers/webgpu/WebGPUBackend.js
++++ b/src/renderers/webgpu/WebGPUBackend.js
+@@ -2144,6 +2144,21 @@ class WebGPUBackend extends Backend {
+ 
+ 			}
+ 
++		} else if ( object.sanpoDraws !== undefined ) {
++
++			// sanpo patch (ADR-0124): one render object draws several instanced index ranges —
++			// 5 numbers per range: index count, instance count, first index, base vertex, first instance
++
++			const draws = object.sanpoDraws;
++
++			for ( let i = 0, l = object.sanpoDrawCount * 5; i < l; i += 5 ) {
++
++				passEncoderGPU.drawIndexed( draws[ i ], draws[ i + 1 ], draws[ i + 2 ], draws[ i + 3 ], draws[ i + 4 ] );
++
++				info.update( object, draws[ i ], draws[ i + 1 ] );
++
++			}
++
+ 		} else if ( hasIndex === true ) {
+ 
+ 			const { vertexCount: indexCount, instanceCount, firstVertex: firstIndex } = drawParams;
+diff --git a/src/renderers/webgpu/utils/WebGPUAttributeUtils.js b/src/renderers/webgpu/utils/WebGPUAttributeUtils.js
+index 0d4ab9c..c98d2d3 100644
+--- a/src/renderers/webgpu/utils/WebGPUAttributeUtils.js
++++ b/src/renderers/webgpu/utils/WebGPUAttributeUtils.js
+@@ -35,6 +35,33 @@ const typeArraysToVertexFormatPrefixForItemSize1 = new Map( [
+ 	[ Float32Array, 'float32' ]
+ ] );
+ 
++// sanpo patch (ADR-0124): large attribute writes go through a mapped staging buffer. queue.writeBuffer took about 4 ms per MB on the main
++// thread and sometimes blocked for 100 ms or more. The copy is submitted right away, so the order against other queue work is unchanged.
++const SANPO_STAGING_MIN_BYTES = 65536;
++
++function sanpoWriteBuffer( device, buffer, bufferOffset, array, dataOffset, size ) {
++
++	const bpe = isTypedArray( array ) ? array.BYTES_PER_ELEMENT : 1;
++	const bytes = size * bpe;
++
++	if ( bpe === 1 || bytes < SANPO_STAGING_MIN_BYTES || bytes % 4 !== 0 || bufferOffset % 4 !== 0 ) {
++
++		device.queue.writeBuffer( buffer, bufferOffset, array, dataOffset, size );
++		return;
++
++	}
++
++	const staging = device.createBuffer( { label: 'sanpo_staging', size: bytes, usage: GPUBufferUsage.COPY_SRC, mappedAtCreation: true } );
++	new Uint8Array( staging.getMappedRange() ).set( new Uint8Array( array.buffer, array.byteOffset + dataOffset * bpe, bytes ) );
++	staging.unmap();
++
++	const encoder = device.createCommandEncoder( { label: 'sanpo_staging' } );
++	encoder.copyBufferToBuffer( staging, 0, buffer, bufferOffset, bytes );
++	device.queue.submit( [ encoder.finish() ] );
++	staging.destroy();
++
++}
++
+ /**
+  * A WebGPU backend utility module for managing shader attributes.
+  *
+@@ -226,12 +253,7 @@ class WebGPUAttributeUtils {
+ 
+ 			// Not using update ranges
+ 
+-			device.queue.writeBuffer(
+-				buffer,
+-				0,
+-				array,
+-				0
+-			);
++			sanpoWriteBuffer( device, buffer, 0, array, 0, isTypedArray( array ) ? array.length : array.byteLength );
+ 
+ 		} else {
+ 
+@@ -259,13 +281,7 @@ class WebGPUAttributeUtils {
+ 
+ 				const bufferOffset = dataOffset * ( isTyped ? array.BYTES_PER_ELEMENT : 1 ); // bufferOffset is always in bytes
+ 
+-				device.queue.writeBuffer(
+-					buffer,
+-					bufferOffset,
+-					array,
+-					dataOffset,
+-					size
+-				);
++				sanpoWriteBuffer( device, buffer, bufferOffset, array, dataOffset, size );
+ 
+ 			}
+ 

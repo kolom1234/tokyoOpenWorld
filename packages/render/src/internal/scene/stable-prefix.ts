@@ -26,14 +26,26 @@ export function stablePartPrefix<S>(
 /**
  * 올릴 범위를 기존 대기 범위와 합친다(하나로). three는 올린 뒤 범위를 비우므로 남아 있는 범위 = 아직 안 올라간 것. 지우면 안 된다 — 같은 프레임의 풀 재작성 범위([0, n))를 신호 슬롯 범위로 덮으면
  * 나머지 인스턴스 `_itype`가 GPU에서 옛 값으로 남아 정점이 퇴화(소품이 사라지거나 다른 종류로) — M07 사전 ⓪(LOD 전환 때 직육면체가 사라짐).
+ * 여러 풀이 버퍼 하나를 나눠 쓰면(ADR-0124) region = 그 풀의 구간 [시작, 끝) — 다른 풀의 대기 범위는 따로 둔다(사이 구간까지 올리지 않게).
  */
-export function mergeUpdateRange(a: InstancedBufferAttribute, start: number, count: number): void {
+export function mergeUpdateRange(
+  a: InstancedBufferAttribute,
+  start: number,
+  count: number,
+  region: readonly [number, number] = [0, Number.POSITIVE_INFINITY],
+): void {
   let lo = start;
   let hi = start + count;
+  const others: { start: number; count: number }[] = [];
   for (const r of a.updateRanges) {
+    if (r.start < region[0] || r.start >= region[1]) {
+      others.push(r);
+      continue;
+    }
     lo = Math.min(lo, r.start);
     hi = Math.max(hi, r.start + r.count);
   }
   a.clearUpdateRanges();
+  for (const r of others) a.addUpdateRange(r.start, r.count);
   a.addUpdateRange(lo, hi - lo);
 }

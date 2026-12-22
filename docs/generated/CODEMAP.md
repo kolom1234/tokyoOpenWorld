@@ -3,7 +3,7 @@
 <!-- 자동 생성 파일 — `pnpm codemap`(tools/codemap)으로만 갱신한다. 직접 편집 금지. see docs/16-context-protocol.md §5 -->
 
 > 형식: `경로 — 책임(파일 첫 줄 주석) | exports: 심볼…`. **grep으로만 사용**(전체 read 금지). 테스트 파일은 제외.
-> 파일 652개.
+> 파일 655개.
 
 ## apps/game
 - `apps/game/src/boot-flags.ts` — URL 플래그 보조 파서(boot.ts 400줄 제한으로 분리): 태양·군중·오디오. see docs/15-conventions.md §8 | exports: sunFlag, crowdFlag, audioFlagsOf
@@ -199,8 +199,9 @@
 - `packages/render/src/internal/crowd/umbrella.ts` — 우산(M09-T01 "우산 확률 연동"): 비가 오면 근거리 군중(≤ UMBRELLA_MAX_M) 중 variant 해시 < 확률인 사람 머리 위에 우산(가상 무지 — 로고 없음). | exports: UMBRELLA_CAPACITY, UMBRELLA_MAX_M, umbrellaShare, variantHash, Umbrellas, createUmbrellas
 - `packages/render/src/internal/frame.ts` — 프레임 시스템: renderPrep(70: 캔버스 크기·원점 재설정·카메라·HLOD 페이드) / render(80). see docs/01-architecture.md §5, docs/07-rendering.md §1–3 | exports: RENDER_PREP_PHASE, RENDER_PHASE, createFrameSystems
 - `packages/render/src/internal/lighting/atmosphere.ts` — 대기(M03-T02, 07 §6): @takram/three-atmosphere WebGPU — AtmosphereContext(렌더러 contextNode) + AtmosphereLight(태양 직사·하늘 간접) + 하늘 배경. | exports: GEOID_HEIGHT_M, worldToEcef, AtmosphereRig, createAtmosphere
+- `packages/render/src/internal/lighting/clustered.ts` — 야간 광원 클러스터 조명(ADR-0124): three ClusteredLighting에 광원을 장면 그래프 대신 풀(night-lights.ts)에서 직접 준다. | exports: LitLights, PoolLightsNode, usePoolLighting
 - `packages/render/src/internal/lighting/env-probe.ts` — 환경 조명(07 §6): 하늘에서 동적 큐브맵 → PMREM(`SkyEnvironmentNode`) → scene.environmentNode. | exports: ENV_CUBE_SIZE, GROUND_ALBEDO, GROUND_FADE, EnvProbe, attachEnvProbe
-- `packages/render/src/internal/lighting/night-lights.ts` — 야간 광원(M09-T03 — ADR-0078, 07 §6 "야간 광원"): 셀 lights.bin → (1) 카메라 300 m 안 켜진 광원 중 가까운 N개를 고정 PointLight 풀에 배정(ClusteredLighting — | exports: SPRITE_CAPACITY, LIGHT_SCENE_K, NIGHT_FILL, NightLights, createNightLights
+- `packages/render/src/internal/lighting/night-lights.ts` — 야간 광원(M09-T03 — ADR-0078, 07 §6 "야간 광원"): 셀 lights.bin → (1) 카메라 300 m 안 켜진 광원 중 가까운 N개를 고정 PointLight 풀에 배정(클러스터 조명 | exports: SPRITE_CAPACITY, LIGHT_SCENE_K, NIGHT_FILL, NightLights, assignPool, createNightLights
 - `packages/render/src/internal/lighting/night.ts` — 야간 공유 유니폼(M09-T03 — ADR-0078): 밤 정도·파사드 클래스별 창 점등 비율·광원 밝기 배율. 파사드·HLOD·간판·소품 머티리얼이 같은 값을 읽는다(전역 — glass.ts interiorExposure와 같은 방식). | exports: nightU, litA, litB, NIGHT_LIT_GAIN, NIGHT_OFF_GAIN, updateNight, litFractionOf, windowNightGain
 - `packages/render/src/internal/lighting/schedule.ts` — 야간 점등 일정(M09-T03 — ADR-0078, 07 §5-5): 시각(JST)·요일 유형 → 파사드 클래스별 창 점등 비율, lights.bin 일정 → 켜짐 비율, 태양 고도 → 밤 정도. | exports: DayKind, hourJst, windowLitFractions, nightOf, scheduleOn, kelvinRgb
 - `packages/render/src/internal/lighting/shadows.ts` — 태양 그림자(07 §6·§9): 대기 라이트(DirectionalLight)에 CSM(takram `CascadedShadowMapsNode` ⊃ three CSMShadowNode), 캐스케이드 경계 페이드. | exports: ShadowSettings, SHADOW_TIERS, ALT_FAR_CAP_M, shadowFarFor, STATIC_REFRESH_FRAMES, ShadowFrame, SunShadows, cascadeDue, enableSunShadows
@@ -264,6 +265,8 @@
 - `packages/render/src/internal/scene/cell-batch.ts` — 셀 정적 메시 배치 관리(렌더 CPU 3차, ADR-0122): 배치 종류(슬롯 × 머티리얼)마다 CellBatchPage 여러 장(고정 용량 — 재할당·압축 없음). | exports: BatchKindId, InstanceRead, BatchKind, BATCH_PAGE_SIZE, BATCH_MATERIAL, isHlodKind, batchKindOf, BatchHandle, BatchStats, CellBatches, createCellBatches, batchKinds
 - `packages/render/src/internal/scene/cell-node.ts` — 셀 → 렌더 노드: DecodedMesh 프리미티브 → BufferGeometry(TypedArray 그대로) + 공유 머티리얼, 슬롯별 Group(위치 = originWF − renderOrigin). see docs/07-rendering.md §2–3 | exports: CellRenderNode, threeAttributeName, buildGeometry, cellSeedOf, PREPASS_RENDER_ORDER, hlodNeedsDither, createCellNode, placeCellNode, disposeCellNode, CellSet, createCellSet
 - `packages/render/src/internal/scene/hlod-switch.ts` — HLOD 자식 표시 상태: 자식 셀이 live면 부모의 그 자식 영역을 0.3 s 디더로 숨기고, 자식이 해제되면 즉시 다시 보인다(구멍 없음). | exports: HLOD_CHILDREN, HLOD_FADE_S, HlodSwitch, createHlodSwitch
+- `packages/render/src/internal/scene/instance-pools.ts` — 매 프레임 다시 채우는 인스턴스 풀(군중·차량): 기하(종류 × LOD)마다 CPU 배열을 채우고 flush()가 올린다. | exports: PoolSpec, InstancePool, InstancePools, InstancePoolsOptions, createInstancePools
+- `packages/render/src/internal/scene/multi-draw.ts` — 합친 그리기(ADR-0124): 같은 머티리얼·속성 형식의 기하 여러 개를 버퍼 하나로 이어 붙이고, 렌더 객체 하나가 구간마다 drawIndexed를 낸다 | exports: VertexAttributes, DrawPart, MergedParts, mergeParts, MultiDrawMesh, MultiDrawOptions, createMultiDraw
 - `packages/render/src/internal/scene/origin.ts` — 렌더 원점 재설정 순수 계산: 판정(거리 ≥ 2048 m), 256 m 격자 스냅, 노드 위치 = WF − renderOrigin(float64 → 대입 시 float32). see docs/01-architecture.md §7, docs/07-rendering.md §2 | exports: needsRebase, snapOrigin, toRender
 - `packages/render/src/internal/scene/range-alloc.ts` — 고정 용량 구간 할당기(렌더 CPU 3차, ADR-0122): 셀 배치 페이지의 정점·색인 범위. first-fit + 해제 때 이웃 빈 구간과 병합. | exports: RangeAllocator, createRangeAllocator
 - `packages/render/src/internal/scene/release.ts` — 장면에서 영구히 빼는 오브젝트의 렌더러 캐시 해제(M11-T02 누수 수정): three r186 RenderObject는 메시(Object3D)·머티리얼의 'dispose' 이벤트로만 | exports: releaseRenderObjects
@@ -289,7 +292,7 @@
 - `packages/render/src/internal/trees/field.ts` — 나무 필드(M05-T04): 셀 추가·제거·카메라 → 블록 LOD 띠(blocks.ts) → 풀 채우기(pools.ts). 풀 = 수종 × LOD0/1 × {수피, 잎} + 임포스터 1개(전 수종). | exports: TREE_POOL_CAPACITY, TreeFieldStats, TreeMaterials, TreeField, LOD_STEP_M, createTreeField
 - `packages/render/src/internal/trees/load.ts` — 나무 에셋 적재·연결(M05-T04): 에셋 → 유니폼(수종 임포스터 반지름) → 머티리얼 3종 → 필드 attach → 풀마다 1개로 선컴파일(첫 등장 끊김 방지). | exports: loadTreesInto, setTreeWind
 - `packages/render/src/internal/trees/materials.ts` — 나무 머티리얼(M05-T04, 07 §4 M_FOLIAGE·M_IMPOSTOR): 인스턴싱은 InstancedMesh 대신 InstancedBufferGeometry 속성 `_ipos`(x, y, z 렌더 좌표, yaw)· | exports: TreeUniforms, createTreeUniforms, createBarkMaterial, FoliageLighting, createLeafMaterial, ImpostorLayout, createImpostorMaterial
-- `packages/render/src/internal/trees/pools.ts` — 나무 풀(M05-T04): Mesh + InstancedBufferGeometry(InstancedMesh 아님 — three r186은 InstancedMesh마다 노드 빌드를 따로 해서, 같은 머티리얼·속성 배치의 | exports: TreePool, impostorQuad, makeTreePool, writeTreePool
+- `packages/render/src/internal/trees/pools.ts` — 나무 풀(M05-T04): Mesh + InstancedBufferGeometry(InstancedMesh 아님 — three r186은 InstancedMesh마다 노드 빌드를 따로 해서, 같은 머티리얼·속성 배치의 | exports: TreePool, impostorQuad, makeTreePool, TreePoolSpec, makeTreePools, writeTreePool
 - `packages/render/src/internal/trees/season.ts` — 나무 계절 표(M05-T04, 07 §8): dayOfYear(JST) → 수종별 잎 색(선형 RGB)·잎 밀도(0 = 낙엽, 1 = 무성). | exports: SPECIES_SLOTS, BARK_COLORS, seasonTable
 - `packages/render/src/internal/vehicle-layer.ts` — 차량 레이어 API(M06-T06 교통 + M08-T01 플레이어 차): 머티리얼 1개 공유(그림자 티어 재컴파일 목록 vehicleMaterials), 처음 쓸 때 장면 밖 선컴파일 뒤 그리기. | exports: createVehicleLayer
 - `packages/render/src/internal/vehicles/bicycle-model.ts` — 생활형 자전거 + 탄 사람(M08-T03 — 자체 제작, 실존 제품·로고 없음): 낮은 프레임(스텝 스루), 앞 바구니, 흙받이, 체인 커버, 전조등·후미등, | exports: bar, bicycleModel

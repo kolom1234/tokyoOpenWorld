@@ -1,8 +1,13 @@
 # PROGRESS
-Updated: 2026-12-23 (셀 엣지 압축 ADR-0123 production ✅. production = 코드 40b7183 + 월드 `20261201-86b5612-8d96b9f4`)
+Updated: 2026-12-23 (렌더 CPU 4차 ADR-0124 코드 완료·배포 전. 셀 엣지 압축 ADR-0123 production ✅. production = 코드 40b7183 + 월드 `20261201-86b5612-8d96b9f4`)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: 초기 다운로드 줄이기 — 셀 엣지 압축(ADR-0123) ✅ production(PR #111, 2026-12-23)
+## Current Task: 프레임 시간·메인 스레드 줄이기 — 렌더 CPU 4차(ADR-0124) 코드 완료, PR·배포 전
+- Done(브랜치 `claude/perf-next-2026-12-23`): 군중·차량·나무 합친 그리기(`scene/multi-draw.ts`·`instance-pools.ts`, three 패치 `sanpoDraws`, WebGPU만), 야간 광원 풀 장면 밖(`lighting/clustered.ts`), 이전 행렬은 바뀐 프레임만, 그림자 `alphaTest` setter 우회, 64 KB+ 버퍼 갱신은 스테이징, SSR은 metalness 0 건너뜀.
+- 결과(같은 세션 코드 A/B 3쌍): 메인 p95 도보 26–28 → 20–23 · 비행 24–27 → 19 ms, 50 ms 넘는 프레임 33 → 9회. 프레임 p50은 줄지 않음(도보 같음, 비행 +1–2 ms — 평균은 그대로, 간격이 고르게 됨). 골든 8뷰 = 기준 반복 잡음 수준.
+- 예산(p50 14 · p95 20 · 메인 6 ms)은 여전히 초과. 지금은 GPU가 정한다(전력 제한 ≈ 38 W). 정오 스크램블 GPU 몫: 장면 패스 47 % · SSR 11.5 % · AO 7.8 %.
+- Next step (정확히 한 걸음): PR → 병합 → staging 스모크 → production. 그다음 후보 = 장면 패스 GPU(47 %) 내역 가르기(지면·HLOD 삼각형 ≈ 2.7 M, 겹쳐 그리기, 조각 셰이더).
+## 이전 Task: 초기 다운로드 줄이기 — 셀 엣지 압축(ADR-0123) ✅ production(PR #111, 2026-12-23)
 - Done: Worker가 `.tkc`를 `application/x-protobuf`로 보내 Cloudflare가 zstd·br로 압축(월드 재게시 없음), `/assets/*.bin`·`*.glb`도. 브라우저 캐시 저장본에 푼 크기 기록.
   프리뷰 실측: 첫 표시까지 30.1 → 22.8 MB, 18 s 뒤 누적 133.2 → 93.2 MB. 20 Mbps 제한 첫 표시 16.4–16.6 → 15.0–15.8 s, 빠른 회선은 그대로.
 - 정정: `perf-latest.md`의 "초기 다운로드 132.2 MB 초과"는 측정 착시(dev 서버 코드 ≈ 36 MB + 첫 표시 뒤 끝난 HLOD). 배포본은 전에도 예산(60 MB) 안. 측정기 `tests/golden/boot-transfer.ts`로 고침.

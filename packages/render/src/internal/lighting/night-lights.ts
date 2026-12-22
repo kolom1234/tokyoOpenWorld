@@ -1,5 +1,5 @@
-// 야간 광원(M09-T03 — ADR-0078, 07 §6 "야간 광원"): 셀 lights.bin → (1) 카메라 300 m 안 켜진 광원 중 가까운 N개를 고정 PointLight 풀에 배정(ClusteredLighting —
-// 광원 목록이 바뀌면 셰이더가 재컴파일되므로 풀 크기는 부팅 때 고정, 남는 슬롯은 세기 0·멀리), (2) 1.5 km 안 켜진 광원 전부 = 가산 발광 스프라이트(원거리 반짝임 + 블룸).
+// 야간 광원(M09-T03 — ADR-0078, 07 §6 "야간 광원"): 셀 lights.bin → (1) 카메라 300 m 안 켜진 광원 중 가까운 N개를 고정 PointLight 풀에 배정(클러스터 조명
+// clustered.ts가 켜진 목록 `lit`을 직접 읽는다 — 장면 그래프 밖, 용량은 부팅 때 고정), (2) 1.5 km 안 켜진 광원 전부 = 가산 발광 스프라이트(원거리 반짝임 + 블룸).
 // 켜짐 = 일정 비율(schedule.ts) > 광원 해시(결정론). 0.25 s마다 또는 원점 재설정·이동 20 m에 다시 고른다.
 import type { CellKey, Vec3d } from '@sanpo/core';
 import { LIGHT_KIND, type LightRecord } from '@sanpo/tile-format';
@@ -61,8 +61,8 @@ interface CellLights {
 
 export interface NightLights {
   readonly root: Group;
-  /** ClusteredLighting에 들어가는 고정 풀(장면에 붙어 있다). */
-  readonly pool: readonly PointLight[];
+  /** 켜진 실제 광원(고정 풀의 앞부분, 제자리에서 바뀜) — 장면 그래프 밖, 클러스터 조명이 직접 읽는다(lighting/clustered.ts, ADR-0124). */
+  readonly lit: readonly PointLight[];
   /** 밤 도시 산란광(반구) — 자체 조명 목록을 쓰는 머티리얼(나무 잎)도 넣는다. */
   readonly fill: HemisphereLight;
   addCell(key: CellKey, originWF: Vec3d, lights: readonly LightRecord[] | undefined): void;
@@ -166,18 +166,15 @@ function gatherCandidates(cells: ReadonlyMap<CellKey, CellLights>, o: UpdateArgs
   return total;
 }
 
-/** 가까운 후보를 고정 풀에 배정(남는 슬롯 = 세기 0·멀리). 반환 = 켠 슬롯 수. */
-function assignPool(pool: readonly PointLight[], cand: readonly Cand[], o: UpdateArgs): number {
-  let active = 0;
-  for (let i = 0; i < pool.length; i++) {
+/** 가까운 후보를 고정 풀 앞에서부터 배정 → lit = 켠 광원(부모가 없으니 월드 행렬 = 로컬). */
+export function assignPool(pool: readonly PointLight[], lit: PointLight[], cand: readonly Cand[], o: UpdateArgs): void {
+  lit.length = 0;
+  if (o.night <= 0) return;
+  const n = Math.min(pool.length, cand.length, o.maxActive);
+  for (let i = 0; i < n; i++) {
     const l = pool[i] as PointLight;
-    const e = cand[i];
-    if (!e || i >= o.maxActive || e.d2 > LIGHT_RADIUS_M * LIGHT_RADIUS_M || o.night <= 0) {
-      l.intensity = 0;
-      l.distance = 0.01;
-      l.position.set(0, -1e5, 0);
-      continue;
-    }
+    const e = cand[i] as Cand;
+    if (e.d2 > LIGHT_RADIUS_M * LIGHT_RADIUS_M) break; // 후보는 거리순
     const r = e.cell.recs[e.k] as LightRecord;
     l.position.set(
       e.cell.originWF.x + r.posLocal[0] - o.origin.x,
@@ -190,15 +187,10 @@ function assignPool(pool: readonly PointLight[], cand: readonly Cand[], o: Updat
     l.intensity = (r.lumen / (4 * Math.PI)) * LIGHT_SCENE_K * look.gain * o.night;
     l.distance = r.range;
     l.decay = look.decay;
-    active++;
+    l.updateMatrix();
+    l.matrixWorld.copy(l.matrix);
+    lit.push(l);
   }
-  return active;
-}
-
-/** 풀 위치를 바꾼 뒤: 광원 로컬 행렬 + 묶음 월드 행렬(부모 = 단위 변환 lightRoot). */
-function syncMatrices(root: Group, pool: readonly PointLight[]): void {
-  for (const l of pool) l.updateMatrix();
-  root.updateMatrixWorld(true);
 }
 
 const m4 = new Matrix4();
@@ -243,7 +235,7 @@ function cellLightsOf(key: CellKey, originWF: Vec3d, lights: readonly LightRecor
   return { originWF: { ...originWF }, recs: [...lights], seeds, rgb };
 }
 
-/** 고정 풀(세기 0·지하) + 스프라이트 + 산란광을 root에 붙인다. */
+/** 고정 풀(장면 밖) + 스프라이트·산란광(root에 붙인다). */
 function buildRoot(poolSize: number): {
   root: Group;
   pool: PointLight[];
@@ -255,24 +247,19 @@ function buildRoot(poolSize: number): {
   const pool: PointLight[] = [];
   for (let i = 0; i < poolSize; i++) {
     const l = new PointLight(0xffffff, 0, 0.01, 2);
-    l.position.set(0, -1e5, 0);
     l.name = `nightLight${i}`;
-    l.matrixAutoUpdate = false;
     pool.push(l);
-    root.add(l);
   }
   const sprites = spriteMesh();
   const fill = new HemisphereLight(new Color(0.42, 0.4, 0.62), new Color(0.62, 0.45, 0.3), 0);
   fill.name = 'nightFill';
   root.add(sprites, fill);
-  // 정적 풀(M11-T01): 광원 1024개가 매 프레임 장면 행렬 갱신 순회에 들지 않게 — 위치는 재배정(reselect) 때만 바뀌고 그때 갱신한다.
-  root.matrixWorldAutoUpdate = false;
-  syncMatrices(root, pool);
   return { root, pool, sprites, fill };
 }
 
 export function createNightLights(poolSize: number): NightLights {
   const { root, pool, sprites, fill } = buildRoot(poolSize);
+  const lit: PointLight[] = [];
   const cells = new Map<CellKey, CellLights>();
   let since = RESELECT_S;
   let last: Vec3d = { x: Number.NaN, y: 0, z: 0 };
@@ -289,14 +276,13 @@ export function createNightLights(poolSize: number): NightLights {
     }
     dayDone = o.night <= 0;
     const lights = gatherCandidates(cells, o, cand);
-    const active = assignPool(pool, cand.near, o);
-    syncMatrices(root, pool);
+    assignPool(pool, lit, cand.near, o);
     const ns = fillSprites(sprites, cand, o);
-    st = { cells: cells.size, lights, active, sprites: ns };
+    st = { cells: cells.size, lights, active: lit.length, sprites: ns };
   };
   return {
     root,
-    pool,
+    lit,
     fill,
     addCell(key, originWF, lights) {
       if (!lights || lights.length === 0) return;

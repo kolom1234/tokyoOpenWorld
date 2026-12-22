@@ -1,15 +1,8 @@
 // 군중 필드(M06-T01): sim SAB 인스턴스(stride 8) → 프레임마다 외삽(30 Hz 틱 사이 — 속력·주기율) → 베이스(variant 가중 선택)·LOD(거리)·시야 원뿔 →
-// (베이스 × LOD) 풀 48개(Mesh + InstancedBufferGeometry, 머티리얼 1개). 그림자는 LOD0만(근거리 — 캐시 무효화 비용 제한). see ADR-0057, docs/10-simulation.md §1
+// (베이스 × LOD) 풀 48개(scene/instance-pools.ts, 머티리얼 1개 — WebGPU는 렌더 객체 2개로 합침 ADR-0124). 그림자는 LOD0만(근거리 — 캐시 무효화 비용 제한). see ADR-0057, docs/10-simulation.md §1
 import type { SharedInstanceBuffer, Vec3d } from '@sanpo/core';
-import {
-  Group,
-  InstancedBufferAttribute,
-  InstancedBufferGeometry,
-  type Material,
-  Mesh,
-  type PerspectiveCamera,
-  Vector3,
-} from 'three/webgpu';
+import { Group, type Material, type PerspectiveCamera, Vector3 } from 'three/webgpu';
+import { createInstancePools, type InstancePool, type InstancePools } from '../scene/instance-pools.ts';
 import type { CrowdAssets, CrowdBase } from './assets.ts';
 import { createUmbrellas, type Umbrellas, umbrellaShare } from './umbrella.ts';
 
@@ -30,15 +23,6 @@ export interface CrowdFieldStats {
   ready: boolean;
 }
 
-interface Pool {
-  mesh: Mesh;
-  geo: InstancedBufferGeometry;
-  pos: InstancedBufferAttribute;
-  anim: InstancedBufferAttribute;
-  vars: InstancedBufferAttribute;
-  n: number;
-}
-
 export interface CrowdField {
   readonly root: Group;
   attach(assets: CrowdAssets, material: Material): void;
@@ -52,25 +36,23 @@ export interface CrowdField {
   dispose(): void;
 }
 
-function createPool(base: CrowdBase, lod: number, material: Material, layer: number): Pool {
-  const cap = CROWD_POOL_CAPACITY[lod] ?? 64;
-  const geo = new InstancedBufferGeometry();
-  for (const [name, a] of Object.entries(base.attributes)) geo.setAttribute(name, a);
-  geo.setIndex(base.lods[lod]?.index ?? null);
-  const pos = new InstancedBufferAttribute(new Float32Array(cap * 4), 4);
-  const anim = new InstancedBufferAttribute(new Float32Array(cap * 4), 4);
-  const vars = new InstancedBufferAttribute(new Float32Array(cap * 4), 4);
-  geo.setAttribute('_ipos', pos);
-  geo.setAttribute('_ianim', anim);
-  geo.setAttribute('_ivar', vars);
-  geo.instanceCount = 0;
-  const mesh = new Mesh(geo, material);
-  mesh.name = `crowd/${base.id}/lod${lod}`;
-  mesh.frustumCulled = false;
-  mesh.castShadow = lod === 0;
-  mesh.receiveShadow = true;
-  mesh.userData.layer = layer;
-  return { mesh, geo, pos, anim, vars, n: 0 };
+/** 풀 = 베이스 × LOD(행 = 베이스). 그림자는 LOD0만. */
+function createPools(bases: readonly CrowdBase[], material: Material, merged: boolean): InstancePools {
+  return createInstancePools({
+    name: 'crowd',
+    specs: bases.flatMap((b) =>
+      b.lods.map((l, lod) => ({
+        name: `crowd/${b.id}/lod${lod}`,
+        attributes: b.attributes,
+        index: l.index,
+        cap: CROWD_POOL_CAPACITY[lod] ?? 64,
+        castShadow: lod === 0,
+      })),
+    ),
+    instanced: ['_ipos', '_ianim', '_ivar'],
+    material,
+    merged,
+  });
 }
 
 /** variant(u16) → 베이스(가중치 누적). */
@@ -89,27 +71,9 @@ function basePicker(bases: readonly CrowdBase[]): (variant: number) => number {
   };
 }
 
-/** 풀 버퍼 확정: 인스턴스 수·보임·쓴 범위만 업로드. 반환 = 그리는 풀 수. */
-function flushPools(pools: readonly Pool[][]): number {
-  let drawn = 0;
-  for (const row of pools)
-    for (const p of row) {
-      p.geo.instanceCount = p.n;
-      p.mesh.visible = p.n > 0;
-      if (p.n === 0) continue;
-      drawn++;
-      for (const a of [p.pos, p.anim, p.vars]) {
-        a.clearUpdateRanges();
-        a.addUpdateRange(0, p.n * 4);
-        a.needsUpdate = true;
-      }
-    }
-  return drawn;
-}
-
 /** 인스턴스 1개 기록: 위치·모델 yaw(+π — 모델 정면 +Z), (행, 프레임 수, 프레임 위치, 키 배율), (층, 밝기). */
 function writeInstance(
-  p: Pool,
+  p: InstancePool,
   x: number,
   y: number,
   z: number,
@@ -118,15 +82,17 @@ function writeInstance(
   vars: readonly number[],
 ): void {
   const o = p.n * 4;
-  p.pos.array.set([x, y, z, yaw + Math.PI], o);
-  p.anim.array.set(anim, o);
-  p.vars.array.set(vars, o);
+  p.data[0]?.set([x, y, z, yaw + Math.PI], o);
+  p.data[1]?.set(anim, o);
+  p.data[2]?.set(vars, o);
   p.n++;
 }
 
 interface FillCtx {
   assets: CrowdAssets;
-  pools: Pool[][];
+  draw: InstancePools;
+  /** 베이스마다 LOD 풀(draw.pools를 나눈 것). */
+  pools: InstancePool[][];
   pick: (v: number) => number;
   st: CrowdFieldStats;
   fwd: Vector3;
@@ -138,7 +104,7 @@ interface FillCtx {
 /** SAB 인스턴스 → 외삽 → LOD·시야 → 풀. */
 function fillPools(c: FillCtx, src: SharedInstanceBuffer, camera: PerspectiveCamera, o: Readonly<Vec3d>): void {
   const { st, fwd } = c;
-  for (const row of c.pools) for (const p of row) p.n = 0;
+  for (const p of c.draw.pools) p.n = 0;
   const n = src.count();
   const data = src.data;
   const an = src.anchorWF();
@@ -195,19 +161,19 @@ function fillPools(c: FillCtx, src: SharedInstanceBuffer, camera: PerspectiveCam
 }
 
 /** 선컴파일 priming: 풀마다 보이지 않는 인스턴스 1개 + 우산 1개 → 복원 함수. */
-function primeAll(pools: Pool[][], umbrellas: Umbrellas): () => void {
+function primeAll({ draw, pools, umbrellas }: FillCtx): () => void {
   for (const [b, row] of pools.entries())
     for (const p of row) {
       p.n = 0;
       writeInstance(p, 0, -1000, 0, 0, [0, 1, 0, 1], [b, 1, 0, 0]);
     }
-  flushPools(pools);
+  draw.flush();
   umbrellas.begin(1);
   umbrellas.add(0, -1000, 0, 0, 1, 0, 0);
   umbrellas.end();
   return () => {
-    for (const row of pools) for (const p of row) p.n = 0;
-    flushPools(pools);
+    for (const p of draw.pools) p.n = 0;
+    draw.flush();
     umbrellas.begin(0);
     umbrellas.end();
   };
@@ -223,7 +189,8 @@ const emptyStats = (): CrowdFieldStats => ({
   ready: false,
 });
 
-export function createCrowdField(): CrowdField {
+/** merged = 풀들을 렌더 객체 2개로 합쳐 그린다(WebGPU, ADR-0124). */
+export function createCrowdField(merged = false): CrowdField {
   const root = new Group();
   root.name = 'crowd';
   let fill: FillCtx | undefined;
@@ -232,15 +199,20 @@ export function createCrowdField(): CrowdField {
   root.add(umbrellas.mesh);
   let share = 0;
   const st = emptyStats();
-  const pools = (): Pool[][] => fill?.pools ?? [];
   return {
     root,
     attach(a, material) {
-      const ps = a.bases.map((b, i) => b.lods.map((_, l) => createPool(b, l, material, i)));
-      for (const row of ps) for (const p of row) root.add(p.mesh);
+      const draw = createPools(a.bases, material, merged);
+      root.add(...draw.meshes);
+      const rows: InstancePool[][] = [];
+      for (const b of a.bases) {
+        const at = rows.reduce((n, row) => n + row.length, 0);
+        rows.push(draw.pools.slice(at, at + b.lods.length));
+      }
       fill = {
         assets: a,
-        pools: ps,
+        draw,
+        pools: rows,
         pick: basePicker(a.bases),
         st,
         fwd: new Vector3(),
@@ -260,13 +232,13 @@ export function createCrowdField(): CrowdField {
       umbrellas.begin(share);
       fillPools(fill, src, camera, o);
       umbrellas.end();
-      st.pools = flushPools(fill.pools);
+      st.pools = fill.draw.flush();
       return st.casters > 0 || umbrellas.count > 0;
     },
-    primeForCompile: () => primeAll(pools(), umbrellas),
+    primeForCompile: () => (fill ? primeAll(fill) : () => {}),
     stats: () => ({ ...st, lods: [...st.lods] }),
     dispose() {
-      for (const row of pools()) for (const p of row) p.geo.dispose();
+      fill?.draw.dispose();
       umbrellas.dispose();
       fill = undefined;
     },
