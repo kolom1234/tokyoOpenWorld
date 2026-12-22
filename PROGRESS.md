@@ -1,14 +1,20 @@
 # PROGRESS
-Updated: 2026-12-19 (렌더 CPU 3차 Amendment 2 — 페이지 노드 빌드 공유 three 패치, 브랜치 `claude/batch-node-share`. production = 코드 22211e7(2단계) + 월드 `20261201-86b5612-8d96b9f4`)
+Updated: 2026-12-22 (렌더 CPU 3차 Amendment 3 — 페이지 GPU 버퍼 직접·CPU 배열 없음, 브랜치 `claude/perf-batch-2026-12-20`. production = 코드 5d5ceee(Amendment 2) + 월드 `20261201-86b5612-8d96b9f4`)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: 렌더 CPU 3차 — 페이지 노드 빌드 공유(ADR-0122 Amendment 2) ✅ 브랜치(PR 대기) · 1·2단계 ✅ production(PR #100 2026-12-13, PR #101 2026-12-19)
+## Current Task: 배치 상주량 줄이기 ① 페이지 GPU 버퍼 직접(ADR-0122 Amendment 3) ✅ 브랜치(PR 전) · 성능 재측정(2026-12-20) ✅ · 렌더 CPU 3차 1·2단계·Amendment 2 ✅ production(PR #100 12-13, #101 12-19, #108 12-20)
 - 계기: 2026-12-12 전체 검토(S급 상업 기준) — 성능이 가장 큰 결손(1440p High p50 23–27·p95 42–46 ms, 메인 스레드 p95 36–38 ms vs 예산 6 ms).
-- 1단계(PR #100): L0 지형·도로·노면 표시·전선 → BatchedMesh 페이지. 2단계(PR #101, Amendment 1): 파사드·랜드마크·HLOD + 인스턴스 데이터 텍스처·쌍둥이·스테이징 업로드 — 렌더 객체 330 → 175/프레임, 메인 작업 ≈ −3.3 ms.
-- Amendment 2 Done: three 패치(`patches/three@0.186.1.patch` + `Batch.js`·`RenderObject.js`) — BatchedMesh 행렬·indirect·이전 행렬 텍스처를 `OnObjectUpdate`로 그리는 객체마다 교체, 캐시 키에서 `_matricesTexture.uuid` 제거 → 같은 종류 페이지가 노드 빌드 공유. `instanceVec4`도 같은 방식.
-  결과: 순간이동 중 배치 노드 빌드 0회, > 100 ms 프레임 끔 8·6·3 → 켬 4·2·2, > 50 ms 36·32·42 → 19·22·19, 긴 작업 합 183 ms(패치 전 400). 정상 걷기 22.0·21.3 → 18.0·18.5 ms(CPU에 묶인 회차). 골든 4뷰 SSIM 0.979–0.998(차이 = 사람·차·영상·나무).
-- Next step (정확히 한 걸음): PR 열기 → CI·preview → 병합 → staging 스모크(`smoke.cjs`) → production 승인(위임) → docs/13 §8 기록.
-  그다음 후보: 그림자 패스 비용(L0 그림자 캐스터 축소·재질 진동 ADR-0117), 공원 나무 밀도(월드 재빌드·게시 — 사용자 승인), perf 재측정(`pnpm perf` — 배치 뒤 p50·p95를 예산과 비교).
+- 렌더 CPU 3차(ADR-0122): 1단계 L0 지형·도로·노면 표시·전선, 2단계(Amendment 1) 파사드·랜드마크·HLOD + 인스턴스 데이터·쌍둥이·스테이징 업로드(렌더 객체 330 → 175/프레임), Amendment 2 three 패치로 페이지 노드 빌드 공유(순간이동 > 100 ms 프레임 8·6·3 → 4·2·2).
+- 재측정 결과(`pnpm perf`, `PERF_QUERY=batch=0` ↔ 기본 3쌍 — ADR-0122 §`pnpm perf` A/B, docs/14 §2):
+  예산 대비 = 프레임 p50 10–24·p95 31–47·메인 p95 22–42 ms로 여전히 초과(예산 14·20·6), 초기 다운로드 132.2 MB 초과. 물리·sim·힙·GPU 메모리·스트리밍 정지·첫 표시 11.46 s는 안.
+  배치 효과 = **도보 p50 +2.7–3.3 ms(3쌍 모두, 장면 패스 GPU ≈ +35 %)**, 주행 같음, 비행 p50 −2.8·−4.2·+3.0 / p95 +11·+10·0 ms. JS 힙 +≈ 530 MB(1,239–1,349 MB — 페이지 용량 전체 CPU 배열 추정).
+  원인 가르기(12-20 낮): 같은 하네스 도보가 끔 30.7–30.8 / 켬 21.2–21.5 ms(켬 −9 ms — CPU에 묶인 날)로 뒤집혔다. 고정 시점 장면 패스 GPU 추가 0–5 %.
+  → 밤의 도보 회귀는 기계 상태 탓. VRAM 압박(다른 페이지가 1.6 GB 점유) 1회차에서 정지는 켬 26.5–29.0 / 끔 24.5–26.0 ms, 달리기는 반대(26.9 / 29.9) — 12-22 3쌍에서 재현 안 됨. 배치 상주량 = VRAM +130 MB·JS 힙 +480–600 MB.
+- Amendment 3 Done(2026-12-22): WebGPU 페이지 = 용량째 GPU 버퍼 직접(`PageUploader.adopt` — three createAttribute가 건너뜀) + 형식만 담은 작은 배열(count 고정), 셀 원본은 스테이징에 GPU 형식으로 바로 씀(`writeGpu`). 정렬 경계(`geometry.boundingSphere`) 원점 고정. 선컴파일 페이지는 작게(65,536).
+  결과: JS 힙 켬 445·506 / 끔 601·611 MB(전 켬 1,121·1,233), 순간이동 최악 프레임 383–435 → 156–166 ms(코드 A/B 3회), 골든 core SSIM 0.971–0.999(차이 = 사람·차·영상·나무), 콘솔 오류 0, e2e 19/19.
+  전원 재측정(12-22): `pnpm perf` 코드 A/B(변경 전 4·후 3회) = 프레임 p50·p95 차이 못 찾음, JS 힙 최대 1,260–1,712 → 496–606 MB. VRAM 압박 1.6 GB 3쌍 = 켬 20.4–30.6 / 끔 30.2–30.9 ms(15구간 모두 켬 ≤ 끔). 배터리에서 실패한 시간 기준 단위 테스트 7파일도 전원에서 27/27 통과.
+- Next step (정확히 한 걸음): Amendment 3 PR 병합 → staging 스모크(headless) → production 승인·확인 → docs/13 §8 기록(다음 브랜치). 그다음 ② 용량 맞추기·공간 단위 페이지 + 페이지 컬링(VRAM 상주 집합 — 압박에서 불리하다는 근거가 약해져 우선순위 재검토).
+  그다음 후보: 그림자 패스 비용(L0 그림자 캐스터 축소·재질 진동 ADR-0117), 공원 나무 밀도(월드 재빌드·게시 — 사용자 승인).
 - 측정 방법(로컬): `.claude/launch.json`에 port 5199 + `SANPO_LOCAL_BUILD=20261201-86b5612-8d96b9f4` 임시 구성(커밋 안 함), headless 실제 GPU Chrome + 가짜 잠금, 같은 세션 `?batch=0` ↔ 기본 번갈아.
   ⚠️ Claude 앱 브라우저 창(preview_start가 연 탭)에 게임이 떠 있으면 GPU를 나눠 써 측정이 수 배 느려진다 — 측정 전 탭을 닫는다(서버는 계속 돈다).
 ## 이전 Task: 군중 팩 우선 적재 ✅ production(2026-12-12, PR #99, ADR-0121)
@@ -27,6 +33,7 @@ Updated: 2026-12-19 (렌더 CPU 3차 Amendment 2 — 페이지 노드 빌드 공
 - ⚠️ 발견(2026-11-26): ① 원경 지형 미표시 → M12-T02에서 수정. ② ✅ M12-T08에서 수정 — 상공(300 m+)에서 군중 처음 채우기가 끝나지 않았다(`crowd-sim.ts` spawnCandidate `halfExtents.y = 150` — 플레이어 높이 기준) → 항공 골든뷰 ready 안 됨·원경 군중 0. ③ 골든 ready가 HLOD 도착 전에 나는 경우가 있다(aerial-shinjuku-400m 1회 원경 0).
 
 ## Recently Completed
+- 렌더 CPU 3차 Amendment 2 production(2026-12-20, Deploy 5d5ceee — Claude 승인 15:48 UTC 12-19, 잡 15:49): staging·production 부팅 12.0·11.4 s, 걷기 2.6 m·C 자유 비행 28.3–28.4 m·구역 밖 28.0 m·C 뒤 2.7 m, 배치 페이지 11, 콘솔 오류 0(docs/13 §8).
 - 렌더 CPU 3차 2단계 production(2026-12-19, Deploy 22211e7 — Claude 승인 12:18 UTC, 잡 12:19): staging·production 부팅 15.5·15.3 s, 걷기 2.5 m·C 자유 비행 28.2–28.3 m·구역 밖 28.1–28.2 m·C 뒤 2.7 m, 배치 페이지 11, 콘솔 오류 0(docs/13 §8).
 - 렌더 CPU 3차 1단계 production(2026-12-13, Deploy a66194b — Claude 승인 16:32 UTC 12-12): staging·production 부팅 10.7·12.3 s, 걷기 2.5 m·C 자유 비행 28.1–28.3 m·구역 밖 28.0–28.1 m·C 뒤 2.7 m, 배치 페이지 4, 콘솔 오류 0. 배포 직후 첫 production 방문은 엣지 MISS로 74.7 s(docs/13 §8).
 - 군중 팩 우선 적재 production(2026-12-12, Deploy 2832ae6 — Claude 승인, 잡 16:02 UTC 12-11): 300 KB/s 걷기 → 군중 98 → 24 s, 빠른 망 걷기 10–11 s 그대로, staging·production 걷기 1.9–2.1 m·C 자유 비행 23.9–25.3 m·구역 밖 18.2 m, 콘솔 오류 0(docs/13 §8).
