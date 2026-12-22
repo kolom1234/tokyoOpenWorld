@@ -1,8 +1,8 @@
 # PROGRESS
-Updated: 2026-12-20 (성능 재측정 — 셀 배치 뒤 `pnpm perf` A/B, 기록 브랜치 `claude/perf-batch-2026-12-20`. production = 코드 5d5ceee(Amendment 2) + 월드 `20261201-86b5612-8d96b9f4`)
+Updated: 2026-12-22 (렌더 CPU 3차 Amendment 3 — 페이지 GPU 버퍼 직접·CPU 배열 없음, 브랜치 `claude/perf-batch-2026-12-20`. production = 코드 5d5ceee(Amendment 2) + 월드 `20261201-86b5612-8d96b9f4`)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: 성능 재측정(셀 배치 뒤, 2026-12-20) ✅ 기록 브랜치(PR 전) · 렌더 CPU 3차 1·2단계·Amendment 2 ✅ production(PR #100 12-13, #101 12-19, #108 12-20)
+## Current Task: 배치 상주량 줄이기 ① 페이지 GPU 버퍼 직접(ADR-0122 Amendment 3) ✅ 브랜치(PR 전) · 성능 재측정(2026-12-20) ✅ · 렌더 CPU 3차 1·2단계·Amendment 2 ✅ production(PR #100 12-13, #101 12-19, #108 12-20)
 - 계기: 2026-12-12 전체 검토(S급 상업 기준) — 성능이 가장 큰 결손(1440p High p50 23–27·p95 42–46 ms, 메인 스레드 p95 36–38 ms vs 예산 6 ms).
 - 렌더 CPU 3차(ADR-0122): 1단계 L0 지형·도로·노면 표시·전선, 2단계(Amendment 1) 파사드·랜드마크·HLOD + 인스턴스 데이터·쌍둥이·스테이징 업로드(렌더 객체 330 → 175/프레임), Amendment 2 three 패치로 페이지 노드 빌드 공유(순간이동 > 100 ms 프레임 8·6·3 → 4·2·2).
 - 재측정 결과(`pnpm perf`, `PERF_QUERY=batch=0` ↔ 기본 3쌍 — ADR-0122 §`pnpm perf` A/B, docs/14 §2):
@@ -10,7 +10,10 @@ Updated: 2026-12-20 (성능 재측정 — 셀 배치 뒤 `pnpm perf` A/B, 기록
   배치 효과 = **도보 p50 +2.7–3.3 ms(3쌍 모두, 장면 패스 GPU ≈ +35 %)**, 주행 같음, 비행 p50 −2.8·−4.2·+3.0 / p95 +11·+10·0 ms. JS 힙 +≈ 530 MB(1,239–1,349 MB — 페이지 용량 전체 CPU 배열 추정).
   원인 가르기(12-20 낮): 같은 하네스 도보가 끔 30.7–30.8 / 켬 21.2–21.5 ms(켬 −9 ms — CPU에 묶인 날)로 뒤집혔다. 고정 시점 장면 패스 GPU 추가 0–5 %.
   → 밤의 도보 회귀는 기계 상태 탓. 켬이 느려지는 조건은 VRAM 압박뿐이었다(다른 페이지가 1.6 GB 점유 → 켬 26.5–29.0 / 끔 24.5–26.0 ms). 배치 상주량 = VRAM +130 MB·JS 힙 +480–600 MB.
-- Next step (정확히 한 걸음): 배치 상주량 줄이기 — ① 페이지 CPU 배열 버리기(WebGPU — copyIn이 스테이징 버퍼에 바로 씀, 힙 −≈ 450 MB) ② 용량 맞추기·공간 단위 페이지 + 페이지 컬링(VRAM 상주 집합). 판정 = VRAM 압박 재현(다른 페이지가 GPU 버퍼 1.6 GB를 16 ms마다 참조)에서 켬 ≤ 끔 + 평상시 하네스 A/B.
+- Amendment 3 Done(2026-12-22): WebGPU 페이지 = 용량째 GPU 버퍼 직접(`PageUploader.adopt` — three createAttribute가 건너뜀) + 형식만 담은 작은 배열(count 고정), 셀 원본은 스테이징에 GPU 형식으로 바로 씀(`writeGpu`). 정렬 경계(`geometry.boundingSphere`) 원점 고정. 선컴파일 페이지는 작게(65,536).
+  결과: JS 힙 켬 445·506 / 끔 601·611 MB(전 켬 1,121·1,233), 순간이동 최악 프레임 383–435 → 156–166 ms(코드 A/B 3회), 골든 core SSIM 0.971–0.999(차이 = 사람·차·영상·나무), 콘솔 오류 0, e2e 19/19.
+  ⚠️ 측정일 노트북 배터리(끔 도보 48–53 ms) → 프레임 시간 A/B 판정 보류. 단위 전체 = sim·physics·codemap·pipeline 시간 기준 실패(배터리, render 무관 — 따로 돌려도 sim 12.3–12.6 ms > 12).
+- Next step (정확히 한 걸음): 전원(AC)에서 `pnpm perf -g "perf ①"` 코드 A/B(main ↔ 브랜치) + VRAM 압박(다른 페이지 1.6 GB) 재측정 → PR → 병합·배포. 그다음 ② 용량 맞추기·공간 단위 페이지 + 페이지 컬링(VRAM 상주 집합).
   그다음 후보: 그림자 패스 비용(L0 그림자 캐스터 축소·재질 진동 ADR-0117), 공원 나무 밀도(월드 재빌드·게시 — 사용자 승인).
 - 측정 방법(로컬): `.claude/launch.json`에 port 5199 + `SANPO_LOCAL_BUILD=20261201-86b5612-8d96b9f4` 임시 구성(커밋 안 함), headless 실제 GPU Chrome + 가짜 잠금, 같은 세션 `?batch=0` ↔ 기본 번갈아.
   ⚠️ Claude 앱 브라우저 창(preview_start가 연 탭)에 게임이 떠 있으면 GPU를 나눠 써 측정이 수 배 느려진다 — 측정 전 탭을 닫는다(서버는 계속 돈다).

@@ -95,7 +95,7 @@ export interface BatchHandle {
 export interface BatchStats {
   pages: number;
   instances: number;
-  /** 페이지 정점·색인 배열 용량 합(MB — CPU 사본과 GPU 버퍼가 각각 이만큼). */
+  /** 페이지 정점·색인 용량 합(MB — GPU 버퍼가 이만큼. CPU 사본은 WebGL2·직접 못 만드는 형식만, Amendment 3). */
   capacityMB: number;
   usedMB: number;
 }
@@ -136,10 +136,11 @@ function pageBytes(page: CellBatchPage, used: boolean): number {
   for (const a of Object.values(page.geometry.attributes)) {
     perVertex += (a.array as Float32Array).BYTES_PER_ELEMENT * a.itemSize;
   }
-  const idx = page.geometry.index?.array as Uint32Array | undefined;
-  const perIndex = idx?.BYTES_PER_ELEMENT ?? 4;
+  const index = page.geometry.index;
+  const perIndex = (index?.array as Uint32Array | undefined)?.BYTES_PER_ELEMENT ?? 4;
   if (used) return page.usedVertices * perVertex + page.usedIndices * perIndex;
-  return page.geometry.getAttribute('position').count * perVertex + (idx?.length ?? 0) * perIndex;
+  // count = 용량(GPU 버퍼 직접 페이지는 배열이 형식만 담은 작은 배열 — count만 용량)
+  return page.geometry.getAttribute('position').count * perVertex + (index?.count ?? 0) * perIndex;
 }
 
 function statsOf(pages: readonly CellBatchPage[]): BatchStats {
@@ -158,11 +159,21 @@ function triangleCount(g: BufferGeometry): number {
   return Math.floor((g.index?.count ?? g.getAttribute('position').count) / 3);
 }
 
-function newPage(kind: BatchKind, template: BufferGeometry, uploader: PageUploader | null): CellBatchPage {
-  const page = new CellBatchPage(template, kind.material, kind.size, {
+/** 선컴파일 페이지 용량: 형식(속성·색인 Uint32 — 정점 > 65535)만 같으면 되므로 작게, CPU 배열로(GPU 버퍼를 용량째 만들지 않는다). */
+const DETACHED_SIZE = { vertices: 65_536, indices: 65_536 } as const;
+
+function newPage(
+  kind: BatchKind,
+  template: BufferGeometry,
+  uploader: PageUploader | null,
+  detached = false,
+): CellBatchPage {
+  const size = detached ? { ...DETACHED_SIZE, instances: kind.size.instances } : kind.size;
+  const page = new CellBatchPage(template, kind.material, size, {
     ...(kind.vec4s ? { vec4s: kind.vec4s } : {}),
     ...(kind.twin ? { twin: kind.twin } : {}),
     uploader,
+    cpuArrays: detached,
   });
   page.name = `batch/${kind.id}`;
   page.castShadow = kind.castShadow;
@@ -291,7 +302,7 @@ export function createCellBatches(kinds: readonly BatchKind[], uploader: PageUpl
     createDetachedPage(kindId, template) {
       const kind = byId.get(kindId);
       if (!kind) throw new Error(`cell-batch: unknown kind ${kindId}`);
-      return newPage(kind, template, null);
+      return newPage(kind, template, uploader, true);
     },
     stats: () => statsOf(pool.pages),
     dispose() {

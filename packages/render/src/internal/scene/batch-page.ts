@@ -5,17 +5,18 @@
 // see docs/07-rendering.md §3
 import {
   BatchedMesh,
-  type Box3,
+  Box3,
   BufferAttribute,
   type BufferGeometry,
   type DataTexture,
   type Material,
-  type Sphere,
+  Sphere,
+  Vector3,
   type Vector4,
 } from 'three/webgpu';
 import { createInstanceDataTexture, type InstanceDataHost, writeInstanceVec4s } from '../materials/instance-data.ts';
 import { BatchTwin } from './batch-twin.ts';
-import type { PageUploader, RangeUpload } from './batch-upload.ts';
+import type { GpuWrite, PageUploader, RangeUpload } from './batch-upload.ts';
 import { createRangeAllocator, type RangeAllocator } from './range-alloc.ts';
 
 /** 구간 맞춤(정점·색인 원소) — 작은 조각을 줄인다. */
@@ -44,8 +45,12 @@ interface Internals {
   _geometryInitialized: boolean;
 }
 
-type Typed = Float32Array | Uint32Array | Uint16Array | Uint8Array | Int8Array;
-type TypedCtor = new (n: number) => Typed;
+type Typed = Float32Array | Uint32Array | Uint16Array | Uint8Array | Int8Array | Int32Array | Int16Array;
+interface TypedCtor {
+  new (n: number): Typed;
+  new (buffer: ArrayBufferLike, byteOffset: number, length: number): Typed;
+  readonly BYTES_PER_ELEMENT: number;
+}
 
 /**
  * 페이지 성분 수: 3성분 8·16비트(법선 Int8×3·전선 `_off`)는 4로 늘려 둔다 — three r186 WebGPU는 4바이트 맞춤이 안 되는 속성을 올릴 때 늘리는데,
@@ -53,6 +58,26 @@ type TypedCtor = new (n: number) => Typed;
  */
 function pagedItemSize(a: BufferAttribute): number {
   return a.itemSize === 3 && (a.array as Typed).BYTES_PER_ELEMENT < 4 ? 4 : a.itemSize;
+}
+
+/**
+ * GPU 쪽 배열 형식 — three r186 createAttribute와 같은 규칙: 정규화 안 된 8·16비트 정수는 32비트로 바꿔 올린다(sint32·uint32 정점 형식).
+ * WebGPU 페이지는 처음부터 이 형식으로 만든다(직접 만든 GPU 버퍼·선컴파일 페이지가 three가 바꾼 형식과 같게).
+ */
+function gpuArrayType(a: BufferAttribute): TypedCtor {
+  const C = a.array.constructor as TypedCtor;
+  if (a.normalized) return C;
+  if (C === (Int16Array as unknown) || C === (Int8Array as unknown)) return Int32Array as unknown as TypedCtor;
+  if (C === (Uint16Array as unknown) || C === (Uint8Array as unknown)) return Uint32Array as unknown as TypedCtor;
+  return C;
+}
+
+/** GPU 버퍼를 직접 만들 수 있는 형식(모든 속성 정점 보폭이 4의 배수 — three가 늘리지 않고, 구간 복사가 4바이트에 맞는다). */
+function gpuOwnable(template: BufferGeometry): boolean {
+  return Object.values(template.attributes).every((attr) => {
+    const a = attr as BufferAttribute;
+    return (pagedItemSize(a) * gpuArrayType(a).BYTES_PER_ELEMENT) % 4 === 0;
+  });
 }
 
 /** 페이지 형식 키(이름·배열 타입·페이지 성분 수·정규화 + 색인 유무) — 같으면 한 페이지에 넣는다(정점 버퍼 형식이 파이프라인에 고정). */
@@ -84,6 +109,8 @@ export interface PageExtras {
   readonly twin?: TwinSpec;
   /** 구간 업로드(스테이징 복사 — batch-upload.ts). 없으면 three 갱신 범위(writeBuffer). */
   readonly uploader?: PageUploader | null;
+  /** GPU 버퍼를 직접 만들지 않고 용량 전체 CPU 배열(선컴파일용 작은 페이지). */
+  readonly cpuArrays?: boolean;
 }
 
 /** 인스턴스 데이터 원천(셀 쪽 Vector4 — 제자리에서 바뀐다, sync가 텍스처로 옮긴다). */
@@ -95,6 +122,8 @@ export class CellBatchPage extends BatchedMesh implements InstanceDataHost {
   readonly twin: BatchTwin | null;
   private readonly twinMode: TwinSpec['mode'] | null;
   private readonly uploader: PageUploader | null;
+  /** GPU 버퍼 직접(Amendment 3) — CPU 배열은 형식만 담은 작은 배열, 셀 원본은 스테이징에 바로 쓴다. */
+  private readonly gpuOwned: boolean;
   private readonly verts: RangeAllocator;
   private readonly indices: RangeAllocator;
   private readonly readers: (InstanceReader | undefined)[] = [];
@@ -105,6 +134,8 @@ export class CellBatchPage extends BatchedMesh implements InstanceDataHost {
   /** `template` = 속성 형식(같은 layoutKey의 셀만 받는다). 색인이 있어야 한다(셀 메시 규약). */
   constructor(template: BufferGeometry, material: Material, size: BatchPageSize, extras: PageExtras = {}) {
     super(size.instances, size.vertices, size.indices, material);
+    this.uploader = extras.uploader ?? null;
+    this.gpuOwned = this.uploader !== null && extras.cpuArrays !== true && gpuOwnable(template);
     this.initGeometry(template, size);
     this.layout = layoutKey(template);
     this.verts = createRangeAllocator(size.vertices, ALIGN);
@@ -114,7 +145,6 @@ export class CellBatchPage extends BatchedMesh implements InstanceDataHost {
       ? new BatchTwin(this as unknown as BatchedMesh, extras.twin.material, this.instanceData)
       : null;
     this.twinMode = extras.twin?.mode ?? null;
-    this.uploader = extras.uploader ?? null;
     // 셀마다 경계 구로 패스별 컬링(그림자 카메라 포함) + 앞→뒤 정렬(이른 깊이 기각). 페이지 자체는 컬링하지 않는다.
     this.frustumCulled = false;
     this.perObjectFrustumCulled = true;
@@ -148,6 +178,9 @@ export class CellBatchPage extends BatchedMesh implements InstanceDataHost {
       this.verts.free(vs, nv);
       return null;
     }
+    // 페이지 배열로 경계를 다시 계산할 수 없다(GPU 버퍼 직접) → 셀 원본으로 채운다.
+    if (g.boundingBox === null) g.computeBoundingBox();
+    if (g.boundingSphere === null) g.computeBoundingSphere();
     const id = this.newGeometryId();
     (this as unknown as Internals)._geometryInfo[id] = {
       vertexStart: vs,
@@ -216,23 +249,53 @@ export class CellBatchPage extends BatchedMesh implements InstanceDataHost {
   }
 
   override dispose(): this {
-    super.dispose();
+    super.dispose(); // 그린 적 있는 페이지 = three가 속성 GPU 버퍼를 지운다
+    if (this.gpuOwned && this.uploader) {
+      const index = this.geometry.index;
+      for (const a of [...Object.values(this.geometry.attributes), ...(index ? [index] : [])])
+        this.uploader.release(a as BufferAttribute);
+    }
     this.instanceData?.dispose();
     this.twin?.dispose();
     return this;
   }
 
-  /** BatchedMesh._initializeGeometry와 같되 3성분 8·16비트 속성은 4성분(pagedItemSize). 색인 = 정점 > 65535면 Uint32. */
+  /**
+   * BatchedMesh._initializeGeometry와 같되 3성분 8·16비트 속성은 4성분(pagedItemSize). WebGPU = GPU 형식(gpuArrayType)·색인 Uint32,
+   * WebGL2 = 원본 형식·색인은 정점 > 65535면 Uint32.
+   */
   private initGeometry(template: BufferGeometry, size: BatchPageSize): void {
+    const gpu = this.uploader !== null;
     for (const [name, attr] of Object.entries(template.attributes)) {
       const a = attr as BufferAttribute;
-      const n = pagedItemSize(a);
-      const Ctor = a.array.constructor as TypedCtor;
-      this.geometry.setAttribute(name, new BufferAttribute(new Ctor(size.vertices * n), n, a.normalized));
+      const Ctor = gpu ? gpuArrayType(a) : (a.array.constructor as TypedCtor);
+      this.geometry.setAttribute(
+        name,
+        this.pageAttribute(Ctor, pagedItemSize(a), size.vertices, a.normalized, 'vertex'),
+      );
     }
-    const index = size.vertices > 65535 ? new Uint32Array(size.indices) : new Uint16Array(size.indices);
-    this.geometry.setIndex(new BufferAttribute(index, 1));
+    const IndexCtor = (gpu || size.vertices > 65535 ? Uint32Array : Uint16Array) as unknown as TypedCtor;
+    this.geometry.setIndex(this.pageAttribute(IndexCtor, 1, size.indices, false, 'index'));
+    // three 렌더 목록 정렬은 geometry.boundingSphere 중심을 쓴다(없으면 배열로 한 번 계산 — 작은 배열이면 NaN, 전에는 첫 렌더 때 내용에 따라 아무 데나).
+    // 페이지 원점(= 렌더 원점, 카메라 가까이)으로 고정 → 같은 렌더 순서의 다른 객체보다 먼저(큰 가림체 먼저), 순서가 실행마다 같다. 컬링은 셀 단위(perObjectFrustumCulled).
+    this.geometry.boundingSphere = new Sphere(new Vector3(), 0);
+    this.geometry.boundingBox = new Box3(new Vector3(), new Vector3());
     (this as unknown as Internals)._geometryInitialized = true;
+  }
+
+  /** GPU 버퍼 직접 = 형식만 담은 작은 배열 + count 고정(three는 count·형식만 읽는다) + 용량째 GPU 버퍼. 아니면 용량 전체 CPU 배열. */
+  private pageAttribute(
+    Ctor: TypedCtor,
+    n: number,
+    count: number,
+    normalized: boolean,
+    kind: 'vertex' | 'index',
+  ): BufferAttribute {
+    if (!this.gpuOwned || !this.uploader) return new BufferAttribute(new Ctor(count * n), n, normalized);
+    const attr = new BufferAttribute(new Ctor(n), n, normalized);
+    (attr as { count: number }).count = count; // three 타입은 readonly — 생성자가 array.length / itemSize로 한 번 정할 뿐
+    this.uploader.adopt(attr, count * n * Ctor.BYTES_PER_ELEMENT, kind);
+    return attr;
   }
 
   private newGeometryId(): number {
@@ -247,8 +310,46 @@ export class CellBatchPage extends BatchedMesh implements InstanceDataHost {
     return id;
   }
 
+  /** GPU 버퍼 직접: 셀 원본을 스테이징에 GPU 형식으로 바로 쓴다(32비트 변환·4성분 늘림·색인 + 정점 시작). */
+  private writeGpu(uploader: PageUploader, g: BufferGeometry, vs: number, is: number): void {
+    const jobs: GpuWrite[] = [];
+    for (const [name, attr] of Object.entries(this.geometry.attributes)) {
+      const dst = attr as BufferAttribute;
+      const src = g.getAttribute(name) as BufferAttribute;
+      const Ctor = dst.array.constructor as TypedCtor;
+      const n = dst.itemSize;
+      const len = src.count * n;
+      jobs.push({
+        attr: dst,
+        byteOffset: vs * n * Ctor.BYTES_PER_ELEMENT,
+        byteLength: len * Ctor.BYTES_PER_ELEMENT,
+        fill(buf, at) {
+          const view = new Ctor(buf, at, len);
+          if (src.itemSize === n) view.set(src.array as Typed);
+          else padInto(view, 0, src.array as Typed, src.count);
+        },
+      });
+    }
+    const sArr = (g.index as BufferAttribute).array as Uint32Array | Uint16Array;
+    const ni = sArr.length;
+    jobs.push({
+      attr: this.geometry.index as BufferAttribute,
+      byteOffset: is * 4,
+      byteLength: ni * 4,
+      fill(buf, at) {
+        const d = new Uint32Array(buf, at, ni);
+        for (let k = 0; k < ni; k++) d[k] = (sArr[k] as number) + vs;
+      },
+    });
+    if (uploader.write(jobs).length > 0) throw new Error('cell-batch: page GPU buffer missing');
+  }
+
   /** 속성은 TypedArray.set(같은 형식 — layoutKey가 보장), 색인은 정점 시작만큼 더해 복사. 올릴 범위 = 이 셀 구간만. */
   private copyIn(g: BufferGeometry, vs: number, is: number): void {
+    if (this.gpuOwned && this.uploader) {
+      this.writeGpu(this.uploader, g, vs, is);
+      return;
+    }
     const ranges: RangeUpload[] = [];
     for (const [name, attr] of Object.entries(this.geometry.attributes)) {
       const dst = attr as BufferAttribute;
@@ -263,7 +364,7 @@ export class CellBatchPage extends BatchedMesh implements InstanceDataHost {
     const n = sArr.length;
     for (let k = 0; k < n; k++) dArr[is + k] = (sArr[k] as number) + vs;
     ranges.push(rangeOf(di, is, n));
-    for (const r of this.uploader ? this.uploader(ranges) : ranges) {
+    for (const r of this.uploader ? this.uploader.upload(ranges) : ranges) {
       const bpe = (r.attr.array as Typed).BYTES_PER_ELEMENT;
       r.attr.addUpdateRange(r.byteOffset / bpe, r.byteLength / bpe);
       r.attr.needsUpdate = true;
