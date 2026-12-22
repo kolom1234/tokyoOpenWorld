@@ -36,6 +36,7 @@ scene
   밤 점등도 같은 창 사각형, 칸 ≤ 1 px면 기대값. 커튼월 비트가 hlod.mesh에 없어 오피스 ≥ 22층만 커튼월. 밑동 = 지면 AO 0–1.2 m(L0와 같음) × 골목 하늘 가림 0.75 → 6 m 위 1.
 - 소품/나무: 타입별 **전역 InstancedMesh 풀**(셀별이 아님) + 셀별 인스턴스 범위 할당 → 드로우콜 = 타입 수 × LOD 수.
   구현(M05-T03, ADR-0051) `props/{geo,models,blocks,pools}.ts`: 코드 절차 모델(정점색, LOD 0/1/2), **LOD당 풀 1개**(전 종류 합친 기하 + 인스턴스 종류 번호 — three r186은 InstancedMesh마다 노드 빌드 ≈ 140 ms라 종류 × LOD 풀 대신), 64 m 블록 거리 LOD(0 ≤ 40·1 ≤ 150·2 ≤ 종류별 80–600 m, 히스테리시스 2 m, 카메라 1 m 이동마다), 바뀐 LOD만 재작성.
+- 합친 그리기(ADR-0124, `scene/multi-draw.ts`, WebGPU만): 군중·차량·나무는 풀(종류 × LOD)마다 메시를 두지 않고, 같은 머티리얼의 기하를 버퍼 하나로 이어 붙여 렌더 객체 하나가 구간마다 drawIndexed를 낸다(three 패치 `sanpoDraws`). GPU 그리기 수는 같다. WebGL2·`?batch=0`은 풀마다 메시.
 - 컬링: 셀 AABB 프러스텀 컬링(CPU) + 인스턴스는 거리 LOD 선택(CPU, 셀 단위 매 4프레임).
 
 ## 4. 머티리얼 클래스 (고정 목록 — 부팅 시 선컴파일)
@@ -82,7 +83,7 @@ scene
 | 하늘/대기 | `@takram/three-atmosphere/webgpu` 0.19.1(+ r186 호환 패치) — `AtmosphereContext`(WF→ECEF: 원점 위치·NUE·수렴각 γ·지오이드 36.7 m) + `AtmosphereLight`(직사·하늘 간접) + `skyBackground()` + 후처리 `aerialPerspective`(ADR-0028) |
 | 환경 조명 | `SkyEnvironmentNode`(하늘 64² 큐브 → PMREM) = `scene.environmentNode`, 라이트 간접 끔. 갱신 = 카메라 1 km 이동 또는 태양 각도 변화(라이브러리 임계값, 분할 렌더 안 함 — ADR-0028). 지평선 아래 = 산란 + 지면 휘도(도시 유효 반사율 0.12 / π × 수평면 조도(직사 × 날씨 덮임 배율 + 하늘), 내려본 각 sin 0–0.08에서 페이드 — takram 하늘은 지면 복사가 없어 아래 반구가 검정이었고, 위에서 본 금속 벽이 검게 비쳤다, ADR-0115) |
 | 간접광 | `SSGINode`(High+), `GTAONode`(Medium+). `LightProbeGrid`는 **불채택**(ADR-0078 — 시각·스트리밍마다 재굽기 비용). 밤 = 반구 산란광(상공 페이드) |
-| 야간 광원 | `ClusteredLightsNode` — 반경 300 m 내 최대 1024개(가로등 4000 K LED, 편의점풍 5500 K, 주거 2700 K). 원거리는 발광 스프라이트 + 블룸. 구현(M09-T03, ADR-0078): lights.bin 규칙 배치 → 고정 풀 1024(티어별 켜는 수), 상점·간판 1차 감쇠, 스프라이트 1.5 km |
+| 야간 광원 | `ClusteredLightsNode` — 반경 300 m 내 최대 1024개(가로등 4000 K LED, 편의점풍 5500 K, 주거 2700 K). 원거리는 발광 스프라이트 + 블룸. 구현(M09-T03, ADR-0078): lights.bin 규칙 배치 → 고정 풀 1024(티어별 켜는 수, 장면 그래프 밖 — `lighting/clustered.ts`가 켜진 목록만 읽고 없으면 갱신을 건너뜀, ADR-0124), 상점·간판 1차 감쇠, 스프라이트 1.5 km |
 | 신호/차량등 | 발광 머티리얼 + 근거리만 실제 광원. 신호 렌즈 = 소품 풀 `_ptype.y`(렌즈 표식) × 인스턴스 `_itype.y`(램프 값, `setSignalLamps`) 일치 시 정점색 × 6 발광(M06-T02, ADR-0062) |
 | 안개 | 고도 감쇠 높이 안개 + 대기 공중원근 강도(습도·비와 연동). 맑은 날 도시 연무(M12-T03, ADR-0108): 소광 β₀ e^(−z/1 km) 광선 해석 적분, β₀ = 계절(1월 시정 ≈ 39 km ↔ 7월 ≈ 16 km) ÷ (1 + 풍속/6), 색 = 장면 휘도 × 푸른 회색 × 태양 쪽 전방 산란(`post/weather-sky.ts`) |
 
@@ -95,7 +96,7 @@ scenePass(MRT: color, normal, depth, velocity, metalRough)
  → Sharpen → 비네팅/필름그레인(약하게) → 출력
 ```
 - **확정 순서(M03-T07, ADR-0035, `post/pipeline.ts`)**: 씬 패스 MRT(output RGBA16F · normal+roughness RGBA8 · velocity · [diffuse+metalness RGBA8] = 24 B/샘플,
-  기본 한도 32 B 안) → GTAO(합성 곱) 또는 SSGI(AO 곱 + diffuse × GI) → SSR(가산, ½ × 렌더 스케일, 비금속 포함) → 공중원근(aerialPerspective, 하늘 포함)
+  기본 한도 32 B 안) → GTAO(합성 곱) 또는 SSGI(AO 곱 + diffuse × GI) → SSR(가산, ½ × 렌더 스케일, metalness 0 화소는 추적 안 함 — 결과가 0이라 화면 같음, ADR-0124) → 공중원근(aerialPerspective, 하늘 포함)
   → 자동 노출(곱) → Bloom(가산, ¼ 해상도) → TRAA(스케일 1) 또는 TAAU(스케일 < 1 — 앞 단계 전부 렌더 스케일 해상도) → renderOutput(AgX·sRGB) → 3D LUT → Sharpen.
   공중원근은 Low–High = **저해상도**(`post/aerial.ts`, 렌더 스케일 ½×½ MRT S·T → 깊이 인지 업샘플, 태양·달 원반만 렌더 스케일), Ultra = takram 픽셀마다(ADR-0039).
   비·눈 입자·볼류메트릭 구름·비네팅/필름그레인은 해당 태스크(M06·M08)에서 이 순서에 끼운다.

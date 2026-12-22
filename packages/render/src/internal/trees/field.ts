@@ -2,7 +2,7 @@
 // 에셋(trees.glb·잎·임포스터 아틀라스)은 첫 표시 뒤 attach — 그 전엔 셀 조각만 기억한다(풀 없음). see ADR-0052
 import { type CellKey, packCellKey, unpackCellKey, type Vec3d } from '@sanpo/core';
 import type { TreeBatch } from '@sanpo/tile-format';
-import { Group, type Material } from 'three/webgpu';
+import { Group, type Material, type Mesh } from 'three/webgpu';
 import type { CanopySlice } from '../materials/canopy.ts';
 import { stablePartPrefix, type WrittenPool } from '../scene/stable-prefix.ts';
 import type { TreeAssets } from './assets.ts';
@@ -16,7 +16,7 @@ import {
   treeBlocksOf,
   treeDistanceTo,
 } from './blocks.ts';
-import { impostorQuad, makeTreePool, type TreePool, writeTreePool } from './pools.ts';
+import { impostorQuad, makeTreePool, makeTreePools, type TreePool, type TreePoolSpec, writeTreePool } from './pools.ts';
 
 /** 풀 용량(인스턴스): 수종별 상세·간략, 임포스터(전 수종). */
 export const TREE_POOL_CAPACITY = { detail: 512, simple: 4096, impostor: 65536 } as const;
@@ -24,7 +24,7 @@ export const TREE_POOL_CAPACITY = { detail: 512, simple: 4096, impostor: 65536 }
 export interface TreeFieldStats {
   instances: number;
   visible: number;
-  /** 인스턴스가 있는 메시 수 = 나무 드로우콜(그림자 제외). */
+  /** 나무 GPU 그리기 수(그림자 제외). */
   pools: number;
   dropped: number;
   ready: boolean;
@@ -70,32 +70,34 @@ class TreeFieldImpl implements TreeField {
   /** 풀별 마지막으로 쓴 조각 순서(부분 재작성). */
   private readonly written = new Map<string, WrittenPool<TreeSlice>>();
   private lastCam: Vec3d | undefined;
+  /** 풀 메시 전부(합친 풀은 메시를 나눠 쓴다). */
+  private meshes: Mesh[] = [];
   version = 0;
 
-  constructor() {
+  private readonly merged: boolean;
+
+  constructor(merged: boolean) {
+    this.merged = merged;
     this.root.name = 'trees';
   }
 
   attach(assets: TreeAssets, m: TreeMaterials): void {
-    for (const sp of TREE_SPECIES_IDS)
-      for (const lod of [0, 1] as const) {
+    for (const lod of [0, 1] as const) {
+      const ids: number[] = [];
+      const specs: TreePoolSpec[] = [];
+      for (const sp of TREE_SPECIES_IDS) {
         const bark = assets.parts.get(`${sp}:${lod}:bark`);
         const leaf = assets.parts.get(`${sp}:${lod}:leaf`);
         if (!bark || !leaf) continue;
-        const cap = lod === 0 ? TREE_POOL_CAPACITY.detail : TREE_POOL_CAPACITY.simple;
-        const p = makeTreePool(
-          `trees/${sp}/lod${lod}`,
-          cap,
-          [
-            { base: bark, material: m.bark },
-            { base: leaf, material: m.leaf },
-          ],
-          // 그림자 = 상세 LOD만(간략·임포스터까지 4단 그림자에 그리면 숲에서 수 ms — 측정).
-          lod === 0,
-        );
-        this.pools.set(keyOf(sp, lod), p);
-        this.root.add(...p.meshes);
+        ids.push(sp);
+        specs.push({ name: `trees/${sp}/lod${lod}`, bark, leaf });
       }
+      const cap = lod === 0 ? TREE_POOL_CAPACITY.detail : TREE_POOL_CAPACITY.simple;
+      // 그림자 = 상세 LOD만(간략·임포스터까지 4단 그림자에 그리면 숲에서 수 ms — 측정).
+      const { pools, meshes } = makeTreePools(`trees/lod${lod}`, cap, specs, m, lod === 0, this.merged);
+      for (const [i, p] of pools.entries()) this.pools.set(keyOf(ids[i] as number, lod), p);
+      this.meshes.push(...meshes);
+    }
     const imp = makeTreePool(
       'trees/impostor',
       TREE_POOL_CAPACITY.impostor,
@@ -103,7 +105,8 @@ class TreeFieldImpl implements TreeField {
       false,
     );
     this.pools.set('imp', imp);
-    this.root.add(...imp.meshes);
+    this.meshes.push(...imp.meshes);
+    this.root.add(...this.meshes);
     for (const k of this.pools.keys()) this.dirty.add(k);
   }
 
@@ -184,14 +187,14 @@ class TreeFieldImpl implements TreeField {
   }
 
   primeForCompile(): () => void {
-    const primed = [...this.pools.values()].filter((p) => (p.geos[0]?.instanceCount ?? 0) === 0);
+    const primed = [...this.pools.values()].filter((p) => p.count === 0);
     for (const p of primed) {
-      (p.iext.array as Float32Array).set([1, 0, 1, 0], 0);
-      for (const g of p.geos) g.instanceCount = 1;
+      (p.iext.array as Float32Array).set([1, 0, 1, 0], p.base * 4);
+      p.setCount(1);
     }
     // 복원 = 다음 update에서 전부 다시 채움(컴파일을 기다리는 동안 채워진 풀을 0으로 되돌리면 정지 카메라에선 영영 비어 있다 — 골든뷰).
     return () => {
-      for (const p of primed) for (const g of p.geos) g.instanceCount = 0;
+      for (const p of primed) p.setCount(0);
       for (const k of this.pools.keys()) this.dirty.add(k);
     };
   }
@@ -208,9 +211,8 @@ class TreeFieldImpl implements TreeField {
     let visible = 0;
     let pools = 0;
     for (const p of this.pools.values()) {
-      const n = p.geos[0]?.instanceCount ?? 0;
-      visible += n;
-      if (n > 0) pools += p.meshes.length;
+      visible += p.count;
+      if (p.count > 0) pools += p.draws;
     }
     let dropped = 0;
     for (const v of this.dropped.values()) dropped += v;
@@ -218,15 +220,17 @@ class TreeFieldImpl implements TreeField {
   }
 
   dispose(): void {
-    for (const p of this.pools.values()) {
-      for (const m of p.meshes) m.removeFromParent();
-      for (const g of p.geos) g.dispose();
+    for (const m of this.meshes) {
+      m.removeFromParent();
+      m.geometry.dispose();
     }
+    this.meshes = [];
     this.pools.clear();
     this.cells.clear();
   }
 }
 
-export function createTreeField(): TreeField {
-  return new TreeFieldImpl();
+/** merged = 수종 풀들을 LOD마다 렌더 객체 2개로 합쳐 그린다(WebGPU, ADR-0124). */
+export function createTreeField(merged = false): TreeField {
+  return new TreeFieldImpl(merged);
 }

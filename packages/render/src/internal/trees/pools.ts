@@ -1,5 +1,6 @@
 // 나무 풀(M05-T04): Mesh + InstancedBufferGeometry(InstancedMesh 아님 — three r186은 InstancedMesh마다 노드 빌드를 따로 해서, 같은 머티리얼·속성 배치의
 // 풀들이 셰이더 빌드를 공유하게). 한 풀의 수피·잎 기하가 인스턴스 속성 `_ipos`·`_iext`를 공유한다. see ADR-0052
+// WebGPU는 수종 풀들을 LOD마다 묶어 렌더 객체 2개(수피·잎)로 그린다(makeTreePools merged — 풀 = 공용 인스턴스 버퍼의 구간, ADR-0124).
 import type { Vec3d } from '@sanpo/core';
 import {
   BufferAttribute,
@@ -9,14 +10,24 @@ import {
   type Material,
   Mesh,
 } from 'three/webgpu';
+import { createMultiDraw, type DrawPart, mergeParts, type VertexAttributes } from '../scene/multi-draw.ts';
 import { mergeUpdateRange } from '../scene/stable-prefix.ts';
 import type { TreeBlock, TreeSlice } from './blocks.ts';
 
 export interface TreePool {
+  /** 이 풀만의 메시·기하(합친 풀은 비어 있다 — 메시는 묶음의 것). */
   meshes: Mesh[];
   geos: InstancedBufferGeometry[];
   ipos: InstancedBufferAttribute;
   iext: InstancedBufferAttribute;
+  /** 인스턴스 버퍼 안 구간(혼자 쓰면 0부터 전부). */
+  readonly base: number;
+  readonly cap: number;
+  /** GPU 그리기 수(수피·잎 = 2, 임포스터 = 1). */
+  readonly draws: number;
+  /** 그리는 인스턴스 수 — setCount로만 바꾼다. */
+  readonly count: number;
+  setCount(n: number): void;
 }
 
 function instanced(
@@ -62,7 +73,106 @@ export function makeTreePool(
     m.receiveShadow = shadow;
     return m;
   });
-  return { meshes, geos, ipos, iext };
+  let count = 0;
+  return {
+    meshes,
+    geos,
+    ipos,
+    iext,
+    base: 0,
+    cap,
+    draws: parts.length,
+    get count() {
+      return count;
+    },
+    setCount(n) {
+      count = n;
+      for (const g of geos) g.instanceCount = n;
+    },
+  };
+}
+
+/** 수종 하나의 풀 재료. */
+export interface TreePoolSpec {
+  name: string;
+  bark: BufferGeometry;
+  leaf: BufferGeometry;
+}
+
+const partOf = (g: BufferGeometry): { attributes: VertexAttributes; index: BufferAttribute } => ({
+  attributes: {
+    position: g.getAttribute('position'),
+    normal: g.getAttribute('normal'),
+    uv: g.getAttribute('uv'),
+  } as Record<string, BufferAttribute>,
+  index: g.index as BufferAttribute,
+});
+
+/** 같은 LOD의 수종 풀들. merged = 수피 메시 1개 + 잎 메시 1개가 모든 수종을 그린다(WebGPU), 아니면 수종마다 메시 2개. */
+export function makeTreePools(
+  name: string,
+  cap: number,
+  specs: readonly TreePoolSpec[],
+  m: { bark: Material; leaf: Material },
+  shadow: boolean,
+  merged: boolean,
+): { pools: TreePool[]; meshes: Mesh[] } {
+  if (!merged || specs.length === 0) {
+    const pools = specs.map((s) =>
+      makeTreePool(
+        s.name,
+        cap,
+        [
+          { base: s.bark, material: m.bark },
+          { base: s.leaf, material: m.leaf },
+        ],
+        shadow,
+      ),
+    );
+    return { pools, meshes: pools.flatMap((p) => p.meshes) };
+  }
+  const ipos = new InstancedBufferAttribute(new Float32Array(specs.length * cap * 4), 4);
+  const iext = new InstancedBufferAttribute(new Float32Array(specs.length * cap * 4), 4);
+  const draws = (['bark', 'leaf'] as const).map((part) => {
+    const g = mergeParts(specs.map((s) => partOf(s[part])));
+    const draw = createMultiDraw({
+      name: `${name}/${m[part].name}`,
+      material: m[part],
+      merged: g,
+      instanced: { _ipos: ipos, _iext: iext },
+      maxDraws: specs.length,
+      castShadow: shadow,
+      receiveShadow: shadow,
+    });
+    return { draw, parts: g.parts };
+  });
+  const counts = specs.map(() => 0);
+  const redraw = (): void => {
+    for (const { draw, parts } of draws) {
+      draw.begin();
+      for (const [i, n] of counts.entries()) draw.add(parts[i] as DrawPart, n, i * cap);
+      draw.end();
+    }
+  };
+  const pools = specs.map(
+    (_, i): TreePool => ({
+      meshes: [],
+      geos: [],
+      ipos,
+      iext,
+      base: i * cap,
+      cap,
+      draws: 2,
+      get count() {
+        return counts[i] as number;
+      },
+      setCount(n) {
+        counts[i] = n;
+        redraw();
+      },
+    }),
+  );
+  return { pools, meshes: draws.map((d) => d.draw.mesh) };
 }
 
 /** 조각들을 풀에 복사(셀 원점 − 렌더 원점). 반환 = 잘린 수. from = 지난 채움과 같은 앞 조각 수 — 그 뒤만 쓰고 올린다(stablePartPrefix). */
@@ -72,7 +182,7 @@ export function writeTreePool(
   origin: Readonly<Vec3d>,
   from = 0,
 ): number {
-  const cap = p.ipos.count;
+  const { cap, base } = p;
   const ipos = p.ipos.array as Float32Array;
   const iext = p.iext.array as Float32Array;
   let at = 0;
@@ -88,21 +198,21 @@ export function writeTreePool(
       start = at;
       continue;
     }
-    ipos.set(s.ipos.subarray(0, n * 4), at * 4);
-    iext.set(s.iext.subarray(0, n * 4), at * 4);
+    ipos.set(s.ipos.subarray(0, n * 4), (base + at) * 4);
+    iext.set(s.iext.subarray(0, n * 4), (base + at) * 4);
     const [dx, dy, dz] = [b.origin.x - origin.x, b.origin.y - origin.y, b.origin.z - origin.z];
-    for (let k = at; k < at + n; k++) {
+    for (let k = base + at; k < base + at + n; k++) {
       ipos[k * 4] = (ipos[k * 4] as number) + dx;
       ipos[k * 4 + 1] = (ipos[k * 4 + 1] as number) + dy;
       ipos[k * 4 + 2] = (ipos[k * 4 + 2] as number) + dz;
     }
     at += n;
   }
-  for (const g of p.geos) g.instanceCount = at;
+  p.setCount(at);
   for (const a of [p.ipos, p.iext]) {
     if (at <= start) continue;
     // 대기 범위와 합친다(아직 안 올라간 지난 채움 범위 보존 — 숨김·로딩 중 두 번 채우면 앞 범위가 사라져 나무가 빠졌다).
-    mergeUpdateRange(a, start * 4, (at - start) * 4);
+    mergeUpdateRange(a, (base + start) * 4, (at - start) * 4, [base * 4, (base + cap) * 4]);
     a.needsUpdate = true;
   }
   return dropped;

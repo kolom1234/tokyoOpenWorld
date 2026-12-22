@@ -1,7 +1,6 @@
 // 렌더 내부 컨텍스트: 초기화된 렌더러 + 씬 그래프 + 머티리얼 + 시점 + 셀 집합. createRender(service.ts)·프레임 시스템(frame.ts)이 공유한다.
 // see docs/modules/render.md
 import { type Logger, mergeConfig, type QualityTier } from '@sanpo/core';
-import { ClusteredLighting } from 'three/examples/jsm/lighting/ClusteredLighting.js';
 import { uniform } from 'three/tsl';
 import { type Material, type UniformNode, Vector3, type WebGPURenderer } from 'three/webgpu';
 import type { DepthMode, PostEffects, RenderBackend, RenderConfig, RenderDeps } from '../api.ts';
@@ -11,6 +10,7 @@ import { DEFAULT_RENDER_CONFIG } from './config.ts';
 import { createFarCrowd, type FarCrowd } from './crowd/far.ts';
 import { type CrowdField, createCrowdField } from './crowd/field.ts';
 import { type AtmosphereRig, createAtmosphere } from './lighting/atmosphere.ts';
+import { usePoolLighting } from './lighting/clustered.ts';
 import { attachEnvProbe, type EnvProbe } from './lighting/env-probe.ts';
 import { createNightLights, type NightLights } from './lighting/night-lights.ts';
 import { enableSunShadows, type SunShadows } from './lighting/shadows.ts';
@@ -130,7 +130,7 @@ export interface RenderContext {
     sun: { x: number; y: number; z: number };
     gameMs: number;
   };
-  /** 야간 광원(M09-T03): ClusteredLighting 고정 풀 + 발광 스프라이트. */
+  /** 야간 광원(M09-T03): 클러스터 조명 고정 풀 + 발광 스프라이트. */
   readonly nightLights: NightLights;
   /** 역 시설(M07-T06). */
   readonly stations: StationFixtureLayer;
@@ -180,8 +180,11 @@ function attachAtmosphere(renderer: WebGPURenderer, graph: SceneGraph, view: Ren
   return atmosphere;
 }
 
-/** 아바타(dynamic 루트)·거리 소품 풀(prop 루트, M05-T03). */
-function attachActors(graph: SceneGraph): {
+/** 아바타(dynamic 루트)·거리 소품 풀(prop 루트, M05-T03). merged = 나무·군중·차량 풀을 합쳐 그린다(ADR-0124). */
+function attachActors(
+  graph: SceneGraph,
+  merged: boolean,
+): {
   avatar: Avatar;
   props: PropField;
   trees: TreeField;
@@ -199,18 +202,18 @@ function attachActors(graph: SceneGraph): {
   graph.roots.dynamic.add(avatar.group);
   const props = createPropField(createPropMaterial());
   graph.roots.prop.add(props.root);
-  const trees = createTreeField();
+  const trees = createTreeField(merged);
   graph.roots.vegetation.add(trees.root);
   const canopy = createCanopyLayer(trees);
   const signs = createSignField();
   graph.roots.prop.add(signs.root);
   const attach = createAttachField(createAttachMaterial());
   graph.roots.prop.add(attach.root);
-  const crowd = createCrowdField();
+  const crowd = createCrowdField(merged);
   graph.roots.dynamic.add(crowd.root);
   const farCrowd = createFarCrowd();
   graph.roots.dynamic.add(farCrowd.root);
-  const vehicles = createVehicleField();
+  const vehicles = createVehicleField(merged);
   graph.roots.dynamic.add(vehicles.root);
   const players = createPlayerVehicles();
   graph.roots.dynamic.add(players.root);
@@ -254,10 +257,10 @@ export const NIGHT_LIGHTS_ACTIVE: Readonly<Record<QualityTier, number>> = {
   ultra: 1024,
 };
 
-/** 야간 광원(M09-T03): WebGPU만 ClusteredLighting(컴퓨트 클러스터링) + 풀, 그 밖은 스프라이트만(07 §9 폴백). */
+/** 야간 광원(M09-T03): WebGPU만 클러스터 조명(컴퓨트, 풀에서 직접 — ADR-0124), 그 밖은 스프라이트만(07 §9 폴백). */
 function attachNightLights(renderer: WebGPURenderer, graph: SceneGraph, clustered: boolean): NightLights {
-  if (clustered) renderer.lighting = new ClusteredLighting(NIGHT_LIGHT_POOL) as unknown as WebGPURenderer['lighting'];
   const n = createNightLights(clustered ? NIGHT_LIGHT_POOL : 0);
+  if (clustered) usePoolLighting(renderer, NIGHT_LIGHT_POOL, n.lit);
   graph.roots.light.add(n.root);
   return n;
 }
@@ -349,7 +352,7 @@ export async function createRenderContext(deps: RenderDeps): Promise<RenderConte
   const atmosphere = attachAtmosphere(renderer, graph, view, !post);
   if (backend === 'webgl2') glassRoughness.value = WEBGL2_GLASS_ROUGHNESS;
   const postFor = postEffectsFor(cfg, backend);
-  const actors = attachActors(graph);
+  const actors = attachActors(graph, backend === 'webgpu' && cfg.cellBatching);
   const late: LateMaterials = { treeMaterials: [], signMaterials: [], crowdMaterials: [], vehicleMaterials: [] };
   const casters = () => casterMaterials(materials, actors, late);
   const wx = weatherState();

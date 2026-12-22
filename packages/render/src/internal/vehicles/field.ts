@@ -1,16 +1,9 @@
 // 차량 필드(M06-T06, ADR-0066): sim 교통 SAB(stride 8: x,y,z·yaw·속력·바퀴 회전·variant·flags) → 프레임마다 외삽(30 Hz 틱 사이 — 속력·바퀴) →
-// 차종(variant 하위 3비트)·LOD(거리 35/110/520 m)·시야 원뿔 → (차종 × LOD) 풀 21개(Mesh + InstancedBufferGeometry, 머티리얼 1개).
+// 차종(variant 하위 3비트)·LOD(거리 35/110/520 m)·시야 원뿔 → (차종 × LOD) 풀 21개(scene/instance-pools.ts, 머티리얼 1개 — WebGPU는 렌더 객체 2개로 합침 ADR-0124).
 // 색 = variant 색 5비트·씨앗 → 도장·액센트(models.vehicleColors). 그림자 = LOD 0–1(110 m — 큰 물체라 군중보다 멀리). `_imove` = 지난 프레임 변위(모션 벡터 — TAA).
 import { type SharedInstanceBuffer, VEHICLE_TYPES, type Vec3d } from '@sanpo/core';
-import {
-  Group,
-  InstancedBufferAttribute,
-  InstancedBufferGeometry,
-  type Material,
-  Mesh,
-  type PerspectiveCamera,
-  Vector3,
-} from 'three/webgpu';
+import { type BufferAttribute, Group, type Material, type PerspectiveCamera, Vector3 } from 'three/webgpu';
+import { createInstancePools, type InstancePool, type InstancePools } from '../scene/instance-pools.ts';
 import { buildVehicleGeometry, VEHICLE_LOD_M, type VehicleLod, vehicleColors } from './models.ts';
 
 /** LOD별 풀 용량(차종마다). 넘치면 버리고 stats.dropped. */
@@ -32,16 +25,6 @@ export interface VehicleFieldStats {
   ready: boolean;
 }
 
-interface Pool {
-  mesh: Mesh;
-  geo: InstancedBufferGeometry;
-  pos: InstancedBufferAttribute;
-  vars: InstancedBufferAttribute;
-  /** 지난 프레임 변위(모션 벡터). */
-  move: InstancedBufferAttribute;
-  n: number;
-}
-
 export interface VehicleField {
   readonly root: Group;
   /** 절차 모델 풀 생성(머티리얼 1개). 두 번째부터 무시. */
@@ -54,54 +37,40 @@ export interface VehicleField {
   dispose(): void;
 }
 
-function createPool(type: number, lod: VehicleLod, material: Material): Pool {
-  const cap = VEHICLE_POOL_CAPACITY[lod];
-  const base = buildVehicleGeometry(type, lod);
-  const geo = new InstancedBufferGeometry();
-  for (const [name, a] of Object.entries(base.attributes)) geo.setAttribute(name, a);
-  geo.setIndex(base.index);
-  const pos = new InstancedBufferAttribute(new Float32Array(cap * 4), 4);
-  const vars = new InstancedBufferAttribute(new Float32Array(cap * 4), 4);
-  const move = new InstancedBufferAttribute(new Float32Array(cap * 4), 4);
-  geo.setAttribute('_ipos', pos);
-  geo.setAttribute('_ivar', vars);
-  geo.setAttribute('_imove', move);
-  geo.instanceCount = 0;
-  const mesh = new Mesh(geo, material);
-  mesh.name = `vehicle/${VEHICLE_TYPES[type]?.name}/lod${lod}`;
-  mesh.frustumCulled = false;
-  mesh.castShadow = lod < SHADOW_LODS;
-  mesh.receiveShadow = true;
-  return { mesh, geo, pos, vars, move, n: 0 };
+const LODS = [0, 1, 2] as const;
+
+/** 풀 = 차종 × LOD(행 = 차종). 인스턴스 속성: 위치·yaw, (바퀴, 플래그, 색 2), 지난 프레임 변위(모션 벡터). */
+function createPools(material: Material, merged: boolean): InstancePools {
+  return createInstancePools({
+    name: 'vehicles',
+    specs: VEHICLE_TYPES.flatMap((t, type) =>
+      LODS.map((lod) => {
+        const g = buildVehicleGeometry(type, lod);
+        return {
+          name: `vehicle/${t.name}/lod${lod}`,
+          attributes: g.attributes as Record<string, BufferAttribute>,
+          index: g.index as BufferAttribute,
+          cap: VEHICLE_POOL_CAPACITY[lod],
+          castShadow: lod < SHADOW_LODS,
+        };
+      }),
+    ),
+    instanced: ['_ipos', '_ivar', '_imove'],
+    material,
+    merged,
+  });
 }
 
-function flushPools(pools: readonly Pool[][]): number {
-  let drawn = 0;
-  for (const row of pools)
-    for (const p of row) {
-      p.geo.instanceCount = p.n;
-      p.mesh.visible = p.n > 0;
-      if (p.n === 0) continue;
-      drawn++;
-      for (const a of [p.pos, p.vars, p.move]) {
-        a.clearUpdateRanges();
-        a.addUpdateRange(0, p.n * 4);
-        a.needsUpdate = true;
-      }
-    }
-  return drawn;
-}
-
-function write(p: Pool, at: readonly number[], vars: readonly number[], move: readonly number[]): void {
+function write(p: InstancePool, at: readonly number[], vars: readonly number[], move: readonly number[]): void {
   const o = p.n * 4;
-  p.pos.array.set(at, o);
-  p.vars.array.set(vars, o);
-  p.move.array.set(move, o);
+  p.data[0]?.set(at, o);
+  p.data[1]?.set(vars, o);
+  p.data[2]?.set(move, o);
   p.n++;
 }
 
 interface FillCtx {
-  pools: Pool[][];
+  draw: InstancePools;
   st: VehicleFieldStats;
   fwd: Vector3;
   /** 지난 채우기 시각(ms) — 프레임 변위. */
@@ -132,7 +101,7 @@ function decode(data: Float32Array, k: number, an: Readonly<Vec3d>, o: Readonly<
 
 function fillPools(c: FillCtx, src: SharedInstanceBuffer, camera: PerspectiveCamera, o: Readonly<Vec3d>): void {
   const { st, fwd } = c;
-  for (const row of c.pools) for (const p of row) p.n = 0;
+  for (const p of c.draw.pools) p.n = 0;
   const n = src.count();
   const an = src.anchorWF();
   const tick = (src as { tickAbsMs?: () => number }).tickAbsMs?.() ?? 0;
@@ -155,7 +124,7 @@ function fillPools(c: FillCtx, src: SharedInstanceBuffer, camera: PerspectiveCam
     const r = (VEHICLE_TYPES[d0.type]?.lengthM ?? 5) / 2 + 1;
     const cone = Math.cos(Math.min(halfDiag + Math.atan(r / Math.max(d, 1e-3)), Math.PI));
     if (d > r && (dx * fwd.x + dy * fwd.y + dz * fwd.z) / d < cone) continue;
-    const pool = c.pools[d0.type]?.[lod];
+    const pool = c.draw.pools[d0.type * LODS.length + lod];
     if (!pool || pool.n >= (VEHICLE_POOL_CAPACITY[lod as VehicleLod] ?? 0)) {
       st.dropped++;
       continue;
@@ -167,7 +136,8 @@ function fillPools(c: FillCtx, src: SharedInstanceBuffer, camera: PerspectiveCam
   }
 }
 
-export function createVehicleField(): VehicleField {
+/** merged = 풀들을 렌더 객체 2개로 합쳐 그린다(WebGPU, ADR-0124). */
+export function createVehicleField(merged = false): VehicleField {
   const root = new Group();
   root.name = 'vehicles';
   let fill: FillCtx | undefined;
@@ -181,14 +151,13 @@ export function createVehicleField(): VehicleField {
     lods: [0, 0, 0],
     ready: false,
   };
-  const pools = (): Pool[][] => fill?.pools ?? [];
   return {
     root,
     attach(material) {
       if (fill) return;
-      const ps = VEHICLE_TYPES.map((_, t) => ([0, 1, 2] as const).map((l) => createPool(t, l, material)));
-      for (const row of ps) for (const p of row) root.add(p.mesh);
-      fill = { pools: ps, st, fwd: new Vector3(), lastMs: performance.now() };
+      const draw = createPools(material, merged);
+      root.add(...draw.meshes);
+      fill = { draw, st, fwd: new Vector3(), lastMs: performance.now() };
       st.ready = true;
     },
     bind(s) {
@@ -197,24 +166,25 @@ export function createVehicleField(): VehicleField {
     update(camera, o) {
       if (!fill || !src) return false;
       fillPools(fill, src, camera, o);
-      st.pools = flushPools(fill.pools);
+      st.pools = fill.draw.flush();
       return st.casters > 0;
     },
     primeForCompile() {
-      for (const row of pools())
-        for (const p of row) {
-          p.n = 0;
-          write(p, [0, -1000, 0, 0], [0, 0, 0xffffff, 0xffffff], [0, 0, 0, 0]);
-        }
-      flushPools(pools());
+      const draw = fill?.draw;
+      if (!draw) return () => {};
+      for (const p of draw.pools) {
+        p.n = 0;
+        write(p, [0, -1000, 0, 0], [0, 0, 0xffffff, 0xffffff], [0, 0, 0, 0]);
+      }
+      draw.flush();
       return () => {
-        for (const row of pools()) for (const p of row) p.n = 0;
-        flushPools(pools());
+        for (const p of draw.pools) p.n = 0;
+        draw.flush();
       };
     },
     stats: () => ({ ...st, lods: [...st.lods] }),
     dispose() {
-      for (const row of pools()) for (const p of row) p.geo.dispose();
+      fill?.draw.dispose();
       fill = undefined;
     },
   };

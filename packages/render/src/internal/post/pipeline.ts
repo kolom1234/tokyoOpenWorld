@@ -231,7 +231,8 @@ function lightingComposite(
     const s = ssr(color, depth, normal, {
       metalnessNode: scenePass.getTextureNode('diffuse').a,
       roughnessNode: normalTex.a,
-      reflectNonMetals: true,
+      // 이 모드(확률 표본 아님)의 반사는 metalness를 곱한다 → 0인 화소는 추적해도 0이라 건너뛴다(화면 같음, ADR-0124).
+      reflectNonMetals: false,
       camera,
     });
     s.resolutionScale = 0.5 * fx.renderScale;
