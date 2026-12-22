@@ -1,19 +1,25 @@
 # PROGRESS
-Updated: 2026-12-22 (렌더 CPU 3차 Amendment 3 — 페이지 GPU 버퍼 직접·CPU 배열 없음, 브랜치 `claude/perf-batch-2026-12-20`. production = 코드 5d5ceee(Amendment 2) + 월드 `20261201-86b5612-8d96b9f4`)
+Updated: 2026-12-23 (셀 엣지 압축 ADR-0123 — PR #111. 그 전 렌더 CPU 3차 Amendment 3 production ✅. production = 코드 54c7c5d + 월드 `20261201-86b5612-8d96b9f4`)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: 배치 상주량 줄이기 ① 페이지 GPU 버퍼 직접(ADR-0122 Amendment 3) ✅ 브랜치(PR 전) · 성능 재측정(2026-12-20) ✅ · 렌더 CPU 3차 1·2단계·Amendment 2 ✅ production(PR #100 12-13, #101 12-19, #108 12-20)
+## Current Task: 초기 다운로드 줄이기 — 셀 엣지 압축(ADR-0123) 🔄 PR #111 (병합 → staging 스모크 → production 승인 남음)
+- Done: Worker가 `.tkc`를 `application/x-protobuf`로 보내 Cloudflare가 zstd·br로 압축(월드 재게시 없음), `/assets/*.bin`·`*.glb`도. 브라우저 캐시 저장본에 푼 크기 기록.
+  프리뷰 실측: 첫 표시까지 30.1 → 22.8 MB, 18 s 뒤 누적 133.2 → 93.2 MB. 20 Mbps 제한 첫 표시 16.4–16.6 → 15.0–15.8 s, 빠른 회선은 그대로.
+- 정정: `perf-latest.md`의 "초기 다운로드 132.2 MB 초과"는 측정 착시(dev 서버 코드 ≈ 36 MB + 첫 표시 뒤 끝난 HLOD). 배포본은 전에도 예산(60 MB) 안. 측정기 `tests/golden/boot-transfer.ts`로 고침.
+- Next step (정확히 한 걸음): PR #111 병합 뒤 staging에서 `GOLDEN_BOOT=1`(world ≈ 21 MB)·스모크 → production 승인 → docs/13 §8 기록.
+  그다음 후보(사용자 결정): 머티리얼 KTX2 다시 인코딩(25.9 MB)·R2 brotli 11 저장(셀 −7 MB) — 둘 다 월드 게시 필요. 프레임·메인 스레드 예산 초과는 그대로.
+## 이전 Task: 배치 상주량 줄이기 ① 페이지 GPU 버퍼 직접(ADR-0122 Amendment 3) ✅ production(PR #110, 2026-12-22) · 렌더 CPU 3차 1·2단계·Amendment 2 ✅ production(PR #100 12-13, #101 12-19, #108 12-20)
 - 계기: 2026-12-12 전체 검토(S급 상업 기준) — 성능이 가장 큰 결손(1440p High p50 23–27·p95 42–46 ms, 메인 스레드 p95 36–38 ms vs 예산 6 ms).
 - 렌더 CPU 3차(ADR-0122): 1단계 L0 지형·도로·노면 표시·전선, 2단계(Amendment 1) 파사드·랜드마크·HLOD + 인스턴스 데이터·쌍둥이·스테이징 업로드(렌더 객체 330 → 175/프레임), Amendment 2 three 패치로 페이지 노드 빌드 공유(순간이동 > 100 ms 프레임 8·6·3 → 4·2·2).
 - 재측정 결과(`pnpm perf`, `PERF_QUERY=batch=0` ↔ 기본 3쌍 — ADR-0122 §`pnpm perf` A/B, docs/14 §2):
-  예산 대비 = 프레임 p50 10–24·p95 31–47·메인 p95 22–42 ms로 여전히 초과(예산 14·20·6), 초기 다운로드 132.2 MB 초과. 물리·sim·힙·GPU 메모리·스트리밍 정지·첫 표시 11.46 s는 안.
+  예산 대비 = 프레임 p50 10–24·p95 31–47·메인 p95 22–42 ms로 여전히 초과(예산 14·20·6). 초기 다운로드 132.2 MB는 측정 착시(ADR-0123). 물리·sim·힙·GPU 메모리·스트리밍 정지·첫 표시 11.46 s는 안.
   배치 효과 = **도보 p50 +2.7–3.3 ms(3쌍 모두, 장면 패스 GPU ≈ +35 %)**, 주행 같음, 비행 p50 −2.8·−4.2·+3.0 / p95 +11·+10·0 ms. JS 힙 +≈ 530 MB(1,239–1,349 MB — 페이지 용량 전체 CPU 배열 추정).
   원인 가르기(12-20 낮): 같은 하네스 도보가 끔 30.7–30.8 / 켬 21.2–21.5 ms(켬 −9 ms — CPU에 묶인 날)로 뒤집혔다. 고정 시점 장면 패스 GPU 추가 0–5 %.
   → 밤의 도보 회귀는 기계 상태 탓. VRAM 압박(다른 페이지가 1.6 GB 점유) 1회차에서 정지는 켬 26.5–29.0 / 끔 24.5–26.0 ms, 달리기는 반대(26.9 / 29.9) — 12-22 3쌍에서 재현 안 됨. 배치 상주량 = VRAM +130 MB·JS 힙 +480–600 MB.
 - Amendment 3 Done(2026-12-22): WebGPU 페이지 = 용량째 GPU 버퍼 직접(`PageUploader.adopt` — three createAttribute가 건너뜀) + 형식만 담은 작은 배열(count 고정), 셀 원본은 스테이징에 GPU 형식으로 바로 씀(`writeGpu`). 정렬 경계(`geometry.boundingSphere`) 원점 고정. 선컴파일 페이지는 작게(65,536).
   결과: JS 힙 켬 445·506 / 끔 601·611 MB(전 켬 1,121·1,233), 순간이동 최악 프레임 383–435 → 156–166 ms(코드 A/B 3회), 골든 core SSIM 0.971–0.999(차이 = 사람·차·영상·나무), 콘솔 오류 0, e2e 19/19.
   전원 재측정(12-22): `pnpm perf` 코드 A/B(변경 전 4·후 3회) = 프레임 p50·p95 차이 못 찾음, JS 힙 최대 1,260–1,712 → 496–606 MB. VRAM 압박 1.6 GB 3쌍 = 켬 20.4–30.6 / 끔 30.2–30.9 ms(15구간 모두 켬 ≤ 끔). 배터리에서 실패한 시간 기준 단위 테스트 7파일도 전원에서 27/27 통과.
-- Next step (정확히 한 걸음): Amendment 3 PR 병합 → staging 스모크(headless) → production 승인·확인 → docs/13 §8 기록(다음 브랜치). 그다음 ② 용량 맞추기·공간 단위 페이지 + 페이지 컬링(VRAM 상주 집합 — 압박에서 불리하다는 근거가 약해져 우선순위 재검토).
+- 다음 후보(사용자 결정) — 프레임·메인 스레드 예산은 여전히 초과. 후보 = ② 용량 맞추기·공간 단위 페이지 + 페이지 컬링(VRAM 상주 집합 — 압박에서 불리하다는 근거가 약해져 우선순위 재검토).
   그다음 후보: 그림자 패스 비용(L0 그림자 캐스터 축소·재질 진동 ADR-0117), 공원 나무 밀도(월드 재빌드·게시 — 사용자 승인).
 - 측정 방법(로컬): `.claude/launch.json`에 port 5199 + `SANPO_LOCAL_BUILD=20261201-86b5612-8d96b9f4` 임시 구성(커밋 안 함), headless 실제 GPU Chrome + 가짜 잠금, 같은 세션 `?batch=0` ↔ 기본 번갈아.
   ⚠️ Claude 앱 브라우저 창(preview_start가 연 탭)에 게임이 떠 있으면 GPU를 나눠 써 측정이 수 배 느려진다 — 측정 전 탭을 닫는다(서버는 계속 돈다).
@@ -160,7 +166,7 @@ Updated: 2026-12-22 (렌더 CPU 3차 Amendment 3 — 페이지 GPU 버퍼 직접
 - [pipeline] 도로 레코드는 TrafficArea 단위로 매우 잘게 나뉨(3×3에 27.7k) → M03 도로 메시 빌드 시 병합/삼각분할 비용 확인.
 - [ci] e2e = 부트·렌더 스모크·디코드·정지 떨림·물리(워커·셀 콜라이더)·걷기(`walk.spec.ts`) — WebGL2/SwiftShader. WebGPU 경로·실제 성능·골목 카메라·3G 보행은 로컬 실제 GPU 스크립트(세션 scratchpad `walkbot/campen/throttle.mjs`)로 확인. staging `smoke.sh`는 아직 `/fixtures/world-mini/world.json`을 검사하지 않는다.
 - [e2e] 클라우드 세션 Chromium은 Playwright 번들 버전과 달라 `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium pnpm test:e2e`로 실행. 실행 전 떠 있는 `vite preview`가 있으면 `reuseExistingServer`로 **옛 빌드**를 테스트하니 먼저 종료할 것.
-- [perf] 초기 다운로드(첫 표시 시점 전송량, staging `GOLDEN_BOOT=1`) 21.3 MB(M05-T01 보도·콜라이더로 +8 MB, ADR-0033 12.7–13.4 MB) — 예산 60 MB. L0 셀이 커질수록(소품·나무·표시) 늘어난다 → 태스크마다 기록.
+- [perf] 초기 다운로드(첫 표시 시점 전송량, staging `GOLDEN_BOOT=1`) 22.8 MB(2026-12-23 엣지 압축 뒤, 전 30.1 — ADR-0123) — 예산 60 MB. L0 셀이 커질수록(소품·나무·표시) 늘어난다 → 태스크마다 기록.
 - [render] 셀 추가 프레임의 GPU 업로드(다음 render에서 발생): 큰 L1 셀 1개(≈ 7 MB)가 그 프레임 render를 5–10 ms 늘린다(프레임 드롭은 없음, 18.3 ms 최대). 업로드 분할·HLOD 셀 크기는 `pnpm perf`(M02-T07~) 뒤 판단(ADR-0025). 첫 프레임 render 33–57 ms(초기 업로드) 1회.
 - [render] L0 셀은 페이드 인 없이 즉시 나타나고 부모 그룹이 0.3 s 디더로 사라진다(겹침 0.3 s, 점묘). freecam 관심점엔 forward가 없어 뷰 쐐기 우선순위 미적용(traversal 개선 시).
 - [game] 게임 번들(three 포함) ≈ 1.05 MB(gzip 300 KB) → Vite 500 kB 경고. 코드 분할은 M03(후처리·대기 추가 시) 재검토.

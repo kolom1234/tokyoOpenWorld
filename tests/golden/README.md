@@ -15,7 +15,7 @@
 pnpm golden                                   # core 4장 → test-results/golden/latest/*.png + metrics.json
 GOLDEN_SAVE=M03/T04 pnpm golden               # docs/screenshots/M03/T04/<id>.jpg(1920×1080 JPEG q0.85)도 저장
 GOLDEN_REPEAT=1 pnpm golden                   # 새 컨텍스트로 두 번 캡처 → SSIM ≥ 0.99(동일 머신 재현성)
-GOLDEN_BOOT=1 pnpm golden                     # 스폰 부팅 첫 표시까지 전송 MB(world/materials/other)
+GOLDEN_BOOT=1 pnpm golden -g "boot transfer"  # 스폰 부팅 첫 표시까지 전송 MB(world/materials/assets/code). GOLDEN_BOOT_TAIL_MS=18000이면 그 뒤 누적 total도
 GOLDEN_VIEWS=all|id1,id2  GOLDEN_LABEL=name   # 대상·출력 폴더
 GOLDEN_QUERY='quality=high&gpuTiming=1'       # 추가 URL 쿼리
 GOLDEN_HEADED=1 pnpm golden                   # 창을 띄워 실행(기본 headless)
@@ -23,7 +23,7 @@ GOLDEN_BASE_URL=https://tokyo-sanpo-staging.kolom1357.workers.dev GOLDEN_WORLD=a
 ```
 
 - `test-results/golden/baseline/<id>.png`가 있으면 metrics.json에 `ssimVsBaseline`을 기록한다(기준 교체는 파일 복사). e2e는 `test-results/e2e`만 비운다(2026-12-08 전에는 test-results 전체를 지워 골든 캡처·기준이 사라졌다).
-- 로컬 dev 서버 전송량은 번들 안 된 JS 모듈이 섞인다 → 예산(60 MB) 판정은 staging `GOLDEN_BOOT=1` 값으로.
+- 로컬 dev 서버 전송량은 번들 안 된 JS 모듈(≈ 36 MB)이 섞이고 셀이 엣지 압축을 거치지 않는다 → 예산(60 MB) 판정은 staging `GOLDEN_BOOT=1` 값으로(ADR-0123).
 - SSIM: `ssim.ts`(8×8 창·보폭 4, Rec.709 휘도). 단위 테스트 `ssim.test.ts`(vitest 프로젝트 `golden`).
 
 ## 역 동선 (ADR-0082)

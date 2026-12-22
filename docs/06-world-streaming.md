@@ -70,7 +70,7 @@ score  = max(score, score(parent) + 0.001)  if parent ∈ 같은 요청 후보 &
 ## 7. 캐시 계층
 1. 브라우저 HTTP 캐시 (`Cache-Control: immutable`, URL에 buildId 포함).
 2. Cache Storage `sanpo-world-<buildId>`: 방문한 셀 저장(최대 1.5 GB, LRU — 세션 간 순서는 저장 순서 근사, ADR-0023). 부팅 시 다른 buildId 캐시 삭제(`purgeStaleCaches`, `init()`).
-   키 = 셀 URL. 저장은 네트워크 응답의 `Response.clone()`(메인 JS 복사 없음), 적중 시 크기가 cells.idx와 다르면 삭제 후 네트워크.
+   키 = 셀 URL. 저장은 네트워크 응답의 `Response.clone()`(메인 JS 복사 없음) + `Content-Length` = 푼 크기(엣지 압축 전송이면 응답에 없음 — ADR-0123), 적중 시 크기가 cells.idx와 다르면 삭제 후 네트워크.
    워커가 hash32·컨테이너 손상(`mismatch`/`corrupt` 등)을 보고하면 스케줄러가 해당 캐시 항목을 지운다(`Fetcher.invalidate`).
 3. 메모리: 디코드 결과는 소비자에게 넘기면 폐기(중복 보관 금지). 재방문·`requestSections`는 2)에서 재읽기·재디코드. Cache Storage 미스(축출) 시 네트워크 재요청.
 

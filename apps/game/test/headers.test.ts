@@ -51,6 +51,14 @@ describe('public/_headers', () => {
     expect(withEval.map(([p]) => p)).toEqual(['/basis/ktx2-worker.js']);
   });
 
+  it('labels binary assets with an edge-compressible type, same as world cells (ADR-0123)', () => {
+    const cell = /CELL_CONTENT_TYPE = '([^']+)'/.exec(
+      readFileSync(resolve(import.meta.dirname, '../../worker/src/routes/world.ts'), 'utf8'),
+    )?.[1];
+    expect(cell).toBeTruthy();
+    for (const p of ['/assets/*.bin', '/assets/*.glb']) expect(blocks.get(p)?.get('content-type')).toBe(cell);
+  });
+
   it('lets the prefetched KTX2 bootstrap be reused without revalidation (ADR-0120)', () => {
     // new Worker 요청은 최저 우선순위 — no-cache면 재검증이 월드 타일 뒤에서 굶는다. 해시 없는 이름이라 1시간만.
     const cc = blocks.get('/basis/ktx2-worker.js')?.get('cache-control') ?? '';

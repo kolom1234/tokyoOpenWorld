@@ -108,6 +108,9 @@ describe('fetcher', () => {
     const first = await fetcher.fetchCell(KEY, 1000);
     expect(first.ok && first.value.fromCache).toBe(false);
     await expect.poll(() => caches.stores.get(cacheName('b1'))?.size).toBe(1);
+    // 압축 전송(ADR-0123)이면 응답에 크기가 없다 → 저장본에 푼 크기를 적어 다음 세션 상한 계산이 맞게.
+    const stored = await (await caches.open(cacheName('b1'))).match(cellUrl(BASE, KEY));
+    expect(stored?.headers.get('content-length')).toBe('1000');
     const second = await fetcher.fetchCell(KEY, 1000);
     expect(second.ok && second.value.fromCache).toBe(true);
     expect(fetch.calls).toHaveLength(1);

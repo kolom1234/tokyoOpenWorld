@@ -4,6 +4,7 @@
 import type { Page } from '@playwright/test';
 import { expect, fakePointerLock, test } from '../shared/no-pointer-lock.ts';
 import { buildGraph } from './autopilot.ts';
+import { watchBoot } from './boot-transfer.ts';
 import { type Dbg, lanesAround, pilot, startLane, WORLD } from './drive-helpers.ts';
 import {
   FRAME_PROBE,
@@ -178,26 +179,16 @@ test('perf boot: first display and transfer (fresh context)', async ({ browser }
   const ctx = await browser.newContext();
   await ctx.addInitScript(fakePointerLock);
   const page = await ctx.newPage();
-  let bytes = 0;
-  const pending: Promise<void>[] = [];
   const log: string[] = [];
   const t0 = Date.now();
   page.on('console', (m) => {
     if (/precompile|staged cells/.test(m.text()))
       log.push(`${((Date.now() - t0) / 1000).toFixed(2)} ${m.text().replace('[render] ', '')}`);
   });
-  page.on('requestfinished', (r) =>
-    pending.push(
-      r.sizes().then((s) => {
-        bytes += s.responseBodySize + s.responseHeadersSize;
-      }),
-    ),
-  );
+  const done = await watchBoot(page);
   await page.goto(`/?${WORLD.replace(/&$/, '')}`);
-  await expect(page.locator('#app')).toHaveAttribute('data-rendered-cells', /[1-9]/, { timeout: 120_000 });
-  const firstDisplayS = (Date.now() - t0) / 1000;
-  await Promise.all(pending);
-  boot = { firstDisplayS, transferMB: bytes / 1e6, log };
+  const { firstDisplayS, toDisplay } = await done();
+  boot = { firstDisplayS, transfer: toDisplay, bundled: process.env.GOLDEN_BASE_URL !== undefined, log };
   await ctx.close();
 });
 

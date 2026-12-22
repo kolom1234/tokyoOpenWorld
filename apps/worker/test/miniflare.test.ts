@@ -113,6 +113,7 @@ describe.skipIf(SKIP)('worker on local miniflare (wrangler dev --env local)', ()
     expect(a.headers.get('cache-control')).toContain('immutable');
     expect(a.headers.get('cross-origin-resource-policy')).toBe('same-origin');
     expect(a.headers.get('etag')).toBeTruthy();
+    expect(a.headers.get('content-type')).toBe('application/x-protobuf');
     expect(a.headers.get('x-sanpo-cache')).toBe('MISS');
     let hit = '';
     for (let i = 0; i < 20 && hit !== 'HIT'; i++) {

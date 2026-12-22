@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Browser, Page } from '@playwright/test';
 import { expect, fakePointerLock, test } from '../shared/no-pointer-lock.ts';
+import { totalMB, watchBoot } from './boot-transfer.ts';
 import { lumaOf, ssimGray } from './ssim.ts';
 
 interface View {
@@ -164,7 +165,10 @@ for (const v of SELECTED) {
 const BOOT_LOG = /precompile|staged cells|first display|vehicles attached|trains attached/;
 const BOOT_RUNS = Math.max(1, Number(process.env.GOLDEN_BOOT_RUNS ?? '1'));
 
-/** 스폰(기본 부팅) 첫 표시까지 받은 바이트(14 §2 초기 다운로드 ≤ 60 MB)·시간. 새 컨텍스트 = 캐시 없음. GOLDEN_BOOT_RUNS = 반복 수. */
+/**
+ * 스폰(기본 부팅) 첫 표시까지 받은 바이트(14 §2 초기 다운로드 ≤ 60 MB)·시간. 새 컨텍스트 = 캐시 없음. GOLDEN_BOOT_RUNS = 반복 수.
+ * GOLDEN_BOOT_TAIL_MS = 첫 표시 뒤 더 기다릴 시간 — `total`에 배경 스트리밍(HLOD·머티리얼)까지, 지연 선컴파일 로그도 남는다.
+ */
 test('boot transfer to first display', async ({ browser }) => {
   test.skip(process.env.GOLDEN_BOOT !== '1', 'GOLDEN_BOOT=1일 때만');
   const runs: unknown[] = [];
@@ -174,35 +178,15 @@ test('boot transfer to first display', async ({ browser }) => {
 
 async function bootOnce(browser: Browser): Promise<Record<string, unknown>> {
   const page = await freshPage(browser);
-  const bytes: Record<string, number> = { world: 0, materials: 0, other: 0 };
-  const pending: Promise<void>[] = [];
   const log: string[] = [];
   const t0 = Date.now();
   page.on('console', (m) => {
     if (BOOT_LOG.test(m.text())) log.push(`${((Date.now() - t0) / 1000).toFixed(2)} ${m.text()}`);
   });
-  page.on('requestfinished', (r) => {
-    const url = r.url();
-    const kind = /\/materials\//.test(url) ? 'materials' : /\/(local-world|world)\//.test(url) ? 'world' : 'other';
-    // 첫 표시 뒤에 끝난 요청(지연 워커 스크립트 등)은 컨텍스트를 닫은 뒤 sizes()가 거부된다 — 이미 센 뒤라 무시.
-    pending.push(
-      r
-        .sizes()
-        .then((s) => {
-          bytes[kind] = (bytes[kind] ?? 0) + s.responseBodySize + s.responseHeadersSize;
-        })
-        .catch(() => undefined),
-    );
-  });
+  const boot = await watchBoot(page);
   const query = [WORLD.replace(/&$/, ''), EXTRA_QUERY.replace(/^&/, '')].filter((x) => x !== '').join('&');
   await page.goto(`/?${query}`);
-  await expect(page.locator('#app')).toHaveAttribute('data-rendered-cells', /[1-9]/, { timeout: 120_000 });
-  const firstDisplayS = (Date.now() - t0) / 1000;
-  await Promise.all(pending);
-  const mb = Object.fromEntries(Object.entries(bytes).map(([k, v]) => [`${k}MB`, v / 1e6]));
-  const total = Object.values(bytes).reduce((a, b) => a + b, 0) / 1e6;
-  // 첫 표시 뒤 로그(지연 선컴파일·레이어 붙이기)도 보려면 GOLDEN_BOOT_TAIL_MS(전송량은 위에서 이미 셈).
-  await page.waitForTimeout(Number(process.env.GOLDEN_BOOT_TAIL_MS ?? '0'));
+  const b = await boot(Number(process.env.GOLDEN_BOOT_TAIL_MS ?? '0'));
   await page.context().close();
-  return { firstDisplayS, transferMB: total, ...mb, log };
+  return { ...b, transferMB: totalMB(b.toDisplay), totalMB: totalMB(b.total), log };
 }

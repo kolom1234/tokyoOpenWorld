@@ -24,6 +24,13 @@ export interface CellCacheDeps {
   log: Logger;
 }
 
+/**
+ * 저장할 응답: 본문은 그대로, 헤더는 푼 크기만. 엣지가 셀을 압축해 보내면(ADR-0123) 네트워크 응답에 Content-Length가 없거나 압축된 크기라,
+ * 다음 세션의 상한 계산(existingEntries)이 틀린다. Cache Storage에 남는 본문은 푼 바이트다.
+ */
+const sizedCopy = (copy: Response, bytes: number): Response =>
+  new Response(copy.body, { headers: { 'Content-Length': String(bytes) } });
+
 /** 기존 캐시 항목(저장 순)과 크기(Content-Length, 없으면 가정값). */
 async function existingEntries(cache: CacheLike): Promise<[string, number][]> {
   const keys = (await cache.keys?.()) ?? [];
@@ -77,7 +84,7 @@ export function createCellCache(deps: CellCacheDeps): CellCache {
       const cache = await open();
       if (!cache) return void (await copy.body?.cancel());
       // 쿼터 초과 등은 경고만(다음 방문 때 네트워크).
-      const stored = await cache.put(url, copy).then(
+      const stored = await cache.put(url, sizedCopy(copy, bytes)).then(
         () => true,
         (e: unknown) => {
           log.warn('cache put failed', url, e);
