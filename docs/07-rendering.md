@@ -37,7 +37,8 @@ scene
 - 소품/나무: 타입별 **전역 InstancedMesh 풀**(셀별이 아님) + 셀별 인스턴스 범위 할당 → 드로우콜 = 타입 수 × LOD 수.
   구현(M05-T03, ADR-0051) `props/{geo,models,blocks,pools}.ts`: 코드 절차 모델(정점색, LOD 0/1/2), **LOD당 풀 1개**(전 종류 합친 기하 + 인스턴스 종류 번호 — three r186은 InstancedMesh마다 노드 빌드 ≈ 140 ms라 종류 × LOD 풀 대신), 64 m 블록 거리 LOD(0 ≤ 40·1 ≤ 150·2 ≤ 종류별 80–600 m, 히스테리시스 2 m, 카메라 1 m 이동마다), 바뀐 LOD만 재작성.
 - 합친 그리기(ADR-0124, `scene/multi-draw.ts`, WebGPU만): 군중·차량·나무는 풀(종류 × LOD)마다 메시를 두지 않고, 같은 머티리얼의 기하를 버퍼 하나로 이어 붙여 렌더 객체 하나가 구간마다 drawIndexed를 낸다(three 패치 `sanpoDraws`). GPU 그리기 수는 같다. WebGL2·`?batch=0`은 풀마다 메시.
-- 컬링: 셀 AABB 프러스텀 컬링(CPU) + 인스턴스는 거리 LOD 선택(CPU, 셀 단위 매 4프레임).
+- 컬링: 배치 페이지는 셀 상자 → 셀 안 조각 상자 순서로 절두체 검사(CPU, 패스마다 — 그림자 캐스케이드 포함, `scene/batch-cull.ts`, ADR-0125). 조각 = 디코드 워커가 삼각형을 묶은 4×4 칸(L0 ≈ 64 m, HLOD = 자식 구역)이고, 숨긴 HLOD 자식은 정점 단계까지 가지 않는다. 이어진 조각은 그리기 하나로 합친다. 인스턴스는 거리 LOD 선택(CPU, 셀 단위 매 4프레임).
+- 불투명 그리기 순서(ADR-0125, `scene/scene-graph.ts` `DRAW_ORDER` = `renderOrder`): 파사드 깊이 선패스(−1) → 사람·차량·소품(0) → 랜드마크 → 파사드 → 나무 → L0 지면 → 노면 표시 → 전선 → HLOD 건물 → HLOD 지면. 가리는 것을 먼저 그려 이른 깊이 기각으로 안 보이는 픽셀의 셰이딩을 없앤다. three의 z 정렬은 객체 원점 기준이라 페이지·풀에는 쓸모가 없다(모두 같은 z).
 
 ## 4. 머티리얼 클래스 (고정 목록 — 부팅 시 선컴파일)
 | ID | 용도 | 핵심 기법 (TSL `*NodeMaterial`) |
@@ -176,7 +177,7 @@ export function createRender(deps: { canvas: HTMLCanvasElement; bus: EventBus; l
 ## 12. 내부 파일 구성 (권장)
 ```
 src/internal/renderer/        init.ts, backend-caps.ts, dynamic-resolution.ts, quality.ts
-src/internal/scene/           scene-graph.ts, cell-node.ts, origin.ts, culling.ts, hlod-switch.ts
+src/internal/scene/           scene-graph.ts(DRAW_ORDER), cell-node.ts, cell-batch.ts, batch-*.ts, batch-cull.ts, origin.ts, hlod-switch.ts
 src/internal/materials/       registry.ts, terrain.ts, road.ts, decal.ts, facade/*.ts, glass.ts, foliage.ts, character-vat.ts, vehicle.ts, water.ts, sign.ts
 src/internal/lighting/        sun.ts, atmosphere.ts, env-probe.ts, clustered.ts, night-lights.ts
 src/internal/post/            pipeline.ts, exposure.ts, lut.ts, photo.ts

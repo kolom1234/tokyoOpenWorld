@@ -4,7 +4,7 @@ import { type BufferAttribute, Group, Matrix4, Vector3 } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { createMaterialLibrary } from '../src/internal/materials/library.ts';
 import { createMaterialRegistry } from '../src/internal/materials/registry.ts';
-import { layoutKey } from '../src/internal/scene/batch-page.ts';
+import { layoutKey } from '../src/internal/scene/batch-layout.ts';
 import { type BatchKind, batchKindOf, batchKinds, createCellBatches } from '../src/internal/scene/cell-batch.ts';
 import { buildGeometry, createCellNode, disposeCellNode, placeCellNode } from '../src/internal/scene/cell-node.ts';
 import { createRangeAllocator } from '../src/internal/scene/range-alloc.ts';

@@ -60,14 +60,13 @@ export interface FarCrowd {
 /** 보도 삼각형 → WF 점(x, y, z, 씨앗 0..1). */
 export function samplePoints(key: CellKey, originWF: Readonly<Vec3d>, roads: DecodedMesh): Float32Array {
   const out: number[] = [];
-  let tri = 0;
   for (const p of roads.primitives) {
     const pos = p.attributes.POSITION?.array as Float32Array | undefined;
     const surf = p.attributes._SURF?.array as ArrayLike<number> | undefined;
     if (!pos || !surf) continue;
     const idx = p.index;
     const n = idx ? idx.length : pos.length / 3;
-    for (let t = 0; t + 2 < n; t += 3, tri++) {
+    for (let t = 0; t + 2 < n; t += 3) {
       const i0 = idx ? (idx[t] as number) : t;
       if (Math.round(surf[i0] as number) !== 1) continue;
       const i1 = idx ? (idx[t + 1] as number) : t + 1;
@@ -79,7 +78,8 @@ export function samplePoints(key: CellKey, originWF: Readonly<Vec3d>, roads: Dec
       const area = Math.abs((b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])) / 2;
       let want = area * FAR_PER_M2;
       for (let k = 0; want > 0; k++, want--) {
-        const h = hash32(key, tri, k);
+        // 씨앗 = 정점 번호: 디코더가 삼각형 순서를 바꿔도(ADR-0125) 자리가 그대로.
+        const h = hash32(key, i0, i1, i2, k);
         if (want < 1 && (h & 0xffff) / 0x10000 >= want) break;
         let u = ((h >>> 8) & 0xfff) / 0x1000;
         let v = (hash32(h, 1) & 0xfff) / 0x1000;

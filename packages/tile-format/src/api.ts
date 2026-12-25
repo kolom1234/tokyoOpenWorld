@@ -1,6 +1,7 @@
 // @sanpo/tile-format 공개 계약: 포맷 상수·섹션 레지스트리·헤더/바이너리 모델·셀 데이터 모델. see docs/05-tile-format.md, docs/modules/tile-format.md
 import type { CellId, CellKey, CellLevel, Vec3d } from '@sanpo/core';
 import type { AudioZones } from './api-audio.ts';
+import type { DecodedMesh, Vec3Tuple } from './api-mesh.ts';
 
 export * from './api-map.ts';
 export * from './api-nav.ts';
@@ -94,7 +95,6 @@ export interface TkcError {
 
 // ── TKC 헤더 (schemas/cell-header.schema.json) ──
 
-export type Vec3Tuple = [number, number, number];
 export interface SectionEntry {
   /** 등록 타입 또는 이 런타임이 모르는 미래 타입(읽기 시 무시). */
   type: string;
@@ -242,20 +242,7 @@ export interface LaneGraphChunk {
 
 // ── 셀 데이터 모델 (디코드 결과. 이 블록이 정의 원본) ──
 
-export interface DecodedMesh {
-  primitives: Array<{
-    materialId: string;
-    /** HLOD 자식 그룹 0..15. */
-    child?: number;
-    /**
-     * 키 = glTF 의미 이름(`POSITION`, `NORMAL`, `TEXCOORD_0`, `_SURF`, `_BLDG`, `_FACADE`). 배열은 밀집(인터리브 없음).
-     * POSITION은 셀 로컬 미터 float32(양자화는 디코더가 해제). ADR-0020.
-     */
-    attributes: Record<string, { array: ArrayBufferView; itemSize: number; normalized: boolean }>;
-    index?: Uint32Array | Uint16Array;
-    boundsLocal: { min: Vec3Tuple; max: Vec3Tuple };
-  }>;
-}
+export * from './api-mesh.ts';
 export type MeshSlot = 'terrain' | 'buildings' | 'roads' | 'decals' | 'overrides' | 'hlod';
 export interface CellPayload {
   key: CellKey;

@@ -71,8 +71,8 @@ describe('batch twins', () => {
     if (!h || !twin) throw new Error('unreachable');
     expect(twin.material).toBe(reg.getHlod('terrain_ground', true));
     expect([h.page.getVisibleAt(h.instanceId), twin.visible]).toEqual([true, false]);
-    batches.setAlt(h, true);
-    expect([h.page.getVisibleAt(h.instanceId), twin.isShown(h.instanceId), twin.visible]).toEqual([false, true, true]);
+    batches.setAlt(h, true); // 자식별로 나눠 그린다(다 보이는 자식 = 주 페이지, 페이드 중 = 쌍둥이 — batch-cull.test.ts)
+    expect([h.page.getVisibleAt(h.instanceId), twin.isShown(h.instanceId), twin.visible]).toEqual([true, true, true]);
     batches.setAlt(h, false);
     expect([h.page.getVisibleAt(h.instanceId), twin.visible]).toEqual([true, false]);
   });
@@ -283,7 +283,7 @@ describe('cell set dither with batched HLOD', () => {
     expect(fades).toHaveLength(4);
     (fades[0] as Vector4).z = 0.5; // 자식 2 페이드 중
     expect(cells.syncHlodMaterials()).toBe(1);
-    expect([page.getVisibleAt(0), twin.isShown(0)]).toEqual([false, true]);
+    expect([page.getVisibleAt(0), twin.isShown(0)]).toEqual([true, true]);
     (fades[0] as Vector4).z = 1;
     expect(cells.syncHlodMaterials()).toBe(0);
     expect([page.getVisibleAt(0), twin.isShown(0)]).toEqual([true, false]);

@@ -11,6 +11,7 @@ import {
   Mesh,
 } from 'three/webgpu';
 import { createMultiDraw, type DrawPart, mergeParts, type VertexAttributes } from '../scene/multi-draw.ts';
+import { DRAW_ORDER } from '../scene/scene-graph.ts';
 import { mergeUpdateRange } from '../scene/stable-prefix.ts';
 import type { TreeBlock, TreeSlice } from './blocks.ts';
 
@@ -71,6 +72,7 @@ export function makeTreePool(
     m.castShadow = shadow;
     // 그림자 받기도 상세 LOD만 — 간략·임포스터는 화소마다 4단 캐스케이드 표본이 숲 비용의 큰 몫(측정), 멀리선 안 보인다.
     m.receiveShadow = shadow;
+    m.renderOrder = DRAW_ORDER.vegetation;
     return m;
   });
   let count = 0;
@@ -144,6 +146,7 @@ export function makeTreePools(
       castShadow: shadow,
       receiveShadow: shadow,
     });
+    draw.mesh.renderOrder = DRAW_ORDER.vegetation;
     return { draw, parts: g.parts };
   });
   const counts = specs.map(() => 0);

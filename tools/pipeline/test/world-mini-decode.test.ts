@@ -2,6 +2,7 @@
 // 일치해야 한다(packages/streaming/test/decode.test.ts). see docs/14-testing-perf.md §1, ADR-0022
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { hash32 } from '@sanpo/core';
 import { readTkc, tkcHash32 } from '@sanpo/tile-format';
 import { describe, expect, it } from 'vitest';
 import { decodeGlb } from '../src/lib/gltf.ts';
@@ -19,6 +20,14 @@ const CELLS = [
 const MESH_SECTIONS = ['buildings.mesh', 'decals.mesh', 'roads.mesh', 'terrain.mesh'] as const;
 
 const bytesOf = (a: ArrayBufferView) => new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+
+/** 삼각형 **집합** 해시(정점 순서 = 감김 방향은 구분, 삼각형 순서는 무시) — 런타임 디코더는 삼각형을 공간 조각 순서로 다시 묶는다(ADR-0125). */
+function triangleSetHash(index: ArrayLike<number>): number {
+  let h = 0;
+  for (let i = 0; i + 2 < index.length; i += 3)
+    h = (h + hash32(index[i] as number, index[i + 1] as number, index[i + 2] as number)) >>> 0;
+  return h;
+}
 
 /** 셀 로컬 float32 POSITION = q × s + t (KHR_mesh_quantization, 비정규화 정수 또는 float). */
 function localPositions(q: ArrayLike<number>, t: readonly number[], s: readonly number[]): Float32Array {
@@ -45,7 +54,7 @@ async function summarizeMesh(glb: Uint8Array) {
       materialId: p.materialId,
       vertices: (p.attributes.POSITION?.array.length ?? 0) / 3,
       indices: p.indices.length,
-      indexHash: tkcHash32(bytesOf(p.indices)),
+      indexHash: triangleSetHash(p.indices),
       attributes,
     };
   });

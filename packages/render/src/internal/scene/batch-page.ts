@@ -8,6 +8,7 @@ import {
   Box3,
   BufferAttribute,
   type BufferGeometry,
+  type Camera,
   type DataTexture,
   type Material,
   Sphere,
@@ -15,6 +16,17 @@ import {
   type Vector4,
 } from 'three/webgpu';
 import { createInstanceDataTexture, type InstanceDataHost, writeInstanceVec4s } from '../materials/instance-data.ts';
+import { BatchCuller, type CellClusters, cellClusters } from './batch-cull.ts';
+import {
+  gpuArrayType,
+  gpuOwnable,
+  layoutKey,
+  padInto,
+  pagedItemSize,
+  rangeOf,
+  type Typed,
+  type TypedCtor,
+} from './batch-layout.ts';
 import { BatchTwin } from './batch-twin.ts';
 import type { GpuWrite, PageUploader, RangeUpload } from './batch-upload.ts';
 import { createRangeAllocator, type RangeAllocator } from './range-alloc.ts';
@@ -43,52 +55,6 @@ interface Internals {
   _geometryCount: number;
   _visibilityChanged: boolean;
   _geometryInitialized: boolean;
-}
-
-type Typed = Float32Array | Uint32Array | Uint16Array | Uint8Array | Int8Array | Int32Array | Int16Array;
-interface TypedCtor {
-  new (n: number): Typed;
-  new (buffer: ArrayBufferLike, byteOffset: number, length: number): Typed;
-  readonly BYTES_PER_ELEMENT: number;
-}
-
-/**
- * 페이지 성분 수: 3성분 8·16비트(법선 Int8×3·전선 `_off`)는 4로 늘려 둔다 — three r186 WebGPU는 4바이트 맞춤이 안 되는 속성을 올릴 때 늘리는데,
- * **갱신할 때마다 배열 전체를 정점 단위로 다시 늘린다**(셀 하나 넣을 때 페이지 전체 복사 — 순간이동 측정 updateAttribute 2.8 ms/프레임). 셰이더는 .xyz만 읽는다.
- */
-function pagedItemSize(a: BufferAttribute): number {
-  return a.itemSize === 3 && (a.array as Typed).BYTES_PER_ELEMENT < 4 ? 4 : a.itemSize;
-}
-
-/**
- * GPU 쪽 배열 형식 — three r186 createAttribute와 같은 규칙: 정규화 안 된 8·16비트 정수는 32비트로 바꿔 올린다(sint32·uint32 정점 형식).
- * WebGPU 페이지는 처음부터 이 형식으로 만든다(직접 만든 GPU 버퍼·선컴파일 페이지가 three가 바꾼 형식과 같게).
- */
-function gpuArrayType(a: BufferAttribute): TypedCtor {
-  const C = a.array.constructor as TypedCtor;
-  if (a.normalized) return C;
-  if (C === (Int16Array as unknown) || C === (Int8Array as unknown)) return Int32Array as unknown as TypedCtor;
-  if (C === (Uint16Array as unknown) || C === (Uint8Array as unknown)) return Uint32Array as unknown as TypedCtor;
-  return C;
-}
-
-/** GPU 버퍼를 직접 만들 수 있는 형식(모든 속성 정점 보폭이 4의 배수 — three가 늘리지 않고, 구간 복사가 4바이트에 맞는다). */
-function gpuOwnable(template: BufferGeometry): boolean {
-  return Object.values(template.attributes).every((attr) => {
-    const a = attr as BufferAttribute;
-    return (pagedItemSize(a) * gpuArrayType(a).BYTES_PER_ELEMENT) % 4 === 0;
-  });
-}
-
-/** 페이지 형식 키(이름·배열 타입·페이지 성분 수·정규화 + 색인 유무) — 같으면 한 페이지에 넣는다(정점 버퍼 형식이 파이프라인에 고정). */
-export function layoutKey(g: BufferGeometry): string {
-  const attrs = Object.entries(g.attributes)
-    .map(([name, a]) => {
-      const b = a as BufferAttribute;
-      return `${name}:${b.array.constructor.name}:${pagedItemSize(b)}:${b.normalized ? 1 : 0}`;
-    })
-    .sort();
-  return `${attrs.join(',')}|${g.index ? 'i' : '-'}`;
 }
 
 export interface BatchPageSize {
@@ -130,6 +96,9 @@ export class CellBatchPage extends BatchedMesh implements InstanceDataHost {
   /** 인스턴스 보이기(부팅 대기 = false)·쌍둥이 쪽(swap). */
   private readonly shown: boolean[] = [];
   private readonly alt: boolean[] = [];
+  /** 인스턴스 id → 조각(ADR-0125). 쌍둥이도 같은 목록을 읽는다. */
+  private readonly clusters: (CellClusters | undefined)[] = [];
+  private readonly culler: BatchCuller;
 
   /** `template` = 속성 형식(같은 layoutKey의 셀만 받는다). 색인이 있어야 한다(셀 메시 규약). */
   constructor(template: BufferGeometry, material: Material, size: BatchPageSize, extras: PageExtras = {}) {
@@ -142,13 +111,21 @@ export class CellBatchPage extends BatchedMesh implements InstanceDataHost {
     this.indices = createRangeAllocator(size.indices, ALIGN);
     this.instanceData = extras.vec4s ? createInstanceDataTexture(size.instances, extras.vec4s) : null;
     this.twin = extras.twin
-      ? new BatchTwin(this as unknown as BatchedMesh, extras.twin.material, this.instanceData)
+      ? new BatchTwin(
+          this as unknown as BatchedMesh,
+          extras.twin.material,
+          this.instanceData,
+          this.clusters,
+          extras.twin.mode,
+        )
       : null;
     this.twinMode = extras.twin?.mode ?? null;
-    // 셀마다 경계 구로 패스별 컬링(그림자 카메라 포함) + 앞→뒤 정렬(이른 깊이 기각). 페이지 자체는 컬링하지 않는다.
+    // 조각마다 패스별 컬링(그림자 카메라 포함) + 셀 앞→뒤 정렬 = batch-cull.ts(onBeforeRender). 페이지 자체는 컬링하지 않는다.
     this.frustumCulled = false;
-    this.perObjectFrustumCulled = true;
-    this.sortObjects = true;
+    const alt = this.alt;
+    // swap 쌍둥이(HLOD 디더)가 있으면: 페이드 중인 셀(alt)은 다 보이는 자식만 불투명으로, 나머지(0 < 페이드 < 1)는 쌍둥이가 디더로.
+    const accept = this.twinMode === 'swap' ? (id: number, f: number) => (alt[id] ? f >= 1 : f > 0) : null;
+    this.culler = new BatchCuller(this as unknown as BatchedMesh, this.clusters, this.instanceData, accept);
     this.matrixAutoUpdate = false;
   }
 
@@ -198,6 +175,7 @@ export class CellBatchPage extends BatchedMesh implements InstanceDataHost {
     this.copyIn(g, vs, is);
     (this as unknown as Internals)._visibilityChanged = true;
     const instanceId = this.addInstance(id);
+    this.clusters[instanceId] = cellClusters(g, is);
     this.shown[instanceId] = true;
     this.alt[instanceId] = false;
     this.twin?.openInstance(instanceId, id, this.twinMode === 'mirror');
@@ -208,9 +186,8 @@ export class CellBatchPage extends BatchedMesh implements InstanceDataHost {
   setState(instanceId: number, shown: boolean, alt = this.alt[instanceId] ?? false): void {
     this.shown[instanceId] = shown;
     this.alt[instanceId] = alt;
-    const swap = this.twinMode === 'swap';
-    this.setVisibleAt(instanceId, shown && !(swap && alt));
-    this.twin?.show(instanceId, swap ? shown && alt : shown);
+    this.setVisibleAt(instanceId, shown);
+    this.twin?.show(instanceId, this.twinMode === 'swap' ? shown && alt : shown);
   }
 
   isShown(instanceId: number): boolean {
@@ -245,10 +222,24 @@ export class CellBatchPage extends BatchedMesh implements InstanceDataHost {
     this.indices.free(info.indexStart, info.reservedIndexCount);
     this.deleteGeometry(geometryId);
     this.readers[instanceId] = undefined;
+    this.clusters[instanceId] = undefined;
     this.twin?.closeInstance(instanceId);
   }
 
+  override onBeforeRender(_r: unknown, _s: unknown, camera: Camera): void {
+    this.culler.cull(camera);
+  }
+
+  override onBeforeShadow(): void {
+    this.culler.enterShadow();
+  }
+
+  override onAfterShadow(): void {
+    this.culler.leaveShadow();
+  }
+
   override dispose(): this {
+    this.culler.dispose();
     super.dispose(); // 그린 적 있는 페이지 = three가 속성 GPU 버퍼를 지운다
     if (this.gpuOwned && this.uploader) {
       const index = this.geometry.index;
@@ -369,22 +360,5 @@ export class CellBatchPage extends BatchedMesh implements InstanceDataHost {
       r.attr.addUpdateRange(r.byteOffset / bpe, r.byteLength / bpe);
       r.attr.needsUpdate = true;
     }
-  }
-}
-
-function rangeOf(attr: BufferAttribute, start: number, count: number): RangeUpload {
-  const bpe = (attr.array as Typed).BYTES_PER_ELEMENT;
-  return { attr, byteOffset: start * bpe, byteLength: count * bpe };
-}
-
-/** 3성분 → 4성분(넷째 = 0) 복사. */
-function padInto(dst: Typed, offset: number, src: Typed, count: number): void {
-  for (let i = 0; i < count; i++) {
-    const s = i * 3;
-    const d = offset + i * 4;
-    dst[d] = src[s] as number;
-    dst[d + 1] = src[s + 1] as number;
-    dst[d + 2] = src[s + 2] as number;
-    dst[d + 3] = 0;
   }
 }
