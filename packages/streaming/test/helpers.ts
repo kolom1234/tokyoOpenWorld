@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import {
   type CellKey,
   type CellLevel,
+  hash32,
   type InterestPoint,
   type ModeId,
   packCellKey,
@@ -118,6 +119,14 @@ export const DECODE_SNAPSHOT = resolve(import.meta.dirname, '../../../tests/fixt
 const bytesOf = (a: ArrayBufferView) => new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
 
 /** 스냅샷과 같은 모양의 요약(메시 섹션만). */
+/** 삼각형 **집합** 해시(정점 순서 = 감김 방향은 구분, 삼각형 순서는 무시) — 런타임 디코더는 삼각형을 공간 조각 순서로 다시 묶는다(ADR-0125). */
+function triangleSetHash(index: ArrayLike<number>): number {
+  let h = 0;
+  for (let i = 0; i + 2 < index.length; i += 3)
+    h = (h + hash32(index[i] as number, index[i + 1] as number, index[i + 2] as number)) >>> 0;
+  return h;
+}
+
 export function summarizeMeshes(p: CellPayload): { tris: number; sections: Record<string, unknown> } {
   const sections: Record<string, unknown> = {};
   const slots = [
@@ -134,12 +143,12 @@ export function summarizeMeshes(p: CellPayload): { tris: number; sections: Recor
         const type = a.array.constructor.name;
         attributes[name] = { itemSize: a.itemSize, type, normalized: a.normalized, hash: tkcHash32(bytesOf(a.array)) };
       }
-      const index = Uint32Array.from(prim.index ?? []);
+      const index = prim.index ?? [];
       return {
         materialId: prim.materialId,
         vertices: (prim.attributes.POSITION?.array.byteLength ?? 0) / 12,
         indices: index.length,
-        indexHash: tkcHash32(bytesOf(index)),
+        indexHash: triangleSetHash(index),
         attributes,
       };
     });

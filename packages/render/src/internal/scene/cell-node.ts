@@ -5,11 +5,12 @@ import { Box3, BufferAttribute, BufferGeometry, Group, Mesh, Sphere, Vector3, ty
 import { createHlodFades } from '../materials/hlod.ts';
 import type { MaterialRegistry } from '../materials/registry.ts';
 import type { RoofMaps } from '../roofs/roof-maps.ts';
+import { setClusters } from './batch-cull.ts';
 import { type BatchHandle, batchKindOf, type CellBatches } from './cell-batch.ts';
 import type { HlodSwitch } from './hlod-switch.ts';
 import { toRender } from './origin.ts';
 import { releaseRenderObjects } from './release.ts';
-import { type LayerRoot, PREPASS_RENDER_ORDER, SLOT_ROOT } from './scene-graph.ts';
+import { drawOrderOf, type LayerRoot, PREPASS_RENDER_ORDER, SLOT_ROOT } from './scene-graph.ts';
 
 /** glTF 속성 이름(DecodedMesh 규약) → three 속성 이름. 나머지는 소문자(`_BLDG` → `_bldg`). */
 const ATTRIBUTE_NAMES: Readonly<Record<string, string>> = {
@@ -73,6 +74,7 @@ export function buildGeometry(p: Primitive): BufferGeometry {
     g.setAttribute('_sky', new BufferAttribute(new Float32Array(n).fill(255), 1));
   }
   if (p.index) g.setIndex(new BufferAttribute(p.index, 1));
+  setClusters(g, p.clusters);
   const box = new Box3(new Vector3(...p.boundsLocal.min), new Vector3(...p.boundsLocal.max));
   g.boundingBox = box;
   g.boundingSphere = box.getBoundingSphere(new Sphere());
@@ -164,6 +166,7 @@ export function createCellNode(
       // 그림자(M03-T03): 건물·랜드마크만 드리우고, HLOD(원경, 그림자 거리 600 m 밖)는 받지도 않는다.
       m.castShadow = slot === 'buildings' || slot === 'overrides';
       m.receiveShadow = !hlod;
+      m.renderOrder = drawOrderOf(slot, prim.materialId);
       if (hlod) m.userData.hlodFade = hlodFades;
       m.userData.cellSeed = cellSeed;
       triangles += triangleCount(m.geometry);

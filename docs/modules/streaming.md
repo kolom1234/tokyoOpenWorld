@@ -46,12 +46,13 @@ Layer: L2 | Depends: core, geo, tile-format, meshoptimizer(디코더) | Used by:
 - 디코드 결과 배열은 소비자에게 소유권 이전(메인에서 재사용 금지). 예외: heightfield(ground 질의용 보관).
 - Cache Storage 이름에 buildId 포함, 부팅 시 타 buildId 삭제. 저장본 `Content-Length` = 푼 크기(압축 전송이면 응답에 없다 — 상한 계산용, ADR-0123).
 - 메인 스레드는 fetch 대기·postMessage(transfer)만 — TKC/glb 파싱·gzip·hash32는 전부 워커(ADR-0022). `decode()`로 넘긴 바이트는 분리된다.
+- 삼각형 2,048개 이상 프리미티브는 색인을 공간 조각 순서로 다시 묶어 `clusters`를 붙인다(`clusters.ts`, 워커, 셀당 ≈ 5 ms — ADR-0125). 삼각형 집합·감김·조각 안 순서는 파일 그대로, 삼각형 **순서**는 파일과 다르다. 스냅샷 테스트는 삼각형 집합 해시로 비교한다.
 - 디코드 결과 배열은 모두 독립 버퍼(서로·입력과 공유 없음). transfer 목록 = `transferList(payload)`(중복 없음).
 - 취소된 요청은 결과를 내지 않는다(워커는 단계 경계에서 멈추고 `cancelled`, 메인은 즉시 `aborted`).
 
 ## Files
 cell-index.ts, interest.ts, priority.ts, geometry.ts, config.ts(순수), scheduler.ts, fetcher.ts, decode-pool.ts, protocol.ts,
-decode.worker.ts(엔트리), decode-host.ts, decode.ts, glb.ts, decode-util.ts(워커 쪽),
+decode.worker.ts(엔트리), decode-host.ts, decode.ts, glb.ts, clusters.ts(삼각형 → 4×4 공간 조각, 힐베르트 순서), decode-util.ts(워커 쪽),
 service.ts, planner.ts, lifecycle.ts, ground.ts, waiters.ts, cell-cache.ts, cache-lru.ts(M02-T03).
 
 ## Tests

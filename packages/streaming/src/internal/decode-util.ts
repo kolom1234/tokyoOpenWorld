@@ -35,6 +35,7 @@ export function transferList(p: CellPayload): ArrayBuffer[] {
     for (const prim of mesh?.primitives ?? []) {
       for (const a of Object.values(prim.attributes)) add(a.array.buffer);
       add(prim.index?.buffer);
+      for (const a of Object.values(prim.clusters ?? {})) add((a as ArrayBufferView).buffer);
     }
   }
   add(p.heightfield?.data.buffer);

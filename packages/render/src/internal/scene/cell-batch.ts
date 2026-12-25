@@ -7,11 +7,12 @@ import type { MeshSlot } from '@sanpo/tile-format';
 import { type BufferGeometry, type Group, type Material, Matrix4, type Object3D, Vector3, Vector4 } from 'three/webgpu';
 import type { MaterialRegistry } from '../materials/registry.ts';
 import { ROOF_NONE } from '../roofs/nodes.ts';
-import { type BatchPageSize, CellBatchPage, layoutKey, type TwinSpec } from './batch-page.ts';
+import { layoutKey } from './batch-layout.ts';
+import { type BatchPageSize, CellBatchPage, type TwinSpec } from './batch-page.ts';
 import type { PageUploader } from './batch-upload.ts';
 import { toRender } from './origin.ts';
 import { releaseRenderObjects } from './release.ts';
-import { type LayerRoot, PREPASS_RENDER_ORDER } from './scene-graph.ts';
+import { DRAW_ORDER, type LayerRoot, PREPASS_RENDER_ORDER } from './scene-graph.ts';
 
 export type BatchKindId =
   | 'l0-ground'
@@ -32,10 +33,12 @@ export interface BatchKind {
   readonly size: BatchPageSize;
   readonly castShadow: boolean;
   readonly receiveShadow: boolean;
+  /** 장면 패스 그리기 순서(DRAW_ORDER). */
+  readonly renderOrder: number;
   /** 객체별 값(인스턴스 데이터 텍스처, 슬롯 수 = read 결과 길이). */
   readonly vec4s?: number;
   readonly read?: InstanceRead;
-  /** 쌍둥이(같은 기하, 다른 머티리얼) + 그 렌더 순서(선패스 −1). */
+  /** 쌍둥이(같은 기하, 다른 머티리얼) + 그 렌더 순서(선패스 −1, 없으면 주 페이지와 같음). */
   readonly twin?: TwinSpec & { readonly renderOrder?: number };
 }
 
@@ -178,10 +181,11 @@ function newPage(
   page.name = `batch/${kind.id}`;
   page.castShadow = kind.castShadow;
   page.receiveShadow = kind.receiveShadow;
+  page.renderOrder = kind.renderOrder;
   const twin = page.twin;
   if (twin) {
     twin.name = `batch/${kind.id}/twin`;
-    twin.renderOrder = kind.twin?.renderOrder ?? 0;
+    twin.renderOrder = kind.twin?.renderOrder ?? kind.renderOrder;
     twin.castShadow = false;
     twin.receiveShadow = kind.twin?.mode === 'swap' ? kind.receiveShadow : false;
   }
@@ -321,37 +325,39 @@ const readFades: InstanceRead = (u) => (u.hlodFade as readonly Vector4[] | undef
  * 그림자(M03-T03)는 개별 메시와 같다: 건물·랜드마크만 드리우고, HLOD는 받지도 않는다.
  */
 export function batchKinds(materials: MaterialRegistry, roots: Readonly<Record<LayerRoot, Group>>): BatchKind[] {
-  const l0 = (id: BatchKindId, root: Group, cast = false): BatchKind => ({
+  const l0 = (id: BatchKindId, root: Group, renderOrder: number, cast = false): BatchKind => ({
     id,
     material: materials.get(BATCH_MATERIAL[id]),
     root,
     size: BATCH_PAGE_SIZE[id],
     castShadow: cast,
     receiveShadow: true,
+    renderOrder,
   });
-  const hlod = (id: BatchKindId): BatchKind => ({
+  const hlod = (id: BatchKindId, renderOrder: number): BatchKind => ({
     id,
     material: materials.getHlod(BATCH_MATERIAL[id]),
     root: roots.building,
     size: BATCH_PAGE_SIZE[id],
     castShadow: false,
     receiveShadow: false,
+    renderOrder,
     vec4s: 4,
     read: readFades,
     twin: { material: materials.getHlod(BATCH_MATERIAL[id], true), mode: 'swap' },
   });
   return [
-    l0('l0-ground', roots.terrain),
-    l0('l0-marking', roots.road),
-    l0('l0-wire', roots.road),
+    l0('l0-ground', roots.terrain, DRAW_ORDER.ground),
+    l0('l0-marking', roots.road, DRAW_ORDER.marking),
+    l0('l0-wire', roots.road, DRAW_ORDER.wire),
     {
-      ...l0('l0-facade', roots.building, true),
+      ...l0('l0-facade', roots.building, DRAW_ORDER.facade, true),
       vec4s: 1,
       read: readRoof,
       twin: { material: materials.prepass(), mode: 'mirror', renderOrder: PREPASS_RENDER_ORDER },
     },
-    l0('l0-landmark', roots.override, true),
-    hlod('hlod-facade'),
-    hlod('hlod-ground'),
+    l0('l0-landmark', roots.override, DRAW_ORDER.landmark, true),
+    hlod('hlod-facade', DRAW_ORDER.hlodFacade),
+    hlod('hlod-ground', DRAW_ORDER.hlodGround),
   ];
 }

@@ -7,7 +7,7 @@
           "materialId": "facade_default",
           "vertices": 60237,
           "indices": 96303,
-          "indexHash": 1892262744,
+          "indexHash": 4012422555,
           "attributes": {
             "POSITION": {
               "itemSize": 3,
@@ -53,7 +53,7 @@
           "materialId": "road_marking",
           "vertices": 6524,
           "indices": 9786,
-          "indexHash": 424716880,
+          "indexHash": 1041437767,
           "attributes": {
             "POSITION": {
               "itemSize": 3,
@@ -79,7 +79,7 @@
           "materialId": "power_wire",
           "vertices": 2560,
           "indices": 3840,
-          "indexHash": 3060955613,
+          "indexHash": 2371965550,
           "attributes": {
             "POSITION": {
               "itemSize": 3,
@@ -107,7 +107,7 @@
           "materialId": "terrain_ground",
           "vertices": 57282,
           "indices": 189831,
-          "indexHash": 3031213567,
+          "indexHash": 1261700933,
           "attributes": {
             "POSITION": {
               "itemSize": 3,
@@ -135,7 +135,7 @@
           "materialId": "terrain_ground",
           "vertices": 31800,
           "indices": 187722,
-          "indexHash": 795850763,
+          "indexHash": 3680770340,
           "attributes": {
             "POSITION": {
               "itemSize": 3,
@@ -168,7 +168,7 @@
           "materialId": "facade_default",
           "vertices": 39681,
           "indices": 59037,
-          "indexHash": 1238808740,
+          "indexHash": 241887477,
           "attributes": {
             "POSITION": {
               "itemSize": 3,
@@ -214,7 +214,7 @@
           "materialId": "road_marking",
           "vertices": 19416,
           "indices": 21276,
-          "indexHash": 3633233348,
+          "indexHash": 2492714654,
           "attributes": {
             "POSITION": {
               "itemSize": 3,
@@ -240,7 +240,7 @@
           "materialId": "power_wire",
           "vertices": 1920,
           "indices": 2880,
-          "indexHash": 1027872761,
+          "indexHash": 2907935576,
           "attributes": {
             "POSITION": {
               "itemSize": 3,
@@ -268,7 +268,7 @@
           "materialId": "terrain_ground",
           "vertices": 37246,
           "indices": 123900,
-          "indexHash": 3330891364,
+          "indexHash": 3216745870,
           "attributes": {
             "POSITION": {
               "itemSize": 3,
@@ -296,7 +296,7 @@
           "materialId": "terrain_ground",
           "vertices": 28283,
           "indices": 166620,
-          "indexHash": 4037599788,
+          "indexHash": 649364364,
           "attributes": {
             "POSITION": {
               "itemSize": 3,
@@ -329,7 +329,7 @@
           "materialId": "facade_default",
           "vertices": 53312,
           "indices": 78762,
-          "indexHash": 163132168,
+          "indexHash": 1621834766,
           "attributes": {
             "POSITION": {
               "itemSize": 3,
@@ -375,7 +375,7 @@
           "materialId": "road_marking",
           "vertices": 8052,
           "indices": 12078,
-          "indexHash": 3922162153,
+          "indexHash": 296398172,
           "attributes": {
             "POSITION": {
               "itemSize": 3,
@@ -401,7 +401,7 @@
           "materialId": "power_wire",
           "vertices": 2560,
           "indices": 3840,
-          "indexHash": 3060955613,
+          "indexHash": 2371965550,
           "attributes": {
             "POSITION": {
               "itemSize": 3,
@@ -429,7 +429,7 @@
           "materialId": "terrain_ground",
           "vertices": 40812,
           "indices": 144423,
-          "indexHash": 90028612,
+          "indexHash": 4003824385,
           "attributes": {
             "POSITION": {
               "itemSize": 3,
@@ -457,7 +457,7 @@
           "materialId": "terrain_ground",
           "vertices": 28642,
           "indices": 168774,
-          "indexHash": 2561448673,
+          "indexHash": 813697858,
           "attributes": {
             "POSITION": {
               "itemSize": 3,
@@ -490,7 +490,7 @@
           "materialId": "facade_default",
           "vertices": 31362,
           "indices": 39846,
-          "indexHash": 3252109192,
+          "indexHash": 3310388349,
           "attributes": {
             "POSITION": {
               "itemSize": 3,
@@ -536,7 +536,7 @@
           "materialId": "road_marking",
           "vertices": 55267,
           "indices": 57357,
-          "indexHash": 1200643836,
+          "indexHash": 1324986227,
           "attributes": {
             "POSITION": {
               "itemSize": 3,
@@ -562,7 +562,7 @@
           "materialId": "power_wire",
           "vertices": 320,
           "indices": 480,
-          "indexHash": 2067149586,
+          "indexHash": 3640835537,
           "attributes": {
             "POSITION": {
               "itemSize": 3,
@@ -590,7 +590,7 @@
           "materialId": "terrain_ground",
           "vertices": 38380,
           "indices": 139614,
-          "indexHash": 1916741033,
+          "indexHash": 3108019858,
           "attributes": {
             "POSITION": {
               "itemSize": 3,
@@ -618,7 +618,7 @@
           "materialId": "terrain_ground",
           "vertices": 22652,
           "indices": 132834,
-          "indexHash": 3569884208,
+          "indexHash": 1737451943,
           "attributes": {
             "POSITION": {
               "itemSize": 3,

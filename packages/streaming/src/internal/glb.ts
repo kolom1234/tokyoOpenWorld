@@ -4,6 +4,7 @@ import { err, ok, type Result } from '@sanpo/core';
 import type { DecodedMesh, Vec3Tuple } from '@sanpo/tile-format';
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import type { DecodeError } from '../api.ts';
+import { clusterTriangles } from './clusters.ts';
 import { type AbortCheck, fail } from './decode-util.ts';
 
 const GLB_MAGIC = 0x4654_6c67; // "glTF"
@@ -229,12 +230,17 @@ function decodePrimitive(json: GltfJson, bin: Uint8Array, cache: Map<number, Uin
   if (index !== undefined && !(index instanceof Uint16Array || index instanceof Uint32Array)) {
     throw new RangeError('index type');
   }
+  // 공간 조각(ADR-0125): 삼각형을 조각 순서로 다시 묶는다 — 렌더가 조각 단위로 컬링한다.
+  const child = attributes._CHILD?.array;
+  const boundsLocal = boundsOf(posAcc, positions, xf);
+  const cl = index && clusterTriangles(index, positions, boundsLocal, child instanceof Uint8Array ? child : undefined);
   return {
     materialId: p.extras?.materialId ?? 'unknown',
     ...(p.extras?.child !== undefined ? { child: p.extras.child } : {}),
     attributes,
-    ...(index ? { index } : {}),
-    boundsLocal: boundsOf(posAcc, positions, xf),
+    ...(index ? { index: cl?.index ?? index } : {}),
+    ...(cl ? { clusters: cl.clusters } : {}),
+    boundsLocal,
   };
 }
 

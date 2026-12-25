@@ -62,7 +62,8 @@ AC_UNIT_SIZE = { w: 0.8, h: 0.56, front: 0.36 }  // 실외기 몸체(m) — 파�
 // gzip (Compression/DecompressionStream)
 gzip(bytes): Promise<Uint8Array>   // mtime 0, OS 바이트 0xFF → 같은 런타임에서 결정론
 gunzip(bytes): Promise<Result<Uint8Array, TkcError>>
-// ── 셀 데이터 모델 (정의 원본 = src/api.ts) ──
+// ── 셀 데이터 모델 (정의 원본 = src/api.ts, DecodedMesh·MeshClusters = src/api-mesh.ts) ──
+MeshClusters{ranges: Uint32Array /*index (시작, 개수)*/, boxes: Float32Array /*min·max xyz*/, child?: Uint8Array}  // DecodedMesh.primitives[].clusters? — 디코더가 만든다, 파일 형식 아님(ADR-0125)
 DecodedMesh, MeshSlot, CellPayload, HeightfieldData{size,minH,step,data:Uint16Array}, PropBatch, TreeBatch, LightRecord, AudioZones,
 CellMeta{buildings: MetaBuilding[]; pois: MetaPoi[]; placeNames: MetaPlaceName[]; signals: MetaSignal[]; interactables: InteractableRecord[]}  // = schemas/cell-meta.schema.json
 ```
