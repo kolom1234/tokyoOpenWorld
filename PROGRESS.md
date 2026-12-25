@@ -1,11 +1,11 @@
 # PROGRESS
-Updated: 2026-12-26 (장면 패스 GPU ADR-0125 — PR. 렌더 CPU 4차 ADR-0124 production ✅. production = 코드 af2bb65 + 월드 `20261201-86b5612-8d96b9f4`)
+Updated: 2026-12-26 (장면 패스 GPU ADR-0125 production ✅. production = 코드 08166ad + 월드 `20261201-86b5612-8d96b9f4`)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: 장면 패스 GPU 줄이기 — 그리기 순서 고정·셀 조각 컬링(ADR-0125) 🔶 PR(2026-12-26, 브랜치 `claude/perf-gpu-2026-12-25`)
+## Current Task: 장면 패스 GPU 줄이기 — 그리기 순서 고정·셀 조각 컬링(ADR-0125) ✅ production(PR #113, 2026-12-26)
 - Done: `DRAW_ORDER`(scene-graph.ts), 디코드 워커의 공간 조각(`streaming/clusters.ts` → `DecodedMesh.primitives[].clusters`, `tile-format/api-mesh.ts`), 조각 컬링(`render/scene/batch-cull.ts` — 그림자 목록 분리·HLOD 자식 단위 페이드), 원경 군중 시드 = 정점 번호. 월드 재게시 없음.
 - 결과: 장면 패스 GPU −22 %(스크램블 정오)·−20 %(밤·요요기)·−11 %(신주쿠), 그림자 −20 %. 이동 중 프레임 시간은 거의 그대로(메인 스레드가 정함). 골든 14뷰 = 기준 반복 잡음 수준.
-- Next step (정확히 한 걸음): PR 머지 → staging 스모크 → production 승인 → docs/13 §8 기록. 그다음 후보: 메인 스레드(≈ 15–17 ms, 예산 6 ms) 내역 다시 재기.
+- Next step (정확히 한 걸음, 사용자 확인 대기): 메인 스레드(≈ 15–17 ms, 예산 6 ms) 내역 다시 재기. 배포 기록 브랜치 `claude/perf-main-2026-12-26`(미푸시)은 다음 PR에 싣는다.
 ## 이전 Task: 프레임 시간·메인 스레드 줄이기 — 렌더 CPU 4차(ADR-0124) ✅ production(PR #112, 2026-12-25)
 - Done: 군중·차량·나무 합친 그리기(`scene/multi-draw.ts`·`instance-pools.ts`, three 패치 `sanpoDraws`, WebGPU만), 야간 광원 풀 장면 밖(`lighting/clustered.ts`), 이전 행렬은 바뀐 프레임만, 그림자 `alphaTest` setter 우회, 64 KB+ 버퍼 갱신은 스테이징, SSR은 metalness 0 건너뜀.
 - 결과(같은 세션 코드 A/B 3쌍): 메인 p95 도보 26–28 → 20–23 · 비행 24–27 → 19 ms, 50 ms 넘는 프레임 33 → 9회. 프레임 p50은 줄지 않음(도보 같음, 비행 +1–2 ms — 평균은 그대로, 간격이 고르게 됨). 골든 8뷰 = 기준 반복 잡음 수준.
