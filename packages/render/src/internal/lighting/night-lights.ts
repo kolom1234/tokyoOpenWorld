@@ -294,8 +294,8 @@ export function createNightLights(poolSize: number): NightLights {
     },
     update(o) {
       const lowF = 1 - Math.min(Math.max((o.camWF.y - FILL_FADE_Y[0]) / (FILL_FADE_Y[1] - FILL_FADE_Y[0]), 0), 1);
+      // 낮에도 숨기지 않는다(세기 0) — 광원 수가 바뀌면 셰이더가 전부 다시 만들어져 해 뜰 녘·해 질 녘마다 수 초 멈췄다(ADR-0126).
       fill.intensity = NIGHT_FILL * o.night * lowF;
-      fill.visible = o.night > 0;
       since += o.dtS;
       const moved = Math.hypot(o.camWF.x - last.x, o.camWF.z - last.z) > RESELECT_MOVE_M || Number.isNaN(last.x);
       if (!o.rebased && !moved && since < RESELECT_S) return;

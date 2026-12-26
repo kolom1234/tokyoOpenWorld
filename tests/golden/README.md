@@ -37,7 +37,8 @@ GPU 전력은 nvidia-smi 1 s 표본. 결과 `test-results/golden/drive/metrics.j
 
 ## 성능 (M11-T01, ADR-0100)
 `pnpm perf` = `perf.spec.ts`: 2560×1440 High(동적 해상도 끔, vsync 해제) — ① 스크램블 도보 ② 시부야 자동 주행(교통·군중) ③ 신주쿠 상공 비행 + 포토 DOF 전환 + 부팅.
-결과 `perf-results/<날짜>.json`(원본) + `docs/generated/perf-latest.md`(예산 표). 환경 변수 `PERF_VIEWPORT=1920x1080`·`PERF_QUALITY=medium`·`PERF_SECONDS=40`·`PERF_GPU_TIMING=1`(패스 비중)·`PERF_QUERY`.
+결과 `perf-results/<날짜>.json`(원본) + `docs/generated/perf-latest.md`(예산 표). 환경 변수 `PERF_VIEWPORT=1920x1080`·`PERF_QUALITY=medium`·`PERF_SECONDS=40`·`PERF_GPU_TIMING=1`(패스 비중)·`PERF_QUERY`·`PERF_VSYNC=1`(실제 플레이처럼 vsync 켬 — 끊김 판정은 이쪽).
+표의 "GPU 완료 간격 평균(밀린 프레임 최대)"은 GPU가 실제로 프레임을 끝낸 속도다. vsync를 끄면 프레임이 수백 개 쌓일 수 있어 rAF 간격만 보면 실제보다 빠르게 나온다(ADR-0126).
 포토 DOF 전환은 맨 끝(첫 켜기 = 셰이더 컴파일이라 2.3–6.7 s로 흔들린다 — 실패해도 부팅 측정은 남는다).
 
 **코드 전후 비교는 같은 세션 A/B로만**(2026-12-08): 이 노트북은 CPU·GPU가 냉각을 나눠 써서 같은 코드도 날·시각에 따라 p50이 ≈ 50 % 달라진다.

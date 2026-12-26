@@ -37,6 +37,7 @@ scene
 - 소품/나무: 타입별 **전역 InstancedMesh 풀**(셀별이 아님) + 셀별 인스턴스 범위 할당 → 드로우콜 = 타입 수 × LOD 수.
   구현(M05-T03, ADR-0051) `props/{geo,models,blocks,pools}.ts`: 코드 절차 모델(정점색, LOD 0/1/2), **LOD당 풀 1개**(전 종류 합친 기하 + 인스턴스 종류 번호 — three r186은 InstancedMesh마다 노드 빌드 ≈ 140 ms라 종류 × LOD 풀 대신), 64 m 블록 거리 LOD(0 ≤ 40·1 ≤ 150·2 ≤ 종류별 80–600 m, 히스테리시스 2 m, 카메라 1 m 이동마다), 바뀐 LOD만 재작성.
 - 합친 그리기(ADR-0124, `scene/multi-draw.ts`, WebGPU만): 군중·차량·나무는 풀(종류 × LOD)마다 메시를 두지 않고, 같은 머티리얼의 기하를 버퍼 하나로 이어 붙여 렌더 객체 하나가 구간마다 drawIndexed를 낸다(three 패치 `sanpoDraws`). GPU 그리기 수는 같다. WebGL2·`?batch=0`은 풀마다 메시.
+- GPU 제출(ADR-0126, `renderer/frame-queue.ts`, WebGPU만): three가 패스마다 내던 제출(≈ 31회)과 작은 쓰기를 모아 프레임당 한 번 낸다. 쓰기는 스테이징 버퍼의 복사 명령으로 바꿔 다음 패스 바로 앞에 끼운다(순서 그대로).
 - 컬링: 배치 페이지는 셀 상자 → 셀 안 조각 상자 순서로 절두체 검사(CPU, 패스마다 — 그림자 캐스케이드 포함, `scene/batch-cull.ts`, ADR-0125). 조각 = 디코드 워커가 삼각형을 묶은 4×4 칸(L0 ≈ 64 m, HLOD = 자식 구역)이고, 숨긴 HLOD 자식은 정점 단계까지 가지 않는다. 이어진 조각은 그리기 하나로 합친다. 인스턴스는 거리 LOD 선택(CPU, 셀 단위 매 4프레임).
 - 불투명 그리기 순서(ADR-0125, `scene/scene-graph.ts` `DRAW_ORDER` = `renderOrder`): 파사드 깊이 선패스(−1) → 사람·차량·소품(0) → 랜드마크 → 파사드 → 나무 → L0 지면 → 노면 표시 → 전선 → HLOD 건물 → HLOD 지면. 가리는 것을 먼저 그려 이른 깊이 기각으로 안 보이는 픽셀의 셰이딩을 없앤다. three의 z 정렬은 객체 원점 기준이라 페이지·풀에는 쓸모가 없다(모두 같은 z).
 
@@ -84,7 +85,7 @@ scene
 | 하늘/대기 | `@takram/three-atmosphere/webgpu` 0.19.1(+ r186 호환 패치) — `AtmosphereContext`(WF→ECEF: 원점 위치·NUE·수렴각 γ·지오이드 36.7 m) + `AtmosphereLight`(직사·하늘 간접) + `skyBackground()` + 후처리 `aerialPerspective`(ADR-0028) |
 | 환경 조명 | `SkyEnvironmentNode`(하늘 64² 큐브 → PMREM) = `scene.environmentNode`, 라이트 간접 끔. 갱신 = 카메라 1 km 이동 또는 태양 각도 변화(라이브러리 임계값, 분할 렌더 안 함 — ADR-0028). 지평선 아래 = 산란 + 지면 휘도(도시 유효 반사율 0.12 / π × 수평면 조도(직사 × 날씨 덮임 배율 + 하늘), 내려본 각 sin 0–0.08에서 페이드 — takram 하늘은 지면 복사가 없어 아래 반구가 검정이었고, 위에서 본 금속 벽이 검게 비쳤다, ADR-0115) |
 | 간접광 | `SSGINode`(High+), `GTAONode`(Medium+). `LightProbeGrid`는 **불채택**(ADR-0078 — 시각·스트리밍마다 재굽기 비용). 밤 = 반구 산란광(상공 페이드) |
-| 야간 광원 | `ClusteredLightsNode` — 반경 300 m 내 최대 1024개(가로등 4000 K LED, 편의점풍 5500 K, 주거 2700 K). 원거리는 발광 스프라이트 + 블룸. 구현(M09-T03, ADR-0078): lights.bin 규칙 배치 → 고정 풀 1024(티어별 켜는 수, 장면 그래프 밖 — `lighting/clustered.ts`가 켜진 목록만 읽고 없으면 갱신을 건너뜀, ADR-0124), 상점·간판 1차 감쇠, 스프라이트 1.5 km |
+| 야간 광원 | `ClusteredLightsNode` — 반경 300 m 내 최대 1024개(가로등 4000 K LED, 편의점풍 5500 K, 주거 2700 K). 원거리는 발광 스프라이트 + 블룸. 구현(M09-T03, ADR-0078): lights.bin 규칙 배치 → 고정 풀 1024(티어별 켜는 수, 장면 그래프 밖 — `lighting/clustered.ts`가 켜진 목록만 읽고 없으면 갱신을 건너뜀, ADR-0124; 밤 하늘빛 반구 광원은 낮에도 숨기지 않고 세기 0 — 광원 수가 바뀌면 셰이더를 전부 다시 만든다, ADR-0126), 상점·간판 1차 감쇠, 스프라이트 1.5 km |
 | 신호/차량등 | 발광 머티리얼 + 근거리만 실제 광원. 신호 렌즈 = 소품 풀 `_ptype.y`(렌즈 표식) × 인스턴스 `_itype.y`(램프 값, `setSignalLamps`) 일치 시 정점색 × 6 발광(M06-T02, ADR-0062) |
 | 안개 | 고도 감쇠 높이 안개 + 대기 공중원근 강도(습도·비와 연동). 맑은 날 도시 연무(M12-T03, ADR-0108): 소광 β₀ e^(−z/1 km) 광선 해석 적분, β₀ = 계절(1월 시정 ≈ 39 km ↔ 7월 ≈ 16 km) ÷ (1 + 풍속/6), 색 = 장면 휘도 × 푸른 회색 × 태양 쪽 전방 산란(`post/weather-sky.ts`) |
 

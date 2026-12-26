@@ -1,11 +1,14 @@
 # PROGRESS
-Updated: 2026-12-26 (장면 패스 GPU ADR-0125 production ✅. production = 코드 08166ad + 월드 `20261201-86b5612-8d96b9f4`)
+Updated: 2026-12-26 (프레임당 제출 1회·멈춤 제거 ADR-0126 PR 준비. production = 코드 08166ad + 월드 `20261201-86b5612-8d96b9f4`)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: 장면 패스 GPU 줄이기 — 그리기 순서 고정·셀 조각 컬링(ADR-0125) ✅ production(PR #113, 2026-12-26)
+## Current Task: 메인 스레드 줄이기 — 프레임당 제출 1회 + 셰이더 재생성 멈춤 제거(ADR-0126), PR 단계
+- Done: `renderer/frame-queue.ts`(제출 31 → 1회, 쓰기 250 → 100회), three 패치 3곳(유니폼 묶음당 쓰기 1회·`LightsNode` 키·`attributeArray()` 원소 수 버그), 밤 하늘빛 광원을 숨기지 않고 세기 0, `PoolLightsNode._clearedFor`, 군중 시야 판정, `pnpm perf`에 GPU 완료 간격.
+- 결과: 해 질 녘·해 뜰 녘 멈춤 1.7–5.4 s → ≤ 0.1 s, 입장 뒤 8 s 긴 작업 합 −32 %, vsync 프레임 간격 평균 도보 18.6 → 17.7 · 주행 21.4 → 19.4 · 비행 18.5 → 17.4 ms, GPU 프로세스 CPU 10 → 3 ms/프레임. **메인 스레드 계산 시간은 그대로**(≈ 9.5–10 ms, 예산 6 ms 초과).
+- Next step (정확히 한 걸음, 사용자 확인 대기): 남은 멈춤 두 가지 없애기 — 창 크기 변경 1.4 s(입장 직후 ≈ 8 s, `ClusteredLightsNode` 격자가 셰이더에 상수로 박힘 → 격자를 고정 용량 + 유니폼으로), 첫 키 입력 0.25 s(AudioContext 생성 178 ms + 잔향 계산 → 적재 중 미리 만들고 첫 제스처에는 `resume()`만, `docs/modules/audio.md` 불변식 변경 필요). 메인 스레드를 6 ms까지 줄이려면 렌더러를 워커(OffscreenCanvas)로 옮기는 구조 변경이 필요.
+## 이전 Task: 장면 패스 GPU 줄이기 — 그리기 순서 고정·셀 조각 컬링(ADR-0125) ✅ production(PR #113, 2026-12-26)
 - Done: `DRAW_ORDER`(scene-graph.ts), 디코드 워커의 공간 조각(`streaming/clusters.ts` → `DecodedMesh.primitives[].clusters`, `tile-format/api-mesh.ts`), 조각 컬링(`render/scene/batch-cull.ts` — 그림자 목록 분리·HLOD 자식 단위 페이드), 원경 군중 시드 = 정점 번호. 월드 재게시 없음.
 - 결과: 장면 패스 GPU −22 %(스크램블 정오)·−20 %(밤·요요기)·−11 %(신주쿠), 그림자 −20 %. 이동 중 프레임 시간은 거의 그대로(메인 스레드가 정함). 골든 14뷰 = 기준 반복 잡음 수준.
-- Next step (정확히 한 걸음, 사용자 확인 대기): 메인 스레드(≈ 15–17 ms, 예산 6 ms) 내역 다시 재기. 배포 기록 브랜치 `claude/perf-main-2026-12-26`(미푸시)은 다음 PR에 싣는다.
 ## 이전 Task: 프레임 시간·메인 스레드 줄이기 — 렌더 CPU 4차(ADR-0124) ✅ production(PR #112, 2026-12-25)
 - Done: 군중·차량·나무 합친 그리기(`scene/multi-draw.ts`·`instance-pools.ts`, three 패치 `sanpoDraws`, WebGPU만), 야간 광원 풀 장면 밖(`lighting/clustered.ts`), 이전 행렬은 바뀐 프레임만, 그림자 `alphaTest` setter 우회, 64 KB+ 버퍼 갱신은 스테이징, SSR은 metalness 0 건너뜀.
 - 결과(같은 세션 코드 A/B 3쌍): 메인 p95 도보 26–28 → 20–23 · 비행 24–27 → 19 ms, 50 ms 넘는 프레임 33 → 9회. 프레임 p50은 줄지 않음(도보 같음, 비행 +1–2 ms — 평균은 그대로, 간격이 고르게 됨). 골든 8뷰 = 기준 반복 잡음 수준.

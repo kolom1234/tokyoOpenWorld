@@ -1,5 +1,5 @@
 diff --git a/build/three.webgpu.js b/build/three.webgpu.js
-index 48b30e6..10950bb 100644
+index 48b30e6..278b570 100644
 --- a/build/three.webgpu.js
 +++ b/build/three.webgpu.js
 @@ -14283,6 +14283,14 @@ class UniformArrayNode extends BufferNode {
@@ -119,12 +119,12 @@ index 48b30e6..10950bb 100644
  
 -			const previousBatchData = _previousBatchingMatrices.get( object );
 +			// sanpo patch (ADR-0124): copy + upload only when the matrices changed since the last copy (was: every frame).
-+
+ 
 +			const previousBatchData = getPreviousData( object );
 +			const matricesVersion = object._matricesTexture.version;
 +
 +			if ( previousBatchData.sanpoVersion === matricesVersion ) return;
- 
++
 +			previousBatchData.sanpoVersion = matricesVersion;
  			previousBatchData.previousMatricesTexture.image.data.set( object._matricesTexture.image.data );
  			previousBatchData.previousMatricesTexture.needsUpdate = true;
@@ -159,7 +159,31 @@ index 48b30e6..10950bb 100644
  	} else {
  
  		clipSpacePosition = vec4( vec3( screenPosition.x, screenPosition.y.oneMinus(), depth ).mul( 2.0 ).sub( 1.0 ), 1.0 );
-@@ -62718,6 +62770,9 @@ class Renderer {
+@@ -40755,7 +40807,7 @@ const attributeArray = ( count, type = 'float' ) => {
+ 	}
+ 
+ 	const buffer = new StorageBufferAttribute( count, itemSize, typedArray );
+-	const node = storage( buffer, type, count );
++	const node = storage( buffer, type, buffer.count ); // sanpo patch (ADR-0126): was `count`, the whole typed array when one is passed — comparing it with 0 joined it into a string for every shader build (1.9 s while entering); instancedArray() below already does this
+ 
+ 	return node;
+ 
+@@ -45993,6 +46045,14 @@ class LightsNode extends Node {
+ 
+ 	}
+ 
++	// sanpo patch (ADR-0126): the children are the three constant light outputs, so the lights alone decide the key. Every render call
++	// (about 25 full-screen passes per frame) walked them again (about 20 µs each). Subclasses keep the full walk.
++	getCacheKey( force = false, ignores = null ) {
++
++		return this.constructor === LightsNode ? this.customCacheKey() : super.getCacheKey( force, ignores );
++
++	}
++
+ 	/**
+ 	 * Constructs a new lights node.
+ 	 */
+@@ -62718,6 +62778,9 @@ class Renderer {
  
  		const total = compilationPromises.length;
  		let loaded = 0;
@@ -169,7 +193,7 @@ index 48b30e6..10950bb 100644
  
  		for ( const item of compilationPromises ) {
  
-@@ -62735,14 +62790,8 @@ class Renderer {
+@@ -62735,14 +62798,8 @@ class Renderer {
  			this._bindings.updateForRender( renderObject );
  			this._isPreCompiling = false;
  
@@ -186,7 +210,7 @@ index 48b30e6..10950bb 100644
  
  			this._isPreCompiling = true;
  			this._nodes.updateAfter( renderObject );
-@@ -62761,6 +62810,8 @@ class Renderer {
+@@ -62761,6 +62818,8 @@ class Renderer {
  
  		}
  
@@ -195,7 +219,7 @@ index 48b30e6..10950bb 100644
  	}
  
  	/**
-@@ -65406,7 +65457,9 @@ class Renderer {
+@@ -65406,7 +65465,9 @@ class Renderer {
  
  			}
  
@@ -206,7 +230,7 @@ index 48b30e6..10950bb 100644
  			overrideMaterial.alphaMap = material.alphaMap;
  			overrideMaterial.displacementMap = material.displacementMap;
  			overrideMaterial.displacementScale = material.displacementScale;
-@@ -66011,6 +66064,28 @@ class NodeUniformBuffer extends UniformBuffer {
+@@ -66011,6 +66072,28 @@ class NodeUniformBuffer extends UniformBuffer {
  
  	}
  
@@ -235,7 +259,7 @@ index 48b30e6..10950bb 100644
  }
  
  /**
-@@ -84141,6 +84216,33 @@ const typeArraysToVertexFormatPrefixForItemSize1 = new Map( [
+@@ -84141,6 +84224,33 @@ const typeArraysToVertexFormatPrefixForItemSize1 = new Map( [
  	[ Float32Array, 'float32' ]
  ] );
  
@@ -269,7 +293,7 @@ index 48b30e6..10950bb 100644
  /**
   * A WebGPU backend utility module for managing shader attributes.
   *
-@@ -84332,12 +84434,7 @@ class WebGPUAttributeUtils {
+@@ -84332,12 +84442,7 @@ class WebGPUAttributeUtils {
  
  			// Not using update ranges
  
@@ -283,7 +307,7 @@ index 48b30e6..10950bb 100644
  
  		} else {
  
-@@ -84365,13 +84462,7 @@ class WebGPUAttributeUtils {
+@@ -84365,13 +84470,7 @@ class WebGPUAttributeUtils {
  
  				const bufferOffset = dataOffset * ( isTyped ? array.BYTES_PER_ELEMENT : 1 ); // bufferOffset is always in bytes
  
@@ -298,7 +322,31 @@ index 48b30e6..10950bb 100644
  
  			}
  
-@@ -89100,6 +89191,21 @@ class WebGPUBackend extends Backend {
+@@ -84873,6 +84972,23 @@ class WebGPUBindingUtils {
+ 				0
+ 			);
+ 
++		} else if ( binding.isUniformsGroup === true ) {
++
++			// sanpo patch (ADR-0126): one write from the first to the last changed uniform — a group is at most a few KB and the
++			// values in between already match the GPU copy (was: one write per separate range, about 2.5 per object).
++
++			let start = Infinity, end = 0;
++
++			for ( let i = 0, l = updateRanges.length; i < l; i ++ ) {
++
++				const range = updateRanges[ i ];
++				start = Math.min( start, range.start );
++				end = Math.max( end, range.start + range.count );
++
++			}
++
++			device.queue.writeBuffer( buffer, start * array.BYTES_PER_ELEMENT, array, start, end - start );
++
+ 		} else {
+ 
+ 			const isTyped = isTypedArray( array );
+@@ -89100,6 +89216,21 @@ class WebGPUBackend extends Backend {
  
  			}
  
@@ -321,7 +369,7 @@ index 48b30e6..10950bb 100644
  
  			const { vertexCount: indexCount, instanceCount, firstVertex: firstIndex } = drawParams;
 diff --git a/build/three.webgpu.nodes.js b/build/three.webgpu.nodes.js
-index e96c4ae..796bb58 100644
+index e96c4ae..1c629df 100644
 --- a/build/three.webgpu.nodes.js
 +++ b/build/three.webgpu.nodes.js
 @@ -14283,6 +14283,14 @@ class UniformArrayNode extends BufferNode {
@@ -441,12 +489,12 @@ index e96c4ae..796bb58 100644
  
 -			const previousBatchData = _previousBatchingMatrices.get( object );
 +			// sanpo patch (ADR-0124): copy + upload only when the matrices changed since the last copy (was: every frame).
-+
+ 
 +			const previousBatchData = getPreviousData( object );
 +			const matricesVersion = object._matricesTexture.version;
 +
 +			if ( previousBatchData.sanpoVersion === matricesVersion ) return;
- 
++
 +			previousBatchData.sanpoVersion = matricesVersion;
  			previousBatchData.previousMatricesTexture.image.data.set( object._matricesTexture.image.data );
  			previousBatchData.previousMatricesTexture.needsUpdate = true;
@@ -481,7 +529,31 @@ index e96c4ae..796bb58 100644
  	} else {
  
  		clipSpacePosition = vec4( vec3( screenPosition.x, screenPosition.y.oneMinus(), depth ).mul( 2.0 ).sub( 1.0 ), 1.0 );
-@@ -62718,6 +62770,9 @@ class Renderer {
+@@ -40755,7 +40807,7 @@ const attributeArray = ( count, type = 'float' ) => {
+ 	}
+ 
+ 	const buffer = new StorageBufferAttribute( count, itemSize, typedArray );
+-	const node = storage( buffer, type, count );
++	const node = storage( buffer, type, buffer.count ); // sanpo patch (ADR-0126): was `count`, the whole typed array when one is passed — comparing it with 0 joined it into a string for every shader build (1.9 s while entering); instancedArray() below already does this
+ 
+ 	return node;
+ 
+@@ -45993,6 +46045,14 @@ class LightsNode extends Node {
+ 
+ 	}
+ 
++	// sanpo patch (ADR-0126): the children are the three constant light outputs, so the lights alone decide the key. Every render call
++	// (about 25 full-screen passes per frame) walked them again (about 20 µs each). Subclasses keep the full walk.
++	getCacheKey( force = false, ignores = null ) {
++
++		return this.constructor === LightsNode ? this.customCacheKey() : super.getCacheKey( force, ignores );
++
++	}
++
+ 	/**
+ 	 * Constructs a new lights node.
+ 	 */
+@@ -62718,6 +62778,9 @@ class Renderer {
  
  		const total = compilationPromises.length;
  		let loaded = 0;
@@ -491,7 +563,7 @@ index e96c4ae..796bb58 100644
  
  		for ( const item of compilationPromises ) {
  
-@@ -62735,14 +62790,8 @@ class Renderer {
+@@ -62735,14 +62798,8 @@ class Renderer {
  			this._bindings.updateForRender( renderObject );
  			this._isPreCompiling = false;
  
@@ -508,7 +580,7 @@ index e96c4ae..796bb58 100644
  
  			this._isPreCompiling = true;
  			this._nodes.updateAfter( renderObject );
-@@ -62761,6 +62810,8 @@ class Renderer {
+@@ -62761,6 +62818,8 @@ class Renderer {
  
  		}
  
@@ -517,7 +589,7 @@ index e96c4ae..796bb58 100644
  	}
  
  	/**
-@@ -65406,7 +65457,9 @@ class Renderer {
+@@ -65406,7 +65465,9 @@ class Renderer {
  
  			}
  
@@ -528,7 +600,7 @@ index e96c4ae..796bb58 100644
  			overrideMaterial.alphaMap = material.alphaMap;
  			overrideMaterial.displacementMap = material.displacementMap;
  			overrideMaterial.displacementScale = material.displacementScale;
-@@ -66011,6 +66064,28 @@ class NodeUniformBuffer extends UniformBuffer {
+@@ -66011,6 +66072,28 @@ class NodeUniformBuffer extends UniformBuffer {
  
  	}
  
@@ -557,7 +629,7 @@ index e96c4ae..796bb58 100644
  }
  
  /**
-@@ -84141,6 +84216,33 @@ const typeArraysToVertexFormatPrefixForItemSize1 = new Map( [
+@@ -84141,6 +84224,33 @@ const typeArraysToVertexFormatPrefixForItemSize1 = new Map( [
  	[ Float32Array, 'float32' ]
  ] );
  
@@ -591,7 +663,7 @@ index e96c4ae..796bb58 100644
  /**
   * A WebGPU backend utility module for managing shader attributes.
   *
-@@ -84332,12 +84434,7 @@ class WebGPUAttributeUtils {
+@@ -84332,12 +84442,7 @@ class WebGPUAttributeUtils {
  
  			// Not using update ranges
  
@@ -605,7 +677,7 @@ index e96c4ae..796bb58 100644
  
  		} else {
  
-@@ -84365,13 +84462,7 @@ class WebGPUAttributeUtils {
+@@ -84365,13 +84470,7 @@ class WebGPUAttributeUtils {
  
  				const bufferOffset = dataOffset * ( isTyped ? array.BYTES_PER_ELEMENT : 1 ); // bufferOffset is always in bytes
  
@@ -620,7 +692,31 @@ index e96c4ae..796bb58 100644
  
  			}
  
-@@ -89100,6 +89191,21 @@ class WebGPUBackend extends Backend {
+@@ -84873,6 +84972,23 @@ class WebGPUBindingUtils {
+ 				0
+ 			);
+ 
++		} else if ( binding.isUniformsGroup === true ) {
++
++			// sanpo patch (ADR-0126): one write from the first to the last changed uniform — a group is at most a few KB and the
++			// values in between already match the GPU copy (was: one write per separate range, about 2.5 per object).
++
++			let start = Infinity, end = 0;
++
++			for ( let i = 0, l = updateRanges.length; i < l; i ++ ) {
++
++				const range = updateRanges[ i ];
++				start = Math.min( start, range.start );
++				end = Math.max( end, range.start + range.count );
++
++			}
++
++			device.queue.writeBuffer( buffer, start * array.BYTES_PER_ELEMENT, array, start, end - start );
++
+ 		} else {
+ 
+ 			const isTyped = isTypedArray( array );
+@@ -89100,6 +89216,21 @@ class WebGPUBackend extends Backend {
  
  			}
  
@@ -642,6 +738,19 @@ index e96c4ae..796bb58 100644
  		} else if ( hasIndex === true ) {
  
  			const { vertexCount: indexCount, instanceCount, firstVertex: firstIndex } = drawParams;
+diff --git a/src/nodes/accessors/Arrays.js b/src/nodes/accessors/Arrays.js
+index 99a6ec1..7f5d5ca 100644
+--- a/src/nodes/accessors/Arrays.js
++++ b/src/nodes/accessors/Arrays.js
+@@ -29,7 +29,7 @@ export const attributeArray = ( count, type = 'float' ) => {
+ 	}
+ 
+ 	const buffer = new StorageBufferAttribute( count, itemSize, typedArray );
+-	const node = storage( buffer, type, count );
++	const node = storage( buffer, type, buffer.count ); // sanpo patch (ADR-0126): was `count`, the whole typed array when one is passed — comparing it with 0 joined it into a string for every shader build (1.9 s while entering); instancedArray() below already does this
+ 
+ 	return node;
+ 
 diff --git a/src/nodes/accessors/Batch.js b/src/nodes/accessors/Batch.js
 index f0b2e65..3a119be 100644
 --- a/src/nodes/accessors/Batch.js
@@ -803,6 +912,25 @@ index bf2dc07..7d377ff 100644
  	}
  
  	/**
+diff --git a/src/nodes/lighting/LightsNode.js b/src/nodes/lighting/LightsNode.js
+index 9a1dabe..c04a7fa 100644
+--- a/src/nodes/lighting/LightsNode.js
++++ b/src/nodes/lighting/LightsNode.js
+@@ -92,6 +92,14 @@ class LightsNode extends Node {
+ 
+ 	}
+ 
++	// sanpo patch (ADR-0126): the children are the three constant light outputs, so the lights alone decide the key. Every render call
++	// (about 25 full-screen passes per frame) walked them again (about 20 µs each). Subclasses keep the full walk.
++	getCacheKey( force = false, ignores = null ) {
++
++		return this.constructor === LightsNode ? this.customCacheKey() : super.getCacheKey( force, ignores );
++
++	}
++
+ 	/**
+ 	 * Constructs a new lights node.
+ 	 */
 diff --git a/src/nodes/utils/PostProcessingUtils.js b/src/nodes/utils/PostProcessingUtils.js
 index 09c471b..fa41333 100644
 --- a/src/nodes/utils/PostProcessingUtils.js
@@ -1011,3 +1139,31 @@ index 0d4ab9c..c98d2d3 100644
  
  			}
  
+diff --git a/src/renderers/webgpu/utils/WebGPUBindingUtils.js b/src/renderers/webgpu/utils/WebGPUBindingUtils.js
+index 1d06928..7e439d4 100644
+--- a/src/renderers/webgpu/utils/WebGPUBindingUtils.js
++++ b/src/renderers/webgpu/utils/WebGPUBindingUtils.js
+@@ -209,6 +209,23 @@ class WebGPUBindingUtils {
+ 				0
+ 			);
+ 
++		} else if ( binding.isUniformsGroup === true ) {
++
++			// sanpo patch (ADR-0126): one write from the first to the last changed uniform — a group is at most a few KB and the
++			// values in between already match the GPU copy (was: one write per separate range, about 2.5 per object).
++
++			let start = Infinity, end = 0;
++
++			for ( let i = 0, l = updateRanges.length; i < l; i ++ ) {
++
++				const range = updateRanges[ i ];
++				start = Math.min( start, range.start );
++				end = Math.max( end, range.start + range.count );
++
++			}
++
++			device.queue.writeBuffer( buffer, start * array.BYTES_PER_ELEMENT, array, start, end - start );
++
+ 		} else {
+ 
+ 			const isTyped = isTypedArray( array );

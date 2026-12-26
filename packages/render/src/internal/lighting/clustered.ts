@@ -23,8 +23,11 @@ const base = ClusteredLightsNode.prototype as unknown as Proto;
 
 export class PoolLightsNode extends ClusteredLightsNode {
   private readonly lit: LitLights;
-  /** 광원 0개로 클러스터를 비운 컴퓨트(격자 크기가 바뀌면 새 객체 → 다시 비운다). */
-  private clearedFor: object | null = null;
+  /**
+   * 광원 0개로 클러스터를 비운 컴퓨트(격자 크기가 바뀌면 새 객체 → 다시 비운다). 이름이 `_`로 시작해야 한다 — three는 노드의 다른 필드를 모두
+   * 자식으로 보고 캐시 키에 넣는다. 컴퓨트 노드가 여기 들어갔다 나올 때마다(해 뜰 녘·해 질 녘) 렌더 객체 전부를 다시 만들어 수 초 멈췄다(ADR-0126).
+   */
+  private _clearedFor: object | null = null;
 
   constructor(maxLights: number, lit: LitLights) {
     super(maxLights);
@@ -43,7 +46,7 @@ export class PoolLightsNode extends ClusteredLightsNode {
   override updateBefore(frame: NodeFrame): undefined {
     const self = this as unknown as NodeInternals;
     self.updateProgram(frame.renderer);
-    if (this.lit.length === 0 && this.clearedFor !== null && this.clearedFor === self._compute) {
+    if (this.lit.length === 0 && this._clearedFor !== null && this._clearedFor === self._compute) {
       // 클러스터가 전부 비어 있다 → 조각 셰이더는 첫 칸에서 끝난다. 깊이 조각 번호 계산용 near·far만 맞춘다.
       const cam = frame.camera as unknown as { near: number; far: number };
       self._cameraNear.value = cam.near;
@@ -51,7 +54,7 @@ export class PoolLightsNode extends ClusteredLightsNode {
       return;
     }
     base.updateBefore.call(this, frame);
-    this.clearedFor = this.lit.length === 0 ? self._compute : null;
+    this._clearedFor = this.lit.length === 0 ? self._compute : null;
   }
 }
 
