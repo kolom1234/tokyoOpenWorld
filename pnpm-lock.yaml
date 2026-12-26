@@ -261,7 +261,7 @@ importers:
     dependencies:
       '@preact/signals':
         specifier: 2.11.4
-        version: 2.11.4(preact@11.2.0)
+        version: 2.11.4(preact@11.3.0)
       '@sanpo/core':
         specifier: workspace:*
         version: link:../core
@@ -269,8 +269,8 @@ importers:
         specifier: 6.3.0
         version: 6.3.0
       preact:
-        specifier: 11.2.0
-        version: 11.2.0
+        specifier: 11.3.0
+        version: 11.3.0
 
   tools/codemap:
     devDependencies:
@@ -329,8 +329,8 @@ importers:
 
 packages:
 
-  '@babel/runtime@7.29.14':
-    resolution: {integrity: sha512-Y5tqevQaUAZhhj82BpYMNC1ssvLQTVAfwKdm8iy8qwmhvC2/CpcAu8OC+QEtjM7pMk7knx83u1Qj8gzkicyelw==}
+  '@babel/runtime@7.29.20':
+    resolution: {integrity: sha512-Q7uQeXR2XfuvErVZpkPQR71QDIuQ7jNCDgERD8JWLWyREcNj3MGHnt8DMstJPlCnwx5SwNcDsg7ZB/5GqcW+LQ==}
     engines: {node: '>=6.9.0'}
 
   '@biomejs/biome@2.6.9':
@@ -1549,8 +1549,8 @@ packages:
     peerDependencies:
       three: '>= 0.168.0 < 0.187.0'
 
-  preact@11.2.0:
-    resolution: {integrity: sha512-/HfHI/7N84e6GrWBJ3J280z3mLaRJiDcSvj/A+y/4AbLnND/1UlGHe1sR6oYuTGwId0nP7dqDU9OnLxMPZ7xBg==}
+  preact@11.3.0:
+    resolution: {integrity: sha512-wVrk8JgYg6prRFvdGssPI+ZDFNKc5sAlihtovQ/9ZiLYgqctQMGCzlXuPUeYuAO7WwjTPLhvsrD+xMrHZqdKfg==}
     peerDependencies:
       preact-render-to-string: '>=6.7.0'
     peerDependenciesMeta:
@@ -1915,7 +1915,7 @@ packages:
 
 snapshots:
 
-  '@babel/runtime@7.29.14': {}
+  '@babel/runtime@7.29.20': {}
 
   '@biomejs/biome@2.6.9':
     optionalDependencies:
@@ -2242,14 +2242,14 @@ snapshots:
 
   '@preact/signals-core@1.14.5': {}
 
-  '@preact/signals@2.11.4(preact@11.2.0)':
+  '@preact/signals@2.11.4(preact@11.3.0)':
     dependencies:
       '@preact/signals-core': 1.14.5
-      preact: 11.2.0
+      preact: 11.3.0
 
   '@react-three/fiber@9.8.1(@types/react@19.3.0)(react@19.3.0)(three@0.186.1(patch_hash=3e25e87e55259857e2eb5a2357b403f1680519d1d06dab33824db131518ac55e))':
     dependencies:
-      '@babel/runtime': 7.29.14
+      '@babel/runtime': 7.29.20
       '@types/webxr': 0.5.24
       base64-js: 1.5.1
       buffer: 6.0.3
@@ -2845,7 +2845,7 @@ snapshots:
     dependencies:
       three: 0.186.1(patch_hash=3e25e87e55259857e2eb5a2357b403f1680519d1d06dab33824db131518ac55e)
 
-  preact@11.2.0: {}
+  preact@11.3.0: {}
 
   proj4@2.23.0:
     dependencies:
