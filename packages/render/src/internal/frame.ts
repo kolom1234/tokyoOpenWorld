@@ -154,7 +154,7 @@ export function createFrameSystems(ctx: RenderContext): { prep: GameSystem; draw
     id: 'render',
     phase: RENDER_PHASE,
     update(f) {
-      ctx.compileScope.frame(() => ctx.post.render(f.dtReal));
+      ctx.frameQueue.frame(() => ctx.compileScope.frame(() => ctx.post.render(f.dtReal)));
       // 캡처 중(고해상도 프레임)은 품질 관리자가 느린 프레임으로 보고 티어를 내리지 않게 건너뛴다.
       if (ctx.capture) finishCapture(ctx);
       else ctx.quality.onFrame(f.dtReal);

@@ -27,6 +27,7 @@ import { createWeatherSkyUniforms, type WeatherSkyUniforms } from './post/weathe
 import { createPropField, type PropField } from './props/pools.ts';
 import { createQualityManager, type QualityManager } from './quality.ts';
 import { type CompileScope, routeCompileToScenePass } from './renderer/compile-scope.ts';
+import type { FrameQueue } from './renderer/frame-queue.ts';
 import { createGpuTimer, type GpuTimer } from './renderer/gpu-timer.ts';
 import { initRenderer } from './renderer/init.ts';
 import { createRoofMaps, type RoofMaps } from './roofs/roof-maps.ts';
@@ -107,11 +108,12 @@ export interface RenderContext {
   readonly photo: PhotoRenderState;
   /** 고해상도 캡처 요청(프레임 시스템이 처리). */
   capture: CaptureRequest | null;
-  /** 지금 티어·렌더 스케일 그대로 후처리 그래프를 다시 만든다(포토 DOF 켜고 끄기). */
   /** 선컴파일 = 씬 패스 대상(ADR-0086). 프레임 렌더는 `compileScope.frame`으로 감싼다. */
   readonly compileScope: CompileScope;
   readonly quality: QualityManager;
   readonly gpuTimer: GpuTimer;
+  /** 프레임 안 제출·쓰기 모으기(ADR-0126). */
+  readonly frameQueue: FrameQueue;
   /** 프레임 카운터·마지막 HLOD 페이드 수·장면 버전(셀·HLOD 표시 변경마다 +1, 그림자 캐시 무효화)·이번 프레임 그림자 캐스케이드 수(stats). */
   readonly counters: { frames: number; fading: number; sceneVersion: number; shadowUpdates: number };
   /** 신호 램프 원천(M06-T02 — setSignalLamps). */
@@ -338,7 +340,7 @@ function cellBatchesOf(
 export async function createRenderContext(deps: RenderDeps): Promise<RenderContext> {
   const cfg = mergeConfig(DEFAULT_RENDER_CONFIG, deps.config ?? {});
   const log = deps.log.child('render');
-  const { renderer, backend, depth, software } = await initRenderer(deps.canvas, cfg, log);
+  const { renderer, backend, depth, software, frameQueue } = await initRenderer(deps.canvas, cfg, log);
   const graph = createSceneGraph();
   const library = createMaterialLibrary(cfg.basisPath);
   const envUniforms = createEnvUniforms();
@@ -389,6 +391,7 @@ export async function createRenderContext(deps: RenderDeps): Promise<RenderConte
     photo,
     capture: null,
     gpuTimer: createGpuTimer(renderer, cfg.gpuTiming),
+    frameQueue,
     counters: { frames: 0, fading: 0, sceneVersion: 0, shadowUpdates: 0 },
     ...wx,
     ...attachExtras(renderer, graph, backend === 'webgpu' && !software && cfg.nightLights),

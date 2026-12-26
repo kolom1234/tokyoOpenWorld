@@ -9,6 +9,9 @@ export interface PathRun {
   seconds: number;
   intervals: number[];
   work: number[];
+  /** GPU가 프레임을 끝낸 간격의 평균(ms, WebGL2 = 0)과 GPU 앞에 밀린 프레임 최대 — vsync를 끈 rAF 간격의 착시를 가린다(ADR-0126). */
+  gpuDoneMs: number;
+  maxInFlight: number;
   stats: StatSample[];
   gpu: { drawW: number[]; limitW: number[]; memMiB: number[] };
   gpuMemBaseMiB: number;
@@ -56,6 +59,8 @@ export function summarize(r: PathRun) {
     over25Pct: round((100 * r.intervals.filter((v) => v > 25).length) / Math.max(1, r.intervals.length), 1),
     frameP99: round(pct(r.intervals, 0.99)),
     frameMax: round(max(r.intervals)),
+    gpuDoneMs: round(r.gpuDoneMs),
+    maxInFlight: r.maxInFlight,
     mainP50: round(pct(r.work, 0.5)),
     mainP95: round(pct(r.work, 0.95)),
     mainMax: round(max(r.work)),
@@ -148,11 +153,11 @@ export function writeReport(
     '|---|---|---|---|',
     ...rows.map(([n, b, v, ok]) => `| ${n} | ${b} | ${v} | ${ok ? '✅' : '⚠️'} |`),
     '',
-    '| 경로 | 프레임 p50/p90/p95/p99/최대 ms(>25 ms %) | 메인 p50/p95/최대 ms | 드로우콜 | 삼각형 M | 렌더 스케일 최소 | GPU W 중앙/최대(상한) |',
-    '|---|---|---|---|---|---|---|',
+    '| 경로 | 프레임 p50/p90/p95/p99/최대 ms(>25 ms %) | GPU 완료 간격 평균 ms(밀린 프레임 최대) | 메인 p50/p95/최대 ms | 드로우콜 | 삼각형 M | 렌더 스케일 최소 | GPU W 중앙/최대(상한) |',
+    '|---|---|---|---|---|---|---|---|',
     ...s.map(
       (x) =>
-        `| ${x.id} | ${x.frameP50}/${x.frameP90}/${x.frameP95}/${x.frameP99}/${x.frameMax} (${x.over25Pct}%) | ${x.mainP50}/${x.mainP95}/${x.mainMax} | ${x.drawCallsP50} | ${x.trianglesP50M} | ${x.renderScaleMin} | ${x.gpuW.median}/${x.gpuW.max} (${x.gpuW.limit}) |`,
+        `| ${x.id} | ${x.frameP50}/${x.frameP90}/${x.frameP95}/${x.frameP99}/${x.frameMax} (${x.over25Pct}%) | ${x.gpuDoneMs} (${x.maxInFlight}) | ${x.mainP50}/${x.mainP95}/${x.mainMax} | ${x.drawCallsP50} | ${x.trianglesP50M} | ${x.renderScaleMin} | ${x.gpuW.median}/${x.gpuW.max} (${x.gpuW.limit}) |`,
     ),
     '',
     ...s

@@ -3,7 +3,7 @@
 <!-- 자동 생성 파일 — `pnpm codemap`(tools/codemap)으로만 갱신한다. 직접 편집 금지. see docs/16-context-protocol.md §5 -->
 
 > 형식: `경로 — 책임(파일 첫 줄 주석) | exports: 심볼…`. **grep으로만 사용**(전체 read 금지). 테스트 파일은 제외.
-> 파일 659개.
+> 파일 660개.
 
 ## apps/game
 - `apps/game/src/boot-flags.ts` — URL 플래그 보조 파서(boot.ts 400줄 제한으로 분리): 태양·군중·오디오. see docs/15-conventions.md §8 | exports: sunFlag, crowdFlag, audioFlagsOf
@@ -251,6 +251,7 @@
 - `packages/render/src/internal/renderer/backend-caps.ts` — 초기화 전 백엔드·깊이 기능 예측: WebGPU 어댑터 유무, WebGL2 EXT_clip_control(reversed-Z 필요조건). see docs/07-rendering.md §1, ADR-0006 | exports: BackendProbe, isSoftwareRenderer, probeWebgl2, probeBackend
 - `packages/render/src/internal/renderer/compile-scope.ts` — 선컴파일 대상 맞추기(ADR-0086): 후처리 경로에서 머티리얼은 씬 패스(렌더 타깃 + MRT, 속도 = TAAU의 지터 없는 투영)로만 그려진다. | exports: CompileScope, routeCompileToScenePass
 - `packages/render/src/internal/renderer/dynamic-resolution.ts` — 동적 해상도(07 §9, M03-T08): 프레임 시간 EMA로 렌더 스케일 ±0.05(0.5–1.0) — 목표 16.6 ms. | exports: DynResConfig, DYNRES_DEFAULTS, DynamicResolution, createDynamicResolution
+- `packages/render/src/internal/renderer/frame-queue.ts` — 프레임 큐(ADR-0126): three는 렌더 패스마다 따로 제출하고(≈ 31회/프레임) 유니폼·텍스처를 작은 queue.write*로 하나씩 올린다(≈ 270회). | exports: FrameQueueStats, FrameQueue, CHUNK_BYTES, QueueLike, DeviceLike, sourceBytes, createFrameQueue, attachFrameQueue
 - `packages/render/src/internal/renderer/gpu-timer.ts` — GPU 타이머(M03 성능 표): WebGPU timestamp-query(three `trackTimestamp`)로 렌더 패스 GPU 시간을 모아 프레임당 평균(ms). | exports: GpuTimerStats, GpuTimer, createGpuTimer
 - `packages/render/src/internal/renderer/init.ts` — WebGPURenderer 초기화(WebGL2 폴백) + 깊이 전략 결정(reversed-Z 우선, 불가 시 logarithmic — ADR-0006). see docs/07-rendering.md §1 | exports: InitializedRenderer, resolveDepthMode, initRenderer
 - `packages/render/src/internal/roofs/layer-write.ts` — 지붕 사진 배열 층 쓰기(M12-T11, ADR-0114 Amendment 3): 셀 밉을 배열 GPU 텍스처 층에 writeTexture로 — 한 층(0.7 MB)을 한 번에 쓰면 | exports: STEP_BYTES, MipLevel, StripWrite, LayerWrite, planLayerWrite, gpuTextureOf, sameLayout, writeStep

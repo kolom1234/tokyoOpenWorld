@@ -88,6 +88,9 @@ function writeInstance(
   p.n++;
 }
 
+/** 시야 판정에서 사람을 감싸는 공 반경(m). */
+const BODY_R_M = 1.4;
+
 interface FillCtx {
   assets: CrowdAssets;
   draw: InstancePools;
@@ -112,7 +115,10 @@ function fillPools(c: FillCtx, src: SharedInstanceBuffer, camera: PerspectiveCam
   const age = Math.min(Math.max((performance.timeOrigin + performance.now() - tick) / 1000, 0), MAX_AGE_S);
   const cam = camera.position;
   camera.getWorldDirection(fwd);
-  const halfDiag = Math.atan(Math.tan(((camera.fov * Math.PI) / 180) * 0.5) * Math.hypot(1, camera.aspect));
+  // 시야 원뿔(대각 반각) + 몸 반경 1.4 m: cos(반각 + atan(1.4 / d))를 덧셈 정리로 — 사람마다 삼각함수 3번을 뺀다.
+  const tanDiag = Math.tan(((camera.fov * Math.PI) / 180) * 0.5) * Math.hypot(1, camera.aspect);
+  const cosDiag = 1 / Math.sqrt(1 + tanDiag * tanDiag);
+  const sinBody = tanDiag * cosDiag * BODY_R_M;
   Object.assign(st, { instances: n, visible: 0, dropped: 0, casters: 0, lods: [0, 0, 0, 0] });
   const now = performance.now();
   const dt = Math.min(Math.max((now - c.lastMs) / 1000, 0), 0.1);
@@ -128,14 +134,15 @@ function fillPools(c: FillCtx, src: SharedInstanceBuffer, camera: PerspectiveCam
     const dx = x - cam.x;
     const dy = y + 0.9 - cam.y;
     const dz = z - cam.z;
-    const d = Math.hypot(dx, dy, dz);
+    const d2 = dx * dx + dy * dy + dz * dz;
+    const d = Math.sqrt(d2);
+    const dot = dx * fwd.x + dy * fwd.y + dz * fwd.z;
+    if (d > 2 && dot * Math.sqrt(d2 + BODY_R_M * BODY_R_M) < d * (cosDiag * d - sinBody)) continue;
     const v = data[k + 6] as number;
     const b = c.pick(v);
     const base = c.assets.bases[b] as CrowdBase;
     const lod = base.lods.findIndex((l) => d <= l.maxDistM);
     if (lod < 0) continue;
-    const cone = Math.cos(Math.min(halfDiag + Math.atan(1.4 / d), Math.PI));
-    if (d > 2 && (dx * fwd.x + dy * fwd.y + dz * fwd.z) / d < cone) continue;
     const pool = c.pools[b]?.[lod];
     if (!pool || pool.n >= (CROWD_POOL_CAPACITY[lod] ?? 0)) {
       st.dropped++;

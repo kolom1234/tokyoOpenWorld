@@ -20,6 +20,8 @@ import { type BootRun, type PathRun, writeReport } from './perf-report.ts';
 
 const SECONDS = Number(process.env.PERF_SECONDS ?? '40');
 const QUERY = `perf=1&quality=${process.env.PERF_QUALITY ?? 'high'}&dynres=0${process.env.PERF_GPU_TIMING === '1' ? '&gpuTiming=1' : ''}${process.env.PERF_QUERY ? `&${process.env.PERF_QUERY}` : ''}`;
+/** 1 = 실제 플레이처럼 vsync를 켠다(기본은 해제 — 프레임이 GPU 앞에 수백 개 쌓여 끊김·간격이 실제와 다를 수 있다, ADR-0126). */
+const VSYNC = process.env.PERF_VSYNC === '1';
 const runs: PathRun[] = [];
 let boot: BootRun | null = null;
 let photoHitch: Record<string, number> | null = null;
@@ -33,8 +35,7 @@ test.use({
       '--enable-webgpu-developer-features',
       '--ignore-gpu-blocklist',
       '--window-size=1280,760',
-      '--disable-gpu-vsync',
-      '--disable-frame-rate-limit',
+      ...(VSYNC ? [] : ['--disable-gpu-vsync', '--disable-frame-rate-limit']),
     ],
   },
 });
@@ -45,6 +46,7 @@ test.afterAll(() => {
     viewport: `${VW}×${VH}`,
     quality: process.env.PERF_QUALITY ?? 'high',
     dynres: 'off',
+    vsync: VSYNC ? 'on' : 'off',
     seconds: String(SECONDS),
   };
   const md = writeReport(env, runs, boot, photoHitch);

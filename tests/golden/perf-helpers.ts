@@ -3,17 +3,39 @@
 import { execFile } from 'node:child_process';
 import type { Page } from '@playwright/test';
 
-/** 페이지 로드 전에 심는다: rAF 콜백 시간(같은 프레임 시각 t끼리 합 = 그 프레임 메인 작업)·프레임 간격. */
+/**
+ * 페이지 로드 전에 심는다: rAF 콜백 시간(같은 프레임 시각 t끼리 합 = 그 프레임 메인 작업)·프레임 간격 + GPU가 프레임을 끝낸 시각.
+ * vsync를 끄면 프레임이 GPU 앞에 쌓인다(제출을 한 번으로 묶은 뒤 최대 ≈ 335개 = 5초, ADR-0126) — 쌓이는 동안 rAF 간격은 실제보다 짧다.
+ * 그래서 GPU 완료 간격 평균과 밀린 프레임 최대를 함께 적는다.
+ */
 export const FRAME_PROBE = `(() => {
-  const p = { on: false, last: 0, intervals: [], work: new Map() };
+  const p = { on: false, last: 0, intervals: [], work: new Map(), done: [], inFlight: 0, maxInFlight: 0, queue: null };
   window.__SANPO_PERF__ = p;
+  if (window.GPUAdapter) {
+    const request = GPUAdapter.prototype.requestDevice;
+    GPUAdapter.prototype.requestDevice = async function (...a) {
+      const d = await request.apply(this, a);
+      p.queue ??= d.queue;
+      return d;
+    };
+  }
+  const finished = () => { p.inFlight--; if (p.on) p.done.push(performance.now()); };
   const raf = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = (cb) => raf((t) => {
     const s = performance.now();
     cb(t);
     if (p.on) p.work.set(t, (p.work.get(t) ?? 0) + performance.now() - s);
   });
-  const tick = (t) => { if (p.on && p.last) p.intervals.push(t - p.last); p.last = t; raf(tick); };
+  const tick = (t) => {
+    if (p.on && p.last) p.intervals.push(t - p.last);
+    p.last = t;
+    if (p.queue) {
+      p.inFlight++;
+      if (p.on) p.maxInFlight = Math.max(p.maxInFlight, p.inFlight);
+      p.queue.onSubmittedWorkDone().then(finished, finished);
+    }
+    raf(tick);
+  };
   raf(tick);
 })();`;
 
@@ -76,26 +98,33 @@ export async function sampleStats(page: Page): Promise<StatSample> {
   });
 }
 
+interface FrameProbe {
+  on: boolean;
+  last: number;
+  intervals: number[];
+  work: Map<number, number>;
+  done: number[];
+  maxInFlight: number;
+}
+
 export const startFrames = (page: Page) =>
   page.evaluate(() => {
-    const p = (
-      globalThis as unknown as {
-        __SANPO_PERF__: { on: boolean; last: number; intervals: number[]; work: Map<number, number> };
-      }
-    ).__SANPO_PERF__;
+    const p = (globalThis as unknown as { __SANPO_PERF__: FrameProbe }).__SANPO_PERF__;
     p.intervals = [];
     p.work = new Map();
+    p.done = [];
+    p.maxInFlight = 0;
     p.last = 0;
     p.on = true;
   });
 
 export const stopFrames = (page: Page) =>
   page.evaluate(() => {
-    const p = (
-      globalThis as unknown as { __SANPO_PERF__: { on: boolean; intervals: number[]; work: Map<number, number> } }
-    ).__SANPO_PERF__;
+    const p = (globalThis as unknown as { __SANPO_PERF__: FrameProbe }).__SANPO_PERF__;
     p.on = false;
-    return { intervals: p.intervals, work: [...p.work.values()] };
+    const n = p.done.length;
+    const gpuDoneMs = n > 1 ? ((p.done[n - 1] as number) - (p.done[0] as number)) / (n - 1) : 0;
+    return { intervals: p.intervals, work: [...p.work.values()], gpuDoneMs, maxInFlight: p.maxInFlight };
   });
 
 /** nvidia-smi 1 s 표본: 전력(W)·전력 상한·GPU 메모리(MiB, 장치 전체). */
