@@ -168,8 +168,8 @@ importers:
   packages/render:
     dependencies:
       '@pmndrs/detect-gpu':
-        specifier: 6.0.33
-        version: 6.0.33
+        specifier: 6.0.34
+        version: 6.0.34
       '@sanpo/core':
         specifier: workspace:*
         version: link:../core
@@ -329,8 +329,8 @@ importers:
 
 packages:
 
-  '@babel/runtime@7.29.14':
-    resolution: {integrity: sha512-Y5tqevQaUAZhhj82BpYMNC1ssvLQTVAfwKdm8iy8qwmhvC2/CpcAu8OC+QEtjM7pMk7knx83u1Qj8gzkicyelw==}
+  '@babel/runtime@7.29.17':
+    resolution: {integrity: sha512-CvlZdpED5dsu21yK0DfpXksJWt1zeW09lY49hp7P9cA5Qedx/QkwEs1PfluSJjijH9i94oT9LmtgGWlPY8ISzw==}
     engines: {node: '>=6.9.0'}
 
   '@biomejs/biome@2.6.9':
@@ -822,8 +822,8 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  '@pmndrs/detect-gpu@6.0.33':
-    resolution: {integrity: sha512-MOpnFsSTEM5hE8V9v5YNLcUIINRe317iPLAkjXsmDop781ziTkeO6xEY95LWEKry65FLZSRl2njH9H6usfL09A==}
+  '@pmndrs/detect-gpu@6.0.34':
+    resolution: {integrity: sha512-8Qp6AB1+0XCiuUpva1z626WDmYxDX3tbTJjsJDLOPXvgAWE3MqOhX/Vp1HUGeOxFKBSUxu2j4UZMEZHoZ9pWwQ==}
 
   '@poppinss/colors@4.1.6':
     resolution: {integrity: sha512-H9xkIdFswbS8n1d6vmRd8+c10t2Qe+rZITbbDHHkQixH5+2x1FDGmi/0K+WgWiqQFKPSlIYB7jlH6Kpfn6Fleg==}
@@ -1915,7 +1915,7 @@ packages:
 
 snapshots:
 
-  '@babel/runtime@7.29.14': {}
+  '@babel/runtime@7.29.17': {}
 
   '@biomejs/biome@2.6.9':
     optionalDependencies:
@@ -2226,7 +2226,7 @@ snapshots:
     dependencies:
       playwright: 1.65.1
 
-  '@pmndrs/detect-gpu@6.0.33': {}
+  '@pmndrs/detect-gpu@6.0.34': {}
 
   '@poppinss/colors@4.1.6':
     dependencies:
@@ -2249,7 +2249,7 @@ snapshots:
 
   '@react-three/fiber@9.8.1(@types/react@19.3.0)(react@19.3.0)(three@0.186.1(patch_hash=3e25e87e55259857e2eb5a2357b403f1680519d1d06dab33824db131518ac55e))':
     dependencies:
-      '@babel/runtime': 7.29.14
+      '@babel/runtime': 7.29.17
       '@types/webxr': 0.5.24
       base64-js: 1.5.1
       buffer: 6.0.3
