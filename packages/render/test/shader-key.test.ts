@@ -1,7 +1,7 @@
-// 셰이더 키가 흔들리지 않는지(ADR-0126) — 키가 바뀌면 렌더 객체를 전부 다시 만들어 수 초 멈춘다.
+// 셰이더 키가 흔들리지 않는지(ADR-0126·0127) — 키가 바뀌면 렌더 객체를 전부 다시 만들어 수 초 멈춘다.
 import { attributeArray, float } from 'three/tsl';
 import { describe, expect, it } from 'vitest';
-import { PoolLightsNode } from '../src/internal/lighting/clustered.ts';
+import { CLUSTER_GRID, PoolLightsNode } from '../src/internal/lighting/clustered.ts';
 import { createNightLights } from '../src/internal/lighting/night-lights.ts';
 
 describe('shader key stability', () => {
@@ -23,6 +23,19 @@ describe('shader key stability', () => {
     const node = new PoolLightsNode(4, []);
     const key = node.getCacheKey(true);
     (node as unknown as { _clearedFor: object | null })._clearedFor = float(1);
+    expect(node.getCacheKey(true)).toBe(key);
+  });
+
+  it('builds the light grid once — a window resize must not rebuild every material', () => {
+    const node = new PoolLightsNode(4, []);
+    const self = node as unknown as { _compute: object | null; _gridDimensions: { value: { x: number; y: number } } };
+    node.updateProgram();
+    const compute = self._compute;
+    const key = node.getCacheKey(true);
+    expect(compute).not.toBeNull();
+    expect(self._gridDimensions.value).toMatchObject(CLUSTER_GRID);
+    node.updateProgram(); // 창 크기가 바뀐 다음 프레임 — 그리기 버퍼 크기를 보지 않는다
+    expect(self._compute).toBe(compute);
     expect(node.getCacheKey(true)).toBe(key);
   });
 

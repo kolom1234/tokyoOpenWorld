@@ -191,7 +191,7 @@ function frameSystem(d: AudioWiringDeps, audio: AudioService): GameSystem {
   };
 }
 
-/** 오디오 시작(월드 표시 뒤). `?audio=0`이면 undefined. */
+/** 오디오 시작(스트리밍 직후 — 로딩 화면 동안). `?audio=0`이면 undefined. */
 export function startAudio(d: AudioWiringDeps): AudioService | undefined {
   if (d.flags.off) return undefined;
   const initialMix = { ...d.flags.mix, ...(d.flags.vol !== undefined ? { master: d.flags.vol } : {}) };
@@ -205,6 +205,7 @@ export function startAudio(d: AudioWiringDeps): AudioService | undefined {
   });
   d.streaming.onEvicted((key) => audio.removeCell(key));
   bindControls(d.doc, audio, d.flags.devKeys === true);
+  audio.prepare(); // 로딩 화면 동안 — 첫 입력에서는 resume()만(ADR-0127)
   const wiring = frameSystem(d, audio);
   d.scheduler.add({ systems: () => [wiring] });
   d.scheduler.add(audio);

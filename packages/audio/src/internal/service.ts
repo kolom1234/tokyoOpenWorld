@@ -1,4 +1,4 @@
-// createAudio(11 §5): 사용자 제스처 전에는 AudioContext를 만들지 않는다(재생 시도 금지 — 모듈 카드 불변식). unlock() 뒤 engine.ts가 소리를 낸다.
+// createAudio(11 §5): 사용자 제스처 전에는 소리를 내지 않는다(모듈 카드 불변식). prepare()는 무음 AudioContext와 그래프만 만들고, unlock()이 켠 뒤 engine.ts가 소리를 낸다.
 // AudioContext가 없는 환경(일부 헤드리스·테스트)은 'unavailable' — 모든 호출이 무음 no-op(e2e가 소리 없이도 통과).
 import type { CameraState, CellKey, GameSystem, Logger, Vec3d } from '@sanpo/core';
 import type { AudioZones } from '@sanpo/tile-format';
@@ -59,7 +59,6 @@ class Audio implements AudioService {
   private st: AudioStats['state'];
   private engine: Engine | null = null;
   private ctx: AudioContext | null = null;
-  private unlocking: Promise<void> | null = null;
 
   constructor(deps: AudioDeps) {
     this.deps = deps;
@@ -89,31 +88,46 @@ class Audio implements AudioService {
     return [this.system];
   }
 
-  unlock(): Promise<void> {
+  prepare(): void {
     const make = this.make;
-    if (this.st !== 'locked' || !make) return Promise.resolve();
-    this.unlocking ??= (async () => {
-      try {
-        const ctx = make();
-        this.ctx = ctx;
-        const fetchFn = this.deps.fetchFn ?? ((u: string) => fetch(u));
-        this.engine = createEngine({
-          ctx,
-          mix: this.mixState,
-          zones: this.zones,
-          fetchFn,
-          log: this.log,
-          ...(this.deps.manifestUrl ? { manifestUrl: this.deps.manifestUrl } : {}),
-        });
-        await ctx.resume();
-        this.st = 'running';
-        this.log.info(`unlocked (${ctx.sampleRate} Hz)`);
-      } catch (e) {
-        this.st = 'unavailable';
-        this.log.warn('audio unavailable', e);
-      }
-    })();
-    return this.unlocking;
+    if (this.st !== 'locked' || this.ctx || !make) return;
+    try {
+      const ctx = make();
+      this.ctx = ctx;
+      // 자동 재생을 허락하는 브라우저는 여기서 바로 돌지만 무음이다(engine은 unlock() 뒤에만 갱신). suspend()로 멈추지 않는다 —
+      // 장치를 닫았다 다시 여느라 첫 소리가 ≈ 0.5 s 늦는다(ADR-0127).
+      const fetchFn = this.deps.fetchFn ?? ((u: string) => fetch(u));
+      this.engine = createEngine({
+        ctx,
+        mix: this.mixState,
+        zones: this.zones,
+        fetchFn,
+        log: this.log,
+        ...(this.deps.manifestUrl ? { manifestUrl: this.deps.manifestUrl } : {}),
+      });
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  /** 제스처마다 부른다 — 소리를 허락하지 않는 입력(Esc 등)이면 resume()이 끝나지 않으므로 다음 입력에서 다시 청한다. */
+  async unlock(): Promise<void> {
+    this.prepare();
+    const ctx = this.ctx;
+    if (this.st !== 'locked' || !ctx) return;
+    try {
+      await ctx.resume();
+      if (this.ctx !== ctx || this.st !== 'locked') return;
+      this.st = 'running';
+      this.log.info(`unlocked (${ctx.sampleRate} Hz)`);
+    } catch (e) {
+      if (this.ctx === ctx) this.fail(e);
+    }
+  }
+
+  private fail(e: unknown): void {
+    this.st = 'unavailable';
+    this.log.warn('audio unavailable', e);
   }
 
   setListener(camera: CameraState, groundY?: number): void {
@@ -180,7 +194,6 @@ class Audio implements AudioService {
     this.engine = null;
     void this.ctx?.close().catch(() => {});
     this.ctx = null;
-    this.unlocking = null;
     if (this.st === 'running') this.st = 'locked';
   }
 }

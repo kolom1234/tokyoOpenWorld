@@ -27,7 +27,7 @@ Layer: L5 | Depends: 모든 @sanpo 패키지 | Used by: apps/worker(정적 에�
 | public/_headers | 정적 에셋 COOP/COEP/CORP/CSP·Referrer-Policy·Permissions-Policy·캐시 헤더(docs/13 §3) — Worker를 거치지 않는 응답용. HSTS는 넣지 않음(Cloudflare 존, ADR-0102). `/basis/ktx2-worker.js`만 별도 CSP('unsafe-eval', ADR-0032) |
 | vite.config.ts `sanpo-gpu-benchmarks` | detect-gpu 벤치마크 JSON → `/detect-gpu/*`(dev 서빙·build 복사) |
 | public/basis/ktx2-worker.js | KTX2 트랜스코더 부트스트랩 워커(첫 메시지 본문을 전역 eval — render `materials/ktx2-csp.ts`와 짝) |
-| src/main.ts | 엔트리: 상태 화면(숨김) + UI 셸(`#ui`, shell/bridge) → 워커 스크립트 선로딩(`worker-prefetch.ts`) → boot(view, flags, shell), `?probe=decode|physics`면 부트 대신 프로브, `?ui-sandbox=1`이면 UI만 — 이 둘과 `?report=force`는 `__SANPO_DEBUG_TOOLS__`(production 배포 빌드 false — 청크째 제외, ADR-0103) |
+| src/main.ts | 엔트리: 상태 화면(숨김) + UI 셸(`#ui`, shell/bridge) → 2D 캔버스 미리 열기(`canvas-warm.ts` — 로딩 중 첫 캔버스가 셰이더 컴파일을 기다리며 ≈ 2 s 멈춤, ADR-0127) → 워커 스크립트 선로딩(`worker-prefetch.ts`) → boot(view, flags, shell), `?probe=decode|physics`면 부트 대신 프로브, `?ui-sandbox=1`이면 UI만 — 이 둘과 `?report=force`는 `__SANPO_DEBUG_TOOLS__`(production 배포 빌드 false — 청크째 제외, ADR-0103) |
 | src/captions.ts | 효과음 자막(M11-T04 ADR-0099): AudioService Proxy — 역·문·차내 차임·개찰구·거부·자전거 벨 재생 때 shell/hud-state `pushCaption`(30 m 안, 2 s 반복 없음). world-audio `startAudio`가 감싼다 |
 | src/error-report.ts | 오류 보고(M11-T03 ADR-0098): window error·unhandledrejection → 세션 1 % 추첨(`?report=force` 100 % — production 빌드 제외)·세션 3건·중복 1번(`dedupeKey` — 종류 + 숫자만 다른 메시지 같음, F03) → `POST /api/log`(메시지·첫 프레임 경로·빌드·`__SANPO_VERSION__`·백엔드·품질 티어·브라우저 계열/주 버전·언어·화면). main.ts가 설치 |
 | src/caps.ts | 기능 감지 `detectCaps(env?)` → `Caps`(webgpu `available/no-adapter/unsupported`, crossOriginIsolated, `IsolationMode`, decodeWorkers) |

@@ -6,6 +6,7 @@
 import '@fontsource-variable/noto-sans-jp/wght.css';
 import '@fontsource-variable/noto-sans-kr/wght.css';
 import { boot, parseFlags } from './boot.ts';
+import { warmCanvas2d } from './canvas-warm.ts';
 import { createReporter, DEFAULT_REPORT_RATE, installErrorReporting } from './error-report.ts';
 import { createShell } from './shell/bridge.ts';
 import { loadingView } from './shell/loading.ts';
@@ -59,6 +60,7 @@ if (__SANPO_DEBUG_TOOLS__ && q.get('ui-sandbox') === '1') {
       view.showError(`physics probe: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
     });
 } else {
+  warmCanvas2d(); // 셰이더 컴파일이 시작되기 전에(ADR-0127)
   root.classList.add('behind-ui');
   const shell = createShell(document, uiRoot(), {
     menus: menusEnabled(flags, q),
