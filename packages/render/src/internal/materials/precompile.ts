@@ -1,4 +1,4 @@
-// 셰이더 선컴파일(06 §6): 고정 머티리얼 ID별 기본·HLOD 변형을 작은 더미 메시로 씬에 잠깐 붙여 `compileAsync` → 스트리밍 중 첫 사용 끊김 제거.
+// 셰이더 선컴파일(06 §6): 고정 머티리얼 ID별 기본·HLOD 변형을 작은 더미 메시로 장면 밖에서 `compileAsync`(조명·환경은 장면 것) → 스트리밍 중 첫 사용 끊김 제거.
 // 더미 정점 속성은 실제 셀과 같은 이름·형식이어야 같은 파이프라인이 캐시된다(dummyGeometry).
 import type { Logger } from '@sanpo/core';
 import {
@@ -197,12 +197,9 @@ export async function precompileMaterials(
       (holder.children.at(-1) as Mesh).receiveShadow = false;
     }
     meshes += holder.children.length;
-    scene.add(holder);
-    try {
-      await renderer.compileAsync(holder, camera, scene);
-    } finally {
-      holder.removeFromParent();
-    }
+    // 장면 밖에서(ADR-0129): 붙여 두면 기다리는 사이 일반 프레임이 더미를 그리며 같은 셰이더를 동기로 한 번 더 만든다.
+    holder.updateMatrixWorld(true);
+    await renderer.compileAsync(holder, camera, scene);
     onProgress?.(i + 1, total);
     await yieldFrame();
   }

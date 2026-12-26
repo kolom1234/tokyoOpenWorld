@@ -1,5 +1,5 @@
 diff --git a/build/three.webgpu.js b/build/three.webgpu.js
-index 48b30e6..278b570 100644
+index 48b30e6..29b4105 100644
 --- a/build/three.webgpu.js
 +++ b/build/three.webgpu.js
 @@ -14283,6 +14283,14 @@ class UniformArrayNode extends BufferNode {
@@ -147,7 +147,31 @@ index 48b30e6..278b570 100644
  
  			if ( object._colorsTexture !== null ) {
  
-@@ -40407,6 +40454,11 @@ const getViewPosition = /*@__PURE__*/ Fn( ( [ screenPosition, depth, projectionM
+@@ -33361,7 +33408,9 @@ class Pipelines extends DataMap {
+ 	 */
+ 	updateForRender( renderObject ) {
+ 
+-		this.getForRender( renderObject );
++		// sanpo patch (ADR-0129): with a list in `shadowPromises`, shadow pass pipelines are created asynchronously (the promise goes to the list)
++		// and the object is skipped until its pipeline is ready. The app draws the shadow maps again afterwards.
++		this.getForRender( renderObject, renderObject.material.isShadowPassMaterial === true ? ( this.shadowPromises || null ) : null );
+ 
+ 	}
+ 
+@@ -34974,7 +35023,11 @@ class RenderContexts {
+ 
+ 		//
+ 
+-		const renderStateKey = attachmentState + '-' + mrtState + '-' + callDepth;
++		// sanpo patch (ADR-0129): the pass that fills an MRT never runs inside itself, so its context does not depend on the call depth.
++		// compileAsync() always asked for depth 0 while the pass is drawn from inside the post-processing nodes (depth 3) — every compiled
++		// object was built again when first drawn. Single-output targets drawn while an MRT is set keep the depth (they can nest).
++		const ownsMRT = mrt !== null && renderTarget !== null && renderTarget.textures.length > 1;
++		const renderStateKey = attachmentState + '-' + mrtState + ( ownsMRT ? '' : '-' + callDepth );
+ 
+ 		let renderState = this._renderContexts[ renderStateKey ];
+ 
+@@ -40407,6 +40460,11 @@ const getViewPosition = /*@__PURE__*/ Fn( ( [ screenPosition, depth, projectionM
  		screenPosition = vec2( screenPosition.x, screenPosition.y.oneMinus() ).mul( 2.0 ).sub( 1.0 );
  		clipSpacePosition = vec4( vec3( screenPosition, depth ), 1.0 );
  
@@ -159,7 +183,7 @@ index 48b30e6..278b570 100644
  	} else {
  
  		clipSpacePosition = vec4( vec3( screenPosition.x, screenPosition.y.oneMinus(), depth ).mul( 2.0 ).sub( 1.0 ), 1.0 );
-@@ -40755,7 +40807,7 @@ const attributeArray = ( count, type = 'float' ) => {
+@@ -40755,7 +40813,7 @@ const attributeArray = ( count, type = 'float' ) => {
  	}
  
  	const buffer = new StorageBufferAttribute( count, itemSize, typedArray );
@@ -168,7 +192,7 @@ index 48b30e6..278b570 100644
  
  	return node;
  
-@@ -45993,6 +46045,14 @@ class LightsNode extends Node {
+@@ -45993,6 +46051,14 @@ class LightsNode extends Node {
  
  	}
  
@@ -183,7 +207,7 @@ index 48b30e6..278b570 100644
  	/**
  	 * Constructs a new lights node.
  	 */
-@@ -62718,6 +62778,9 @@ class Renderer {
+@@ -62718,6 +62784,9 @@ class Renderer {
  
  		const total = compilationPromises.length;
  		let loaded = 0;
@@ -193,7 +217,7 @@ index 48b30e6..278b570 100644
  
  		for ( const item of compilationPromises ) {
  
-@@ -62735,14 +62798,8 @@ class Renderer {
+@@ -62735,14 +62804,8 @@ class Renderer {
  			this._bindings.updateForRender( renderObject );
  			this._isPreCompiling = false;
  
@@ -210,7 +234,7 @@ index 48b30e6..278b570 100644
  
  			this._isPreCompiling = true;
  			this._nodes.updateAfter( renderObject );
-@@ -62761,6 +62818,8 @@ class Renderer {
+@@ -62761,6 +62824,8 @@ class Renderer {
  
  		}
  
@@ -219,7 +243,7 @@ index 48b30e6..278b570 100644
  	}
  
  	/**
-@@ -65406,7 +65465,9 @@ class Renderer {
+@@ -65406,7 +65471,9 @@ class Renderer {
  
  			}
  
@@ -230,7 +254,7 @@ index 48b30e6..278b570 100644
  			overrideMaterial.alphaMap = material.alphaMap;
  			overrideMaterial.displacementMap = material.displacementMap;
  			overrideMaterial.displacementScale = material.displacementScale;
-@@ -66011,6 +66072,28 @@ class NodeUniformBuffer extends UniformBuffer {
+@@ -66011,6 +66078,28 @@ class NodeUniformBuffer extends UniformBuffer {
  
  	}
  
@@ -259,7 +283,7 @@ index 48b30e6..278b570 100644
  }
  
  /**
-@@ -84141,6 +84224,33 @@ const typeArraysToVertexFormatPrefixForItemSize1 = new Map( [
+@@ -84141,6 +84230,33 @@ const typeArraysToVertexFormatPrefixForItemSize1 = new Map( [
  	[ Float32Array, 'float32' ]
  ] );
  
@@ -293,7 +317,7 @@ index 48b30e6..278b570 100644
  /**
   * A WebGPU backend utility module for managing shader attributes.
   *
-@@ -84332,12 +84442,7 @@ class WebGPUAttributeUtils {
+@@ -84332,12 +84448,7 @@ class WebGPUAttributeUtils {
  
  			// Not using update ranges
  
@@ -307,7 +331,7 @@ index 48b30e6..278b570 100644
  
  		} else {
  
-@@ -84365,13 +84470,7 @@ class WebGPUAttributeUtils {
+@@ -84365,13 +84476,7 @@ class WebGPUAttributeUtils {
  
  				const bufferOffset = dataOffset * ( isTyped ? array.BYTES_PER_ELEMENT : 1 ); // bufferOffset is always in bytes
  
@@ -322,7 +346,7 @@ index 48b30e6..278b570 100644
  
  			}
  
-@@ -84873,6 +84972,23 @@ class WebGPUBindingUtils {
+@@ -84873,6 +84978,23 @@ class WebGPUBindingUtils {
  				0
  			);
  
@@ -346,7 +370,7 @@ index 48b30e6..278b570 100644
  		} else {
  
  			const isTyped = isTypedArray( array );
-@@ -89100,6 +89216,21 @@ class WebGPUBackend extends Backend {
+@@ -89100,6 +89222,21 @@ class WebGPUBackend extends Backend {
  
  			}
  
@@ -369,7 +393,7 @@ index 48b30e6..278b570 100644
  
  			const { vertexCount: indexCount, instanceCount, firstVertex: firstIndex } = drawParams;
 diff --git a/build/three.webgpu.nodes.js b/build/three.webgpu.nodes.js
-index e96c4ae..1c629df 100644
+index e96c4ae..5626420 100644
 --- a/build/three.webgpu.nodes.js
 +++ b/build/three.webgpu.nodes.js
 @@ -14283,6 +14283,14 @@ class UniformArrayNode extends BufferNode {
@@ -517,7 +541,31 @@ index e96c4ae..1c629df 100644
  
  			if ( object._colorsTexture !== null ) {
  
-@@ -40407,6 +40454,11 @@ const getViewPosition = /*@__PURE__*/ Fn( ( [ screenPosition, depth, projectionM
+@@ -33361,7 +33408,9 @@ class Pipelines extends DataMap {
+ 	 */
+ 	updateForRender( renderObject ) {
+ 
+-		this.getForRender( renderObject );
++		// sanpo patch (ADR-0129): with a list in `shadowPromises`, shadow pass pipelines are created asynchronously (the promise goes to the list)
++		// and the object is skipped until its pipeline is ready. The app draws the shadow maps again afterwards.
++		this.getForRender( renderObject, renderObject.material.isShadowPassMaterial === true ? ( this.shadowPromises || null ) : null );
+ 
+ 	}
+ 
+@@ -34974,7 +35023,11 @@ class RenderContexts {
+ 
+ 		//
+ 
+-		const renderStateKey = attachmentState + '-' + mrtState + '-' + callDepth;
++		// sanpo patch (ADR-0129): the pass that fills an MRT never runs inside itself, so its context does not depend on the call depth.
++		// compileAsync() always asked for depth 0 while the pass is drawn from inside the post-processing nodes (depth 3) — every compiled
++		// object was built again when first drawn. Single-output targets drawn while an MRT is set keep the depth (they can nest).
++		const ownsMRT = mrt !== null && renderTarget !== null && renderTarget.textures.length > 1;
++		const renderStateKey = attachmentState + '-' + mrtState + ( ownsMRT ? '' : '-' + callDepth );
+ 
+ 		let renderState = this._renderContexts[ renderStateKey ];
+ 
+@@ -40407,6 +40460,11 @@ const getViewPosition = /*@__PURE__*/ Fn( ( [ screenPosition, depth, projectionM
  		screenPosition = vec2( screenPosition.x, screenPosition.y.oneMinus() ).mul( 2.0 ).sub( 1.0 );
  		clipSpacePosition = vec4( vec3( screenPosition, depth ), 1.0 );
  
@@ -529,7 +577,7 @@ index e96c4ae..1c629df 100644
  	} else {
  
  		clipSpacePosition = vec4( vec3( screenPosition.x, screenPosition.y.oneMinus(), depth ).mul( 2.0 ).sub( 1.0 ), 1.0 );
-@@ -40755,7 +40807,7 @@ const attributeArray = ( count, type = 'float' ) => {
+@@ -40755,7 +40813,7 @@ const attributeArray = ( count, type = 'float' ) => {
  	}
  
  	const buffer = new StorageBufferAttribute( count, itemSize, typedArray );
@@ -538,7 +586,7 @@ index e96c4ae..1c629df 100644
  
  	return node;
  
-@@ -45993,6 +46045,14 @@ class LightsNode extends Node {
+@@ -45993,6 +46051,14 @@ class LightsNode extends Node {
  
  	}
  
@@ -553,7 +601,7 @@ index e96c4ae..1c629df 100644
  	/**
  	 * Constructs a new lights node.
  	 */
-@@ -62718,6 +62778,9 @@ class Renderer {
+@@ -62718,6 +62784,9 @@ class Renderer {
  
  		const total = compilationPromises.length;
  		let loaded = 0;
@@ -563,7 +611,7 @@ index e96c4ae..1c629df 100644
  
  		for ( const item of compilationPromises ) {
  
-@@ -62735,14 +62798,8 @@ class Renderer {
+@@ -62735,14 +62804,8 @@ class Renderer {
  			this._bindings.updateForRender( renderObject );
  			this._isPreCompiling = false;
  
@@ -580,7 +628,7 @@ index e96c4ae..1c629df 100644
  
  			this._isPreCompiling = true;
  			this._nodes.updateAfter( renderObject );
-@@ -62761,6 +62818,8 @@ class Renderer {
+@@ -62761,6 +62824,8 @@ class Renderer {
  
  		}
  
@@ -589,7 +637,7 @@ index e96c4ae..1c629df 100644
  	}
  
  	/**
-@@ -65406,7 +65465,9 @@ class Renderer {
+@@ -65406,7 +65471,9 @@ class Renderer {
  
  			}
  
@@ -600,7 +648,7 @@ index e96c4ae..1c629df 100644
  			overrideMaterial.alphaMap = material.alphaMap;
  			overrideMaterial.displacementMap = material.displacementMap;
  			overrideMaterial.displacementScale = material.displacementScale;
-@@ -66011,6 +66072,28 @@ class NodeUniformBuffer extends UniformBuffer {
+@@ -66011,6 +66078,28 @@ class NodeUniformBuffer extends UniformBuffer {
  
  	}
  
@@ -629,7 +677,7 @@ index e96c4ae..1c629df 100644
  }
  
  /**
-@@ -84141,6 +84224,33 @@ const typeArraysToVertexFormatPrefixForItemSize1 = new Map( [
+@@ -84141,6 +84230,33 @@ const typeArraysToVertexFormatPrefixForItemSize1 = new Map( [
  	[ Float32Array, 'float32' ]
  ] );
  
@@ -663,7 +711,7 @@ index e96c4ae..1c629df 100644
  /**
   * A WebGPU backend utility module for managing shader attributes.
   *
-@@ -84332,12 +84442,7 @@ class WebGPUAttributeUtils {
+@@ -84332,12 +84448,7 @@ class WebGPUAttributeUtils {
  
  			// Not using update ranges
  
@@ -677,7 +725,7 @@ index e96c4ae..1c629df 100644
  
  		} else {
  
-@@ -84365,13 +84470,7 @@ class WebGPUAttributeUtils {
+@@ -84365,13 +84476,7 @@ class WebGPUAttributeUtils {
  
  				const bufferOffset = dataOffset * ( isTyped ? array.BYTES_PER_ELEMENT : 1 ); // bufferOffset is always in bytes
  
@@ -692,7 +740,7 @@ index e96c4ae..1c629df 100644
  
  			}
  
-@@ -84873,6 +84972,23 @@ class WebGPUBindingUtils {
+@@ -84873,6 +84978,23 @@ class WebGPUBindingUtils {
  				0
  			);
  
@@ -716,7 +764,7 @@ index e96c4ae..1c629df 100644
  		} else {
  
  			const isTyped = isTypedArray( array );
-@@ -89100,6 +89216,21 @@ class WebGPUBackend extends Backend {
+@@ -89100,6 +89222,21 @@ class WebGPUBackend extends Backend {
  
  			}
  
@@ -947,6 +995,38 @@ index 09c471b..fa41333 100644
  	} else {
  
  		clipSpacePosition = vec4( vec3( screenPosition.x, screenPosition.y.oneMinus(), depth ).mul( 2.0 ).sub( 1.0 ), 1.0 );
+diff --git a/src/renderers/common/Pipelines.js b/src/renderers/common/Pipelines.js
+index 9b48b04..609e716 100644
+--- a/src/renderers/common/Pipelines.js
++++ b/src/renderers/common/Pipelines.js
+@@ -331,7 +331,9 @@ class Pipelines extends DataMap {
+ 	 */
+ 	updateForRender( renderObject ) {
+ 
+-		this.getForRender( renderObject );
++		// sanpo patch (ADR-0129): with a list in `shadowPromises`, shadow pass pipelines are created asynchronously (the promise goes to the list)
++		// and the object is skipped until its pipeline is ready. The app draws the shadow maps again afterwards.
++		this.getForRender( renderObject, renderObject.material.isShadowPassMaterial === true ? ( this.shadowPromises || null ) : null );
+ 
+ 	}
+ 
+diff --git a/src/renderers/common/RenderContexts.js b/src/renderers/common/RenderContexts.js
+index 64ecdee..042c8d9 100644
+--- a/src/renderers/common/RenderContexts.js
++++ b/src/renderers/common/RenderContexts.js
+@@ -64,7 +64,11 @@ class RenderContexts {
+ 
+ 		//
+ 
+-		const renderStateKey = attachmentState + '-' + mrtState + '-' + callDepth;
++		// sanpo patch (ADR-0129): the pass that fills an MRT never runs inside itself, so its context does not depend on the call depth.
++		// compileAsync() always asked for depth 0 while the pass is drawn from inside the post-processing nodes (depth 3) — every compiled
++		// object was built again when first drawn. Single-output targets drawn while an MRT is set keep the depth (they can nest).
++		const ownsMRT = mrt !== null && renderTarget !== null && renderTarget.textures.length > 1;
++		const renderStateKey = attachmentState + '-' + mrtState + ( ownsMRT ? '' : '-' + callDepth );
+ 
+ 		let renderState = this._renderContexts[ renderStateKey ];
+ 
 diff --git a/src/renderers/common/RenderObject.js b/src/renderers/common/RenderObject.js
 index 8c1091d..20bf586 100644
 --- a/src/renderers/common/RenderObject.js

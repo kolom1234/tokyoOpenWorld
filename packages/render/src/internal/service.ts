@@ -11,6 +11,7 @@ import { loadLandcover } from './materials/landcover.ts';
 import { compileDetached, precompileBase, precompileMaterials, yieldFrame } from './materials/precompile.ts';
 import { setColorVision } from './post/color-vision.ts';
 import { dofBokehU, dofFocusU, dofRangeU, exposureBiasU } from './post/photo.ts';
+import type { AsyncShadows } from './renderer/async-shadows.ts';
 import { loadAvatarModel } from './scene/avatar-model.ts';
 import { loadSignageInto } from './signs/load.ts';
 import { createTrainMaterial } from './trains/material.ts';
@@ -208,24 +209,34 @@ async function precompileAll(ctx: RenderContext, onProgress?: (p: PrecompileProg
 }
 
 /** 첫 표시 뒤(ADR-0085): 머티리얼 묶음(소품 풀 priming 포함). 소프트웨어 래스터는 생략. */
-async function precompileLate(ctx: RenderContext, onProgress?: (p: PrecompileProgress) => void): Promise<void> {
+async function precompileLate(
+  ctx: RenderContext,
+  shadows: AsyncShadows,
+  onProgress?: (p: PrecompileProgress) => void,
+): Promise<void> {
   if (ctx.software) {
     ctx.attach.setReady();
     ctx.roofs.setReady();
     return;
   }
   const t0 = performance.now();
-  // 소품 풀(한 머티리얼 × 인스턴싱)·파사드 부착물 풀(M12-T10): 풀마다 1개씩 잠깐 채워 같은 compileAsync로.
+  // 첫 화면이 나간 뒤부터 그림자 파이프라인은 비동기로(ADR-0129).
+  void yieldFrame()
+    .then(yieldFrame)
+    .then(() => shadows.enable());
+  // 소품 풀(한 머티리얼 × 인스턴싱): 풀마다 1개씩 잠깐 채워 같은 compileAsync로.
   const restore = ctx.props.primeForCompile();
-  const restoreAttach = ctx.attach.primeForCompile();
   try {
     await precompileMaterials(ctx.renderer, ctx.graph.scene, ctx.view.camera, ctx.materials, ctx.log, (done, total) =>
       onProgress?.({ stage: 'materials', done, total }),
     );
   } finally {
     restore();
-    restoreAttach();
   }
+  // 파사드 부착물 풀(M12-T10)은 아직 보이지 않으므로 장면 밖에서(ADR-0129 — 장면 안에서 채우면 일반 프레임이 동기로 만든다).
+  await compileDetached(ctx.renderer, ctx.attach.root, ctx.view.camera, ctx.graph.scene, () =>
+    ctx.attach.primeForCompile(),
+  );
   ctx.attach.setReady();
   ctx.roofs.setReady(); // 지붕 사진 층 설치도 이제부터(M12-T11 Amendment 2 — 부팅 컴파일 중 writeTexture 막힘)
   ctx.log.info(`precompile (late) materials ${Math.round(performance.now() - t0)} ms`);
@@ -248,6 +259,7 @@ async function bindTrains(ctx: RenderContext, buf: SharedInstanceBuffer): Promis
 
 function loaders(
   ctx: RenderContext,
+  shadows: AsyncShadows,
 ): Pick<
   RenderService,
   'precompile' | 'precompileLate' | 'loadAvatar' | 'loadTrees' | 'loadSignage' | 'loadCrowd' | 'loadLandcover'
@@ -255,7 +267,7 @@ function loaders(
   const { renderer, view, graph, log } = ctx;
   return {
     precompile: (onProgress) => precompileAll(ctx, onProgress),
-    precompileLate: (onProgress) => precompileLate(ctx, onProgress),
+    precompileLate: (onProgress) => precompileLate(ctx, shadows, onProgress),
     async loadAvatar(urls) {
       const model = await loadAvatarModel(urls, ctx.avatar.opacity, ctx.library.ktx2(renderer));
       // 붙이기 전에 파이프라인을 만든다(3인칭 전환 첫 프레임 끊김 방지) — 보이지 않는 그룹으로 컴파일.
@@ -305,7 +317,7 @@ function setEnvironment(ctx: RenderContext, e: Readonly<EnvironmentState>): void
 
 export async function createRender(deps: RenderDeps): Promise<RenderService> {
   const ctx = await createRenderContext(deps);
-  const { prep, draw } = createFrameSystems(ctx);
+  const { prep, draw, shadows } = createFrameSystems(ctx);
   const { renderer, view, cells, hlod, library, log } = ctx;
   const staged = createStaging(ctx);
   return {
@@ -356,7 +368,7 @@ export async function createRender(deps: RenderDeps): Promise<RenderService> {
       ctx.counters.sceneVersion++;
     },
     loadMaterials: (url) => library.load(url, renderer, log),
-    ...loaders(ctx),
+    ...loaders(ctx, shadows),
     setCamera: (c) => view.setCamera(c),
     setAvatar: (a) => ctx.avatar.set(a),
     setEnvironment: (e) => setEnvironment(ctx, e),

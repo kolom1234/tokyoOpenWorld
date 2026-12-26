@@ -191,6 +191,13 @@ describe('photo grading (M10-T05)', () => {
     expect(isPlaying('photo')).toBe(true);
     expect(isPlaying('pause')).toBe(false);
   });
+
+  it('draws the film grain only when it is on (building the tile stalls the first opening — ADR-0129)', async () => {
+    const { grainOn } = await import('../src/internal/photo/grade.ts');
+    const { DEFAULT_PHOTO } = await import('../src/internal/screens/photo.tsx');
+    expect(grainOn(DEFAULT_PHOTO.grain)).toBe(false);
+    expect(grainOn(0.05)).toBe(true);
+  });
 });
 
 describe('save schema (M10-T06)', () => {

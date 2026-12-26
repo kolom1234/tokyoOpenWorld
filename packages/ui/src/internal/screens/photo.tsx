@@ -1,10 +1,10 @@
 // 포토 모드(P) — M10-T05, 12 §5: 자유 카메라(WASD·E/Q·마우스 끌기)로 구도, 오른쪽 패널 = 시간(±12 h)·날씨·노출·화이트밸런스·초점 거리(mm)·조리개·초점(오른쪽 클릭)·비네팅·그레인·3분할·배율(×1/×2),
 // 셔터 = 원본 캡처 → 그레이딩 합성 → PNG 다운로드 + 썸네일 도감 연결. 미리보기 = CSS 층(같은 값). HUD는 숨김.
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PhotoParams, UiBridge } from '../../api.ts';
 import { Choice, MenuButton, Row, Slider, Toggle } from '../components/controls.tsx';
 import { t } from '../i18n/t.ts';
-import { css, gradePhoto, grainAlpha, noiseDataUrl, vignetteAlpha, wbColor } from '../photo/grade.ts';
+import { css, gradePhoto, grainAlpha, grainOn, noiseDataUrl, vignetteAlpha, wbColor } from '../photo/grade.ts';
 import { MenuScreen } from './menus.tsx';
 
 export const DEFAULT_PHOTO: PhotoParams = {
@@ -24,13 +24,17 @@ const WEATHERS = ['keep', 'clear', 'partly', 'cloudy', 'rain', 'fog', 'snow'] as
 const APERTURES = ['1.4', '2', '2.8', '4', '5.6', '8', '11', '22'] as const;
 
 function Overlays(p: { ph: PhotoParams }) {
-  const grain = useMemo(() => noiseDataUrl(), []);
   const wb = wbColor(p.ph.whiteBalance);
   return (
     <div class="photo-overlays" aria-hidden="true">
       <div class="photo-wb" style={{ background: css(wb), opacity: Math.abs(p.ph.whiteBalance) > 0.01 ? 1 : 0 }} />
       <div class="photo-vignette" style={{ '--va': String(vignetteAlpha(p.ph.vignette)) }} />
-      <div class="photo-grain" style={{ backgroundImage: `url(${grain})`, opacity: String(grainAlpha(p.ph.grain)) }} />
+      {grainOn(p.ph.grain) ? (
+        <div
+          class="photo-grain"
+          style={{ backgroundImage: `url(${noiseDataUrl()})`, opacity: String(grainAlpha(p.ph.grain)) }}
+        />
+      ) : null}
       {p.ph.grid ? (
         <div class="photo-grid">
           <i />

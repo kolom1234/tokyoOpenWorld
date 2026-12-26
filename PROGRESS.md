@@ -1,11 +1,14 @@
 # PROGRESS
-Updated: 2026-12-27 (첫 메뉴 멈춤 제거 ADR-0128 PR 준비. production = 코드 64bc672 + 월드 `20261201-86b5612-8d96b9f4`)
+Updated: 2026-12-27 (첫 메뉴 멈춤 제거 ADR-0128 production ✅. production = 코드 b542153 + 월드 `20261201-86b5612-8d96b9f4`)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: 첫 메뉴 멈춤 없애기 — 메뉴 모양을 로딩 화면에서 미리 그리기(ADR-0128) 🔶 PR 준비(2026-12-27, 브랜치 `claude/perf-next-2026-12-27`)
+## Current Task: 첫 포토 모드·첫 3인칭 멈춤 없애기 — 미리 만든 셰이더 재사용(ADR-0129) — 브랜치 `claude/next-2026-12-27`
+- Done: three 패치 2곳(`RenderContexts` — MRT 패스는 호출 깊이와 무관한 컨텍스트, `Pipelines.shadowPromises` — 그림자 파이프라인 비동기), `renderer/async-shadows.ts`, 선컴파일 더미·부착물 풀을 장면 밖에서, 그레인 무늬는 켰을 때만 CPU 캔버스로. 테스트 `three-patch.test.ts`·`async-shadows.test.ts`.
+- 결과: 포토 모드 첫 열기 150–168 → 28–37 ms, 첫 V 163–188 → 19 ms, 시부야 입장 8.7 → 7.8 s, 입장 뒤 8 s의 100 ms 넘는 프레임 10–12 → 4–5번.
+- Next step (정확히 한 걸음): 배치 페이지 첫 노드 빌드(파사드·지형·HLOD 9종, 각 30–50 ms)를 선컴파일에서 끝내기 — 빈 페이지를 버릴 때 노드 캐시가 사라지지 않게(ADR-0129 Consequences). 그다음 후보: 아바타 다리 그림자가 빠져 그림자가 발에서 떨어져 보임(변경 전부터), 메인 스레드 6 ms(렌더러를 워커로 옮기는 구조 변경).
+## 이전 Task: 첫 메뉴 멈춤 없애기 — 메뉴 모양을 로딩 화면에서 미리 그리기(ADR-0128) ✅ production(PR #116, 2026-12-27)
 - Done: `StyleWarmup`(ui `screens/boot.tsx`, 64×48 px·`opacity:.01`), `.btn.focused` 규칙, 테스트. 원인 = 처음 온 사람의 브라우저가 메뉴 모양의 래스터 셰이더를 컴파일하며 GPU 프로세스를 막음.
 - 결과: 새 프로필 첫 Esc 최장 프레임 611–614 → 51–53 ms.
-- Next step (정확히 한 걸음): PR → 자동 병합 → staging 스모크 → production 승인·확인 → docs/13 §8 기록. 그다음 후보(사용자 결정): 포토 모드 첫 열기 0.37–0.52 s(3D 파이프라인 2개), 메인 스레드 6 ms(렌더러를 워커로 옮기는 구조 변경).
 ## 이전 Task: 남은 멈춤 없애기 — 창 크기 변경·첫 키 입력·로딩 중 캔버스(ADR-0127) ✅ production(PR #115, 2026-12-27)
 - Done: 클러스터 격자를 화면 비율 64×36칸으로 고정(`lighting/clustered.ts` — 렌더 스케일 < 1에서 밤 불빛이 잘리던 버그도 해결), `AudioService.prepare()`(로딩 중 무음 생성, 첫 입력은 `resume()`만 — Esc가 첫 입력이면 소리가 영영 안 켜지던 버그도 해결), `canvas-warm.ts`(첫 2D 캔버스가 셰이더 컴파일을 기다리던 1.7–2.3 s).
 - 결과: 창 크기 변경 1.41 s → 긴 작업 없음(입장 직후 ≈ 8 → 0.3 s), 첫 키 입력 최장 프레임 219–365 → 24–38 ms. 소리는 처음 온 사람에게 ≈ 0.3 s 늦게 켜진다(328–365 → 592–770 ms).

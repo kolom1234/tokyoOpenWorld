@@ -32,6 +32,7 @@ DEFAULT_SETTINGS, normalizeSettings(raw, fallbackLang), langFromNavigator(langs)
 - 맨 위 화면이 HUD가 아니면 `commands.pause(true)`.
 - 출처 표기(지도 하단, 크레딧) 제거 금지.
 - 메뉴에 새 종류의 모양(그라데이션·그림자·흐림)을 넣으면 로딩 화면의 `StyleWarmup`(screens/boot)에도 넣는다 — 처음 그릴 때 브라우저가 셰이더를 컴파일하며 게임까지 멈춘다(ADR-0128). `opacity:0`·`visibility:hidden`이면 그리지 않아 소용없다.
+- `toDataURL`·`getImageData`로 되읽는 2D 캔버스는 `willReadFrequently: true`로 만든다(ADR-0129) — GPU 캔버스는 게임 프레임이 끝나길 기다려 수십 ms 멈춘다. 보이지 않는 장식(그레인 0)은 만들지 않는다.
 
 ## Files
 api.ts, index.ts, internal/(app — 화면 스택·mountUi, settings — 기본값·정규화, keys — 키 이름·재바인딩 맞바꿈, theme — CSS 문자열, i18n/(ko·ja·en.json, t.ts), nav/(focus — 공간 이동 순수, pad — 메뉴 패드 엣지·반복, nav — DOM 드라이버),
