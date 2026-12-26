@@ -9,7 +9,7 @@ WebAudio 기반 앰비언스 존, 3D 효과음, 열차·엔진 합성음, 발소
 ```ts
 createAudio(deps: AudioDeps { log; manifestUrl?: string /* 빌드 shared/audio/manifest.json */; createContext?; fetchFn?; initialMix?: Partial<AudioMix> }): AudioService
 AudioService extends SystemProvider /* 'audio' phase 60 */ {
-  readonly state: 'locked' | 'running' | 'unavailable';  unlock(): Promise<void>   // 첫 제스처 뒤 AudioContext 생성·resume
+  readonly state: 'locked' | 'running' | 'unavailable';  prepare(): void /* 로딩 중 — 무음 AudioContext·그래프 생성(ADR-0127) */;  unlock(): Promise<void>   // 제스처마다 — resume만(허락될 때까지 다시 청함)
   setListener(camera: CameraState, groundY?): void;  addCell(key, zones?: AudioZones): void;  removeCell(key): void
   setEnvironment(e: AudioEnv { gameTimeMs; night 0..1; rainMmH; windMs; crowd 0..1; umbrella }): void
   setFootsteps(s: FootstepState { speedMs; grounded; material /* JCOL_MATERIAL */; wet } | null): void
@@ -25,7 +25,7 @@ SfxId = 'gateOpen'|'gateClose'|'gateDenied'|'cardTouch'|'stationChime'|'lcdChime
 ```
 
 ## Invariants
-- 사용자 제스처 전 재생 시도 금지 — AudioContext 자체를 unlock() 전에 만들지 않는다. AudioContext 없는 환경 = 'unavailable', 모든 호출 무음 no-op(헤드리스 e2e).
+- 사용자 제스처 전에는 소리를 내지 않는다 — `prepare()`는 무음 그래프만 만들고 engine은 `unlock()`이 끝난 뒤에만 갱신한다. 만드는 데 ≈ 0.25 s라 첫 입력 때 하지 않는다. `suspend()`로 멈추지 않는다(장치를 다시 여느라 첫 소리가 늦다 — ADR-0127). AudioContext 없는 환경 = 'unavailable', 모든 호출 무음 no-op(헤드리스 e2e).
 - 포지셔널 보이스 풀 32개 상한, 넘치면 우선순위(이득 ÷ 거리²) 최저를 빼앗는다(새 소리가 더 낮으면 버림).
 - 이득 변화는 setTargetAtTime 램프만(베드 τ 0.8 s, 버스 0.12 s) — 존 경계·시간대 변화에 클릭 없음. 새 베드 소스는 이득 0에서 시작.
 - 존 가중 = 리스너 둘레 원반 표본 32점(반경 14 m)의 존 포함 비율(같은 종류 사각형 경계에서 꺼지지 않음).

@@ -69,10 +69,10 @@ describe('PoolLightsNode', () => {
     let grid: object = {};
     // three 내부 메서드(d.ts에 없음)를 GPU 없이: 프로그램 = 지금 격자, 텍스처 채우기 = 그때 목록 길이만 기록.
     const proto = ClusteredLightsNode.prototype as unknown as Record<
-      'updateProgram' | 'updateLightsTexture',
+      'updateLightsTexture',
       (this: typeof self) => void
     >;
-    vi.spyOn(proto, 'updateProgram').mockImplementation(() => {
+    vi.spyOn(node, 'updateProgram').mockImplementation(() => {
       self._compute = grid;
     });
     const seen: number[] = [];

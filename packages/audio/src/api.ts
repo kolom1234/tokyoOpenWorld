@@ -103,7 +103,9 @@ export interface AudioStats {
 
 export interface AudioService extends SystemProvider {
   readonly state: AudioStats['state'];
-  /** 첫 사용자 제스처 뒤 호출(AudioContext.resume). 그 전엔 아무 소리도 내지 않는다. */
+  /** 적재 중에 부른다: 무음 AudioContext와 소리 그래프를 미리 만든다(소리 없음) — 첫 입력 때 만들면 ≈ 0.25 s 멈춘다(ADR-0127). */
+  prepare(): void;
+  /** 사용자 제스처마다 호출(AudioContext.resume). 켜지기 전엔 아무 소리도 내지 않는다. */
   unlock(): Promise<void>;
   setListener(camera: CameraState, groundY?: number): void;
   addCell(key: CellKey, zones?: AudioZones): void;

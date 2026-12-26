@@ -3,12 +3,13 @@
 <!-- 자동 생성 파일 — `pnpm codemap`(tools/codemap)으로만 갱신한다. 직접 편집 금지. see docs/16-context-protocol.md §5 -->
 
 > 형식: `경로 — 책임(파일 첫 줄 주석) | exports: 심볼…`. **grep으로만 사용**(전체 read 금지). 테스트 파일은 제외.
-> 파일 660개.
+> 파일 661개.
 
 ## apps/game
 - `apps/game/src/boot-flags.ts` — URL 플래그 보조 파서(boot.ts 400줄 제한으로 분리): 태양·군중·오디오. see docs/15-conventions.md §8 | exports: sunFlag, crowdFlag, audioFlagsOf
 - `apps/game/src/boot-progress.ts` — 부팅 로딩 패널 "준비" 행(M06): 선컴파일 단계(대기 LUT → 셰이더 n/N → 아바타) · 스폰 셀 live 수 · 경과 s. | exports: BootPrecompile, BootStage, precompileText, bootProgressText, bootProgressSystem
 - `apps/game/src/boot.ts` — 부트 시퀀스: 기능 감지 → core 서비스 → 렌더·입력·freecam 조립 → 루프 → 월드 로드 → streaming 시작·스폰 영역 대기. see docs/modules/game.md §부트 시퀀스 | exports: BootFlags, parseFlags, startWorld, createIdleFrameSource, BootResult, boot
+- `apps/game/src/canvas-warm.ts` — 2D 캔버스용 GPU 연결을 부팅 첫머리에 연다(ADR-0127). Chrome은 페이지의 첫 2D 캔버스에서 GPU 프로세스와 연결을 만들며 답을 기다린다 — | exports: warmCanvas2d
 - `apps/game/src/caps.ts` — 기능 감지: WebGPU 어댑터, crossOriginIsolated(SAB), 코어 수 → 격리 모드·디코드 워커 수. see docs/01-architecture.md §2 | exports: WebGpuStatus, IsolationMode, Caps, CapsEnv, capsEnvFromGlobal, detectCaps
 - `apps/game/src/captions.ts` — 효과음 자막(M11-T04 — 12 §6): AudioService를 감싸 중요 효과음(역·문·차내 차임, 개찰구, 자전거 벨)을 낼 때 HUD 자막(shell/hud-state)을 민다. | exports: withCaptions
 - `apps/game/src/credits.ts` — 화면 오른쪽 아래 상시 출처 표기(03 §6 ODbL "Produced Work" 표기 — OSM 파생 노면 표시, M05-T02). M08 크레딧 화면·지도 하단 표기가 생기면 그쪽으로. | exports: CREDIT_LINE, mountCredits, LIVE_WEATHER_CREDIT, setLiveCredit
@@ -106,7 +107,7 @@
 - `packages/audio/src/internal/graph.ts` — 버스 그래프(11 §1): 버스별 GainNode → master → DynamicsCompressor → destination. 잔향 = 짧은 실외·긴 실내 ConvolverNode 2개(절차 IR), 존 가중으로 보냄 이득. | exports: DEFAULT_MIX, RAMP_TAU_S, BusGraph, createBusGraph
 - `packages/audio/src/internal/mixer.ts` — 앰비언스 베드 믹스(11 §2 시간·날씨 변조, M09-T04 — ADR-0079): 존 가중 × 낮/밤 × 계절 × 비·바람·고도 → 베드별 목표 이득(선형). | exports: BED_IDS, BedId, BedGains, monthJst, bedGains, msOfDayJst
 - `packages/audio/src/internal/output-clock.ts` — 오디오 출력 시계 감시(M08-T04 수락 "오디오 스레드 언더런 0"의 측정): 1 s마다 getOutputTimestamp()의 컨텍스트 시각 증가를 성능 시각 증가와 비교 — | exports: OutputClock
-- `packages/audio/src/internal/service.ts` — createAudio(11 §5): 사용자 제스처 전에는 AudioContext를 만들지 않는다(재생 시도 금지 — 모듈 카드 불변식). unlock() 뒤 engine.ts가 소리를 낸다. | exports: createAudio
+- `packages/audio/src/internal/service.ts` — createAudio(11 §5): 사용자 제스처 전에는 소리를 내지 않는다(모듈 카드 불변식). prepare()는 무음 AudioContext와 그래프만 만들고, unlock()이 켠 뒤 engine.ts가 소리를 낸다. | exports: createAudio
 - `packages/audio/src/internal/synth/sfx.ts` — 합성 효과음(11 §2·§4, M09-T04 — ADR-0079): 개찰구 날개·카드 접촉·거부·역 차임·LCD 알림·문 차임·UI 클릭. | exports: SFX_TONES, sfxDuration, playSfx, noiseOf
 - `packages/audio/src/internal/synth/signal-tones.ts` — 음향식 보행 신호 유도음(11 §2, M09-T04 — ADR-0079): 일본식 "새 울음(피요)·뻐꾸기(깍꾸)" 계열을 매개변수 합성. | exports: TonePattern, ToneNote, ToneCycle, toneCycle, patternOfCode, notesBetween
 - `packages/audio/src/internal/synth/train.ts` — 열차 주행음 합성(11 §1 trainBus): 바퀴 굴림(저역 잡음) + 모터(톱니파 대역 통과, 속력 비례 음높이) + 레일 이음매 "타탄" | exports: RAIL_LEN_M, jointTimes, TrainVoice, createTrainVoice
@@ -199,7 +200,7 @@
 - `packages/render/src/internal/crowd/umbrella.ts` — 우산(M09-T01 "우산 확률 연동"): 비가 오면 근거리 군중(≤ UMBRELLA_MAX_M) 중 variant 해시 < 확률인 사람 머리 위에 우산(가상 무지 — 로고 없음). | exports: UMBRELLA_CAPACITY, UMBRELLA_MAX_M, umbrellaShare, variantHash, Umbrellas, createUmbrellas
 - `packages/render/src/internal/frame.ts` — 프레임 시스템: renderPrep(70: 캔버스 크기·원점 재설정·카메라·HLOD 페이드) / render(80). see docs/01-architecture.md §5, docs/07-rendering.md §1–3 | exports: RENDER_PREP_PHASE, RENDER_PHASE, createFrameSystems
 - `packages/render/src/internal/lighting/atmosphere.ts` — 대기(M03-T02, 07 §6): @takram/three-atmosphere WebGPU — AtmosphereContext(렌더러 contextNode) + AtmosphereLight(태양 직사·하늘 간접) + 하늘 배경. | exports: GEOID_HEIGHT_M, worldToEcef, AtmosphereRig, createAtmosphere
-- `packages/render/src/internal/lighting/clustered.ts` — 야간 광원 클러스터 조명(ADR-0124): three ClusteredLighting에 광원을 장면 그래프 대신 풀(night-lights.ts)에서 직접 준다. | exports: LitLights, PoolLightsNode, usePoolLighting
+- `packages/render/src/internal/lighting/clustered.ts` — 야간 광원 클러스터 조명(ADR-0124): three ClusteredLighting에 광원을 장면 그래프 대신 풀(night-lights.ts)에서 직접 준다. | exports: LitLights, CLUSTER_GRID, PoolLightsNode, usePoolLighting
 - `packages/render/src/internal/lighting/env-probe.ts` — 환경 조명(07 §6): 하늘에서 동적 큐브맵 → PMREM(`SkyEnvironmentNode`) → scene.environmentNode. | exports: ENV_CUBE_SIZE, GROUND_ALBEDO, GROUND_FADE, EnvProbe, attachEnvProbe
 - `packages/render/src/internal/lighting/night-lights.ts` — 야간 광원(M09-T03 — ADR-0078, 07 §6 "야간 광원"): 셀 lights.bin → (1) 카메라 300 m 안 켜진 광원 중 가까운 N개를 고정 PointLight 풀에 배정(클러스터 조명 | exports: SPRITE_CAPACITY, LIGHT_SCENE_K, NIGHT_FILL, NightLights, assignPool, createNightLights
 - `packages/render/src/internal/lighting/night.ts` — 야간 공유 유니폼(M09-T03 — ADR-0078): 밤 정도·파사드 클래스별 창 점등 비율·광원 밝기 배율. 파사드·HLOD·간판·소품 머티리얼이 같은 값을 읽는다(전역 — glass.ts interiorExposure와 같은 방식). | exports: nightU, litA, litB, NIGHT_LIT_GAIN, NIGHT_OFF_GAIN, updateNight, litFractionOf, windowNightGain
