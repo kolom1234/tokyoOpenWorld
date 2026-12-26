@@ -6,8 +6,10 @@ import { DICTS, pick, t } from '../src/internal/i18n/t.ts';
 import { DEFAULT_KEYS, keyLabel, rebindKeys } from '../src/internal/keys.ts';
 import { dirOfKey, pickNext } from '../src/internal/nav/focus.ts';
 import { initPadState, stepPad } from '../src/internal/nav/pad.ts';
+import { StyleWarmup } from '../src/internal/screens/boot.tsx';
 import { helpItems } from '../src/internal/screens/help.ts';
 import { DEFAULT_SETTINGS, langFromNavigator, normalizeSettings } from '../src/internal/settings.ts';
+import { THEME_CSS } from '../src/internal/theme.ts';
 
 const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
@@ -34,6 +36,17 @@ describe('i18n', () => {
     expect(t('hud.prompt.toPlatform', { kInteract: 'F', exit: name }, 'ja')).toContain('原宿');
     expect(pick(name, 'ko')).toBe('하라주쿠');
     expect(t('missing.key', undefined, 'ko')).toBe('missing.key');
+  });
+});
+
+describe('style warm-up', () => {
+  it('the loading screen paints the same shapes as a focused menu button (ADR-0128)', () => {
+    const rules = THEME_CSS.split('}').filter((r) => (r.split('{')[0] as string).includes('.btn:focus'));
+    expect(rules.length).toBeGreaterThan(0);
+    for (const r of rules) expect(r.split('{')[0]).toContain('.btn.focused');
+    // 완전히 투명하거나 숨기면 브라우저가 그리지 않는다.
+    expect(THEME_CSS).toMatch(/\.style-warmup\{[^}]*opacity:\.01;/);
+    expect(StyleWarmup().props.class).toContain('menu');
   });
 });
 
