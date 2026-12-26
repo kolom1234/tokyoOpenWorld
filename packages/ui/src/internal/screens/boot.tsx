@@ -6,6 +6,19 @@ import { t, tm } from '../i18n/t.ts';
 const TIPS = 6;
 const TIP_MS = 8000;
 
+/**
+ * 메뉴 모양(방사 그라데이션·둥근 테두리·포커스 고리)을 로딩 중에 거의 투명하게 한 번 그린다(ADR-0128). Chrome은 처음 보는 모양마다 GPU
+ * 프로세스에서 셰이더를 컴파일하고 그동안 게임 그리기도 멈춘다 — 처음 온 사람은 첫 Esc에서 0.6–0.8 s 멈췄다.
+ */
+export function StyleWarmup() {
+  return (
+    <div class="style-warmup menu" aria-hidden="true">
+      <span class="btn" />
+      <span class="btn focused" />
+    </div>
+  );
+}
+
 export function BootScreen(p: { loading: LoadingModel }) {
   const l = p.loading;
   const [tip, setTip] = useState(1);
@@ -17,6 +30,7 @@ export function BootScreen(p: { loading: LoadingModel }) {
   const maintenance = l.stage === 'maintenance';
   return (
     <div class="screen boot" data-screen="boot">
+      <StyleWarmup />
       <div class="boot-center">
         <h1 class="logo">
           TOKYO SANPO<span>{t('app.name')}</span>

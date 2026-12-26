@@ -24,9 +24,9 @@ export const THEME_CSS = `
 .btn{font-size:1.05em;text-align:center}
 .btn-plain{background:transparent}
 .btn:disabled{opacity:.4;cursor:default}
-.btn:focus,.btn:hover,.choice:focus,.choice:hover,.slider:focus,.slider:hover,.keycap:focus,.keycap:hover,.tab:focus,.tab:hover{
+.btn:focus,.btn:hover,.btn.focused,.choice:focus,.choice:hover,.slider:focus,.slider:hover,.keycap:focus,.keycap:hover,.tab:focus,.tab:hover{
   border-color:var(--accent);background:rgba(240,138,36,.22)}
-.btn:focus,.choice:focus,.slider:focus,.keycap:focus,.tab:focus{box-shadow:0 0 0 2px var(--accent)}
+.btn:focus,.btn.focused,.choice:focus,.slider:focus,.keycap:focus,.tab:focus{box-shadow:0 0 0 2px var(--accent)}
 .nav-hint{position:absolute;bottom:1.2em;left:0;right:0;text-align:center;color:var(--muted);font-size:.85em}
 .busy{color:var(--accent)}
 .settings{justify-content:flex-start;padding-top:5vh}
@@ -53,6 +53,7 @@ export const THEME_CSS = `
 .boot-center{display:flex;flex-direction:column;align-items:center;gap:1.1em;width:min(34em,86vw)}
 .boot-stage{color:#e8e4dc}
 .boot-detail{color:var(--muted)}
+.style-warmup{position:absolute;left:0;top:0;width:64px;height:48px;padding:0;gap:4px;overflow:hidden;opacity:.01;pointer-events:none}
 .progress{width:100%;height:4px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}
 .progress-fill{height:100%;background:var(--accent);transition:width .4s}
 .tip{color:var(--muted);text-align:center;min-height:3em}

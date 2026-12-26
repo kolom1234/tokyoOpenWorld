@@ -1,11 +1,14 @@
 # PROGRESS
-Updated: 2026-12-27 (남은 멈춤 제거 ADR-0127 production ✅. production = 코드 64bc672 + 월드 `20261201-86b5612-8d96b9f4`)
+Updated: 2026-12-27 (첫 메뉴 멈춤 제거 ADR-0128 PR 준비. production = 코드 64bc672 + 월드 `20261201-86b5612-8d96b9f4`)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: 남은 멈춤 없애기 — 창 크기 변경·첫 키 입력·로딩 중 캔버스(ADR-0127) ✅ production(PR #115, 2026-12-27)
+## Current Task: 첫 메뉴 멈춤 없애기 — 메뉴 모양을 로딩 화면에서 미리 그리기(ADR-0128) 🔶 PR 준비(2026-12-27, 브랜치 `claude/perf-next-2026-12-27`)
+- Done: `StyleWarmup`(ui `screens/boot.tsx`, 64×48 px·`opacity:.01`), `.btn.focused` 규칙, 테스트. 원인 = 처음 온 사람의 브라우저가 메뉴 모양의 래스터 셰이더를 컴파일하며 GPU 프로세스를 막음.
+- 결과: 새 프로필 첫 Esc 최장 프레임 611–614 → 51–53 ms.
+- Next step (정확히 한 걸음): PR → 자동 병합 → staging 스모크 → production 승인·확인 → docs/13 §8 기록. 그다음 후보(사용자 결정): 포토 모드 첫 열기 0.37–0.52 s(3D 파이프라인 2개), 메인 스레드 6 ms(렌더러를 워커로 옮기는 구조 변경).
+## 이전 Task: 남은 멈춤 없애기 — 창 크기 변경·첫 키 입력·로딩 중 캔버스(ADR-0127) ✅ production(PR #115, 2026-12-27)
 - Done: 클러스터 격자를 화면 비율 64×36칸으로 고정(`lighting/clustered.ts` — 렌더 스케일 < 1에서 밤 불빛이 잘리던 버그도 해결), `AudioService.prepare()`(로딩 중 무음 생성, 첫 입력은 `resume()`만 — Esc가 첫 입력이면 소리가 영영 안 켜지던 버그도 해결), `canvas-warm.ts`(첫 2D 캔버스가 셰이더 컴파일을 기다리던 1.7–2.3 s).
 - 결과: 창 크기 변경 1.41 s → 긴 작업 없음(입장 직후 ≈ 8 → 0.3 s), 첫 키 입력 최장 프레임 219–365 → 24–38 ms. 소리는 처음 온 사람에게 ≈ 0.3 s 늦게 켜진다(328–365 → 592–770 ms).
-- Next step (정확히 한 걸음): 일시정지 메뉴를 처음 열 때(첫 Esc)의 0.35–0.75 s 멈춤 원인 찾기 — JS가 아니라 브라우저 안쪽 시간, 소리와 무관(사용자 확인 대기). 그다음 후보: 메인 스레드를 6 ms까지 줄이려면 렌더러를 워커(OffscreenCanvas)로 옮기는 구조 변경.
 ## 이전 Task: 메인 스레드 줄이기 — 프레임당 제출 1회 + 셰이더 재생성 멈춤 제거(ADR-0126) ✅ production(PR #114, 2026-12-26)
 - Done: `renderer/frame-queue.ts`(제출 31 → 1회, 쓰기 250 → 100회), three 패치 3곳(유니폼 묶음당 쓰기 1회·`LightsNode` 키·`attributeArray()` 원소 수 버그), 밤 하늘빛 광원을 숨기지 않고 세기 0, `PoolLightsNode._clearedFor`, 군중 시야 판정, `pnpm perf`에 GPU 완료 간격.
 - 결과: 해 질 녘·해 뜰 녘 멈춤 1.7–5.4 s → ≤ 0.1 s, 입장 뒤 8 s 긴 작업 합 −32 %, vsync 프레임 간격 평균 도보 18.6 → 17.7 · 주행 21.4 → 19.4 · 비행 18.5 → 17.4 ms, GPU 프로세스 CPU 10 → 3 ms/프레임. **메인 스레드 계산 시간은 그대로**(≈ 9.5–10 ms, 예산 6 ms 초과).
