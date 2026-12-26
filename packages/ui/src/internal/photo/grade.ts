@@ -36,13 +36,20 @@ export function noiseTile(): ImageData {
   return d;
 }
 
-/** 미리보기 CSS용 그레인 타일 data URL. */
+/** 그레인을 그리나(미리보기·저장 공통). */
+export const grainOn = (g: number): boolean => g > 0.01;
+
+let urlCache: string | null = null;
+
+/** 미리보기 CSS용 그레인 타일 data URL(한 번만 만든다). willReadFrequently = CPU 캔버스 — GPU 캔버스면 toDataURL이 게임 프레임을 기다려 ≈ 60 ms 멈춘다(ADR-0129). */
 export function noiseDataUrl(): string {
+  if (urlCache !== null) return urlCache;
   const c = document.createElement('canvas');
   c.width = TILE;
   c.height = TILE;
-  c.getContext('2d')?.putImageData(noiseTile(), 0, 0);
-  return c.toDataURL('image/png');
+  c.getContext('2d', { willReadFrequently: true })?.putImageData(noiseTile(), 0, 0);
+  urlCache = c.toDataURL('image/png');
+  return urlCache;
 }
 
 type Ctx = OffscreenCanvasRenderingContext2D;
@@ -61,7 +68,7 @@ function applyGrade(ctx: Ctx, w: number, h: number, p: Pick<PhotoParams, 'whiteB
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
   }
-  if (p.grain > 0.01) {
+  if (grainOn(p.grain)) {
     const tile = new OffscreenCanvas(TILE, TILE);
     tile.getContext('2d')?.putImageData(noiseTile(), 0, 0);
     const pat = ctx.createPattern(tile, 'repeat');

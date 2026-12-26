@@ -5,6 +5,7 @@ import { NIGHT_LIGHTS_ACTIVE, type RenderContext } from './context.ts';
 import { nightU } from './lighting/night.ts';
 import { setLandcoverOrigin } from './materials/landcover.ts';
 import { cloudAlphaCpu, updateWeatherSky } from './post/weather-sky.ts';
+import { type AsyncShadows, createAsyncShadows } from './renderer/async-shadows.ts';
 
 /** 01-architecture §5 phase 표. */
 export const RENDER_PREP_PHASE = 70;
@@ -115,9 +116,16 @@ function finishCapture(ctx: RenderContext): void {
   ctx.canvas.toBlob((b) => (b ? c.resolve(b) : c.reject(new Error('screenshot: empty canvas'))), 'image/png');
 }
 
-export function createFrameSystems(ctx: RenderContext): { prep: GameSystem; draw: GameSystem } {
+export function createFrameSystems(ctx: RenderContext): {
+  prep: GameSystem;
+  draw: GameSystem;
+  shadows: AsyncShadows;
+} {
   const { renderer, view, cells, hlod, counters } = ctx;
   const moved = createMotionProbe(view.camera);
+  const shadows = createAsyncShadows(renderer, () => {
+    counters.sceneVersion++;
+  });
   let sceneVersion = -1;
   const prep: GameSystem = {
     id: 'renderPrep',
@@ -159,11 +167,12 @@ export function createFrameSystems(ctx: RenderContext): { prep: GameSystem; draw
       if (ctx.capture) finishCapture(ctx);
       else ctx.quality.onFrame(f.dtReal);
       ctx.gpuTimer.afterFrame();
+      shadows.afterFrame();
       counters.frames++;
     },
     dispose: () => disposeContext(ctx),
   };
-  return { prep, draw };
+  return { prep, draw, shadows };
 }
 
 /** 렌더 컨텍스트 전체 해제(셀 → 필드 → 후처리 → 머티리얼 → 렌더러 순). */

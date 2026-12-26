@@ -3,7 +3,7 @@
 <!-- 자동 생성 파일 — `pnpm codemap`(tools/codemap)으로만 갱신한다. 직접 편집 금지. see docs/16-context-protocol.md §5 -->
 
 > 형식: `경로 — 책임(파일 첫 줄 주석) | exports: 심볼…`. **grep으로만 사용**(전체 read 금지). 테스트 파일은 제외.
-> 파일 661개.
+> 파일 662개.
 
 ## apps/game
 - `apps/game/src/boot-flags.ts` — URL 플래그 보조 파서(boot.ts 400줄 제한으로 분리): 태양·군중·오디오. see docs/15-conventions.md §8 | exports: sunFlag, crowdFlag, audioFlagsOf
@@ -227,7 +227,7 @@
 - `packages/render/src/internal/materials/landmark.ts` — 랜드마크 머티리얼(M05-T05, overrides.mesh): 정점 `_LMAT`(파이프라인 overrides/spec.ts LMAT 순서) → 표 색·거칠기·금속도 + 종류별 절차 무늬 | exports: LANDMARK_KINDS, screenExposure, lines, createLandmarkMaterial
 - `packages/render/src/internal/materials/library.ts` — 공유 머티리얼 라이브러리(M03-T01, 07 §4): KTX2 텍스처 배열 3장(albedo sRGB·normal·ORM) + 실내 큐브맵 배열(M03-T05) + manifest(그룹·타일 크기·평균색). | exports: MATERIAL_GROUPS, MaterialGroup, MAX_LAYERS, MAX_ROOMS, MaterialsManifest, LibraryState, LibraryStats, MaterialLibrary, createMaterialLibrary
 - `packages/render/src/internal/materials/noise.ts` — 셰이더 2D 값 노이즈(TSL): 지형 안티타일링·아스팔트 변형·물웅덩이 마스크(M03-T06). 입력 = 월드 고정 좌표(worldOffset 적용, m). | exports: noiseTexture, lattice, NoiseBank, noiseBank
-- `packages/render/src/internal/materials/precompile.ts` — 셰이더 선컴파일(06 §6): 고정 머티리얼 ID별 기본·HLOD 변형을 작은 더미 메시로 씬에 잠깐 붙여 `compileAsync` → 스트리밍 중 첫 사용 끊김 제거. | exports: dummyGeometry, precompileBase, yieldFrame, compileDetached, precompileMaterials
+- `packages/render/src/internal/materials/precompile.ts` — 셰이더 선컴파일(06 §6): 고정 머티리얼 ID별 기본·HLOD 변형을 작은 더미 메시로 장면 밖에서 `compileAsync`(조명·환경은 장면 것) → 스트리밍 중 첫 사용 끊김 제거. | exports: dummyGeometry, precompileBase, yieldFrame, compileDetached, precompileMaterials
 - `packages/render/src/internal/materials/prop.ts` — 소품 머티리얼(M05-T03, 07 §4): 절차 모델 정점색 × 인스턴스 색(자판기 가상 브랜드, 그 밖 흰색) — 전 종류 한 머티리얼·LOD당 풀 1개. | exports: createPropMaterial, createWireMaterial
 - `packages/render/src/internal/materials/registry.ts` — 머티리얼 ID → 공유 머티리얼 + HLOD 변형(자식 페이드, M02-T05). 셀 머티리얼은 라이브러리 텍스처 배열을 쓴다(M03-T01, 적재 전 평균색). | exports: MaterialRegistry, PRECOMPILE_IDS, HLOD_MATERIAL_IDS, createMaterialRegistry
 - `packages/render/src/internal/materials/road.ts` — M_ROAD 변형(07 §4, M03-T06): 아스팔트 보수 패치·유분 얼룩·바랜 구간, 보도 명암·때, 공통 거시 명암. 추가 표본 없이 noiseBank 채널만. | exports: Variation, NO_VARIATION, macroTint, asphaltVariation, pavingVariation
@@ -249,6 +249,7 @@
 - `packages/render/src/internal/props/models.ts` — 소품 절차 모델(M05-T03, 자체 제작 — 로고·상표·실존 상호 없음): PROP_TYPE별 LOD 0–2 기하. 원점 = 바닥 중심, 로컬 +Z = 정면. | exports: PropLod, PROP_TYPE_IDS, buildPropGeometry, buildMergedPropGeometry
 - `packages/render/src/internal/props/pools.ts` — 소품 인스턴싱(M05-T03): 전역 풀 = LOD마다 InstancedMesh 1개(전 종류 합친 기하, 인스턴스 `_itype`) — 드로우콜 ≤ 3(수락 ≤ 종류 × 3). | exports: PROP_POOL_CAPACITY, PropFieldStats, PropField, mergeUpdateRange, LOD_STEP_M, createPropField
 - `packages/render/src/internal/quality.ts` — 품질 티어·동적 해상도(07 §9, M03-T08): 초기 티어 = detect-gpu(벤치마크 JSON 자체 호스팅 — 외부 CDN·CSP 없이) → 적용 후 60프레임 측정해 | exports: QualityDeps, QualityStats, QualityManager, tierFromDetect, createQualityManager
+- `packages/render/src/internal/renderer/async-shadows.ts` — 그림자 파이프라인 비동기 생성(ADR-0129): 그림자 패스 변형은 compileAsync가 만들지 못해 새 물체(아바타·늦게 붙는 레이어)가 처음 그림자를 드리울 때 | exports: AsyncShadows, createAsyncShadows
 - `packages/render/src/internal/renderer/backend-caps.ts` — 초기화 전 백엔드·깊이 기능 예측: WebGPU 어댑터 유무, WebGL2 EXT_clip_control(reversed-Z 필요조건). see docs/07-rendering.md §1, ADR-0006 | exports: BackendProbe, isSoftwareRenderer, probeWebgl2, probeBackend
 - `packages/render/src/internal/renderer/compile-scope.ts` — 선컴파일 대상 맞추기(ADR-0086): 후처리 경로에서 머티리얼은 씬 패스(렌더 타깃 + MRT, 속도 = TAAU의 지터 없는 투영)로만 그려진다. | exports: CompileScope, routeCompileToScenePass
 - `packages/render/src/internal/renderer/dynamic-resolution.ts` — 동적 해상도(07 §9, M03-T08): 프레임 시간 EMA로 렌더 스케일 ±0.05(0.5–1.0) — 목표 16.6 ms. | exports: DynResConfig, DYNRES_DEFAULTS, DynamicResolution, createDynamicResolution
@@ -451,7 +452,7 @@
 - `packages/ui/src/internal/nav/focus.ts` — 공간 내비게이션(키보드 화살표·게임패드 D-pad): 지금 포커스 사각형에서 방향 쪽 후보 중 가장 가까운 것. 순수 함수(DOM 없음 — 테스트). | exports: NavDir, Rect, pickNext, dirOfKey
 - `packages/ui/src/internal/nav/nav.ts` — 메뉴 내비게이션 드라이버(DOM): 화살표·게임패드 → 공간 포커스 이동, ←→ = 조절(data-nav-adjust), Esc·B = 뒤로, A = 선택, LB·RB = 탭, Start. | exports: NavHandlers, NAV_SELECTOR, focusables, focusFirst, createNav
 - `packages/ui/src/internal/nav/pad.ts` — 메뉴용 게임패드 읽기(표준 매핑): D-pad·L스틱 → 방향(처음 0.35 s 뒤 0.12 s마다 반복), A 선택, B 뒤로, Start, LB·RB 탭. 순수 상태 갱신(테스트) + 폴링은 nav.ts. | exports: PadEvent, PadSnapshot, PadState, initPadState, dirOf, stepPad
-- `packages/ui/src/internal/photo/grade.ts` — 포토 그레이딩(M10-T05): 화이트밸런스(곱하기 색조)·비네팅(방사형 곱하기)·필름 그레인(결정론 잡음 타일 overlay). 미리보기(CSS 층)와 저장(2D 캔버스 합성)이 같은 값을 쓴다. | exports: wbColor, css, vignetteAlpha, grainAlpha, noiseTile, noiseDataUrl, gradePhoto
+- `packages/ui/src/internal/photo/grade.ts` — 포토 그레이딩(M10-T05): 화이트밸런스(곱하기 색조)·비네팅(방사형 곱하기)·필름 그레인(결정론 잡음 타일 overlay). 미리보기(CSS 층)와 저장(2D 캔버스 합성)이 같은 값을 쓴다. | exports: wbColor, css, vignetteAlpha, grainAlpha, noiseTile, grainOn, noiseDataUrl, gradePhoto
 - `packages/ui/src/internal/sandbox/mock-bridge.ts` — 목 UiBridge(`?ui-sandbox=1` 스토리 페이지·단위 테스트): 가짜 로딩 진행, HUD 모드 순환, 고정 크레딧. 게임 없이 화면을 본다. | exports: MOCK_HUD, MockBridge, createMockBridge
 - `packages/ui/src/internal/save/limits.ts` — 세이브 가져오기 자원 상한(ADR-0103, 보안 점검 후속): 파일 크기는 읽기 전에(`f.text()` 전), 배열 길이·썸네일 합계는 JSON 파싱 직후 마이그레이션 전에. | exports: SAVE_LIMITS, SaveImportError, withinSaveLimits
 - `packages/ui/src/internal/save/migrations.ts` — 세이브 스키마·마이그레이션(M10-T06, 12 §4): 버전 필드 + 단계별 함수 표. v1 = 12 §4 초안 모양(발견 id 배열·사진 메타), v2 = 지금(발견 기록·빠른 이동·사진 명소 연결). | exports: SAVE_VERSION, migrateSave, readSaveExport, parseSaveExport
