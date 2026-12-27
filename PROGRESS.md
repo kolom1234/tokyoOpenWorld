@@ -1,11 +1,12 @@
 # PROGRESS
-Updated: 2026-12-27 (첫 메뉴 멈춤 제거 ADR-0128 production ✅. production = 코드 b542153 + 월드 `20261201-86b5612-8d96b9f4`)
+Updated: 2026-12-27 (첫 포토 모드·첫 3인칭 멈춤 제거 ADR-0129 production ✅. production = 코드 ef8bb2c + 월드 `20261201-86b5612-8d96b9f4`)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: 첫 포토 모드·첫 3인칭 멈춤 없애기 — 미리 만든 셰이더 재사용(ADR-0129) — 브랜치 `claude/next-2026-12-27`
+## Current Task: 첫 포토 모드·첫 3인칭 멈춤 없애기 — 미리 만든 셰이더 재사용(ADR-0129) ✅ production(PR #117, 2026-12-27)
 - Done: three 패치 2곳(`RenderContexts` — MRT 패스는 호출 깊이와 무관한 컨텍스트, `Pipelines.shadowPromises` — 그림자 파이프라인 비동기), `renderer/async-shadows.ts`, 선컴파일 더미·부착물 풀을 장면 밖에서, 그레인 무늬는 켰을 때만 CPU 캔버스로. 테스트 `three-patch.test.ts`·`async-shadows.test.ts`.
 - 결과: 포토 모드 첫 열기 150–168 → 28–37 ms, 첫 V 163–188 → 19 ms, 시부야 입장 8.7 → 7.8 s, 입장 뒤 8 s의 100 ms 넘는 프레임 10–12 → 4–5번.
-- Next step (정확히 한 걸음): 배치 페이지 첫 노드 빌드(파사드·지형·HLOD 9종, 각 30–50 ms)를 선컴파일에서 끝내기 — 빈 페이지를 버릴 때 노드 캐시가 사라지지 않게(ADR-0129 Consequences). 그다음 후보: 아바타 다리 그림자가 빠져 그림자가 발에서 떨어져 보임(변경 전부터), 메인 스레드 6 ms(렌더러를 워커로 옮기는 구조 변경).
+- 발견: CPU가 다 차 있으면(다른 작업 ≈ 19코어) 입장 직후 5–9 s 멈춘다 — 변경 전후 같음, 느린 PC에서도 비슷할 수 있다. 재는 법: 새 프로필로 입장 뒤 16 s의 프레임 간격(200 ms 넘는 것).
+- Next step (정확히 한 걸음): 위 입장 직후 멈춤의 원인부터 가르기. 유력 후보 = 배치 페이지 첫 노드 빌드(파사드·지형·HLOD 9종, 각 30–50 ms)를 선컴파일에서 끝내기 — 빈 페이지를 버릴 때 노드 캐시가 사라지지 않게(ADR-0129 Consequences). 그다음 후보: 아바타 다리 그림자가 빠져 그림자가 발에서 떨어져 보임(변경 전부터), 메인 스레드 6 ms(렌더러를 워커로 옮기는 구조 변경).
 ## 이전 Task: 첫 메뉴 멈춤 없애기 — 메뉴 모양을 로딩 화면에서 미리 그리기(ADR-0128) ✅ production(PR #116, 2026-12-27)
 - Done: `StyleWarmup`(ui `screens/boot.tsx`, 64×48 px·`opacity:.01`), `.btn.focused` 규칙, 테스트. 원인 = 처음 온 사람의 브라우저가 메뉴 모양의 래스터 셰이더를 컴파일하며 GPU 프로세스를 막음.
 - 결과: 새 프로필 첫 Esc 최장 프레임 611–614 → 51–53 ms.
