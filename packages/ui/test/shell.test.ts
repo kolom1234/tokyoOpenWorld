@@ -192,6 +192,33 @@ describe('photo grading (M10-T05)', () => {
     expect(isPlaying('pause')).toBe(false);
   });
 
+  it('stamps the credit on saved photos: every line, inside the picture, shrunk when narrow', async () => {
+    const { stampCredit } = await import('../src/internal/photo/grade.ts');
+    const run = (w: number, h: number) => {
+      const drawn: { t: string; x: number; y: number; px: number }[] = [];
+      const ctx = {
+        font: '',
+        measureText: (t: string) => ({ width: t.length * Number.parseFloat(ctx.font) }),
+        fillText: (t: string, x: number, y: number) => drawn.push({ t, x, y, px: Number.parseFloat(ctx.font) }),
+      };
+      stampCredit(ctx as unknown as OffscreenCanvasRenderingContext2D, w, h, 'first line\nsecond longer line');
+      return drawn;
+    };
+    for (const [w, h] of [
+      [3840, 2160],
+      [300, 900],
+    ] as const) {
+      const d = run(w, h);
+      expect(d.map((x) => x.t)).toEqual(['first line', 'second longer line']);
+      expect(d[0]?.y).toBeLessThan(d[1]?.y ?? 0);
+      for (const x of d) {
+        expect(x.x - x.t.length * x.px).toBeGreaterThanOrEqual(0);
+        expect(x.x).toBeLessThan(w);
+        expect(x.y).toBeLessThan(h);
+      }
+    }
+    expect(run(3840, 2160)[0]?.px).toBeGreaterThan(20);
+  });
   it('draws the film grain only when it is on (building the tile stalls the first opening — ADR-0129)', async () => {
     const { grainOn } = await import('../src/internal/photo/grade.ts');
     const { DEFAULT_PHOTO } = await import('../src/internal/screens/photo.tsx');

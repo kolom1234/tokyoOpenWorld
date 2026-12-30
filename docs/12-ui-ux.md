@@ -42,7 +42,7 @@ URL 스폰 프리셋 `?spawn=<id>`(content/spawn-presets.json — 개발·테스
 ## 3. 미니맵/지도 렌더러
 - PMTiles(vector) → 자체 Canvas2D 렌더러(`src/internal/map/`): 레이어 순서 = 수면 → 공원 → 건물 풋프린트 → 도로(등급별 폭) → 철도 → 역 → 라벨 → POI.
 - WF ↔ 지도 좌표 변환은 `UiBridge.worldToMap()` 사용(ui가 geo를 직접 import하지 않음).
-- 하단 상시 표기: `© OpenStreetMap contributors, 国土交通省 PLATEAU, 国土地理院` (크레딧 링크).
+- 하단 상시 표기(두 줄): `© OpenStreetMap contributors · 3D都市モデル: 国土交通省 PLATEAU · 標高: 国土地理院` + `測量法に基づく国土地理院長承認（使用）R 8JHs 697`(측량법 승인 조건 — 글자 그대로, 03 §6.1). 포토 모드는 패널 왼쪽에, 저장 사진은 오른쪽 아래에 같은 글. HUD(미니맵·계기·다음 역)는 그 위 36 px부터. 2D 지도 화면은 DEM을 쓰지 않아 승인 문구 없음.
 
 ## 4. 세이브
 - IndexedDB(`idb-keyval`) 키: `save/v1` = `{ posWF, yaw, mode, discovered: string[], photos: PhotoMeta[], stats, gameTimeMs }`. 설정은 localStorage `sanpo.settings.v1`(부팅 때 동기 — render 티어·첫 화면 언어, ADR-0091).

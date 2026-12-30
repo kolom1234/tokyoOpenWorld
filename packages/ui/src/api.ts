@@ -310,6 +310,8 @@ export interface UiBridge {
   /** 타이틀 "새 산책" 시작 지점(스폰 프리셋 id·이름). */
   startPoints: readonly { id: string; name: LocalName }[];
   credits(): Promise<CreditsModel>;
+  /** 저장 사진 오른쪽 아래에 찍는 출처(줄바꿈 = `\n`) — 화면 상시 표기와 같은 글. */
+  photoCredit: string;
   /** WF → 웹 메르카토르 정규 좌표(0…1, y 아래). */
   worldToMap(posWF: Vec3d): { x: number; y: number };
   map: MapSource;

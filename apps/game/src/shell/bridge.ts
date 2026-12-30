@@ -16,6 +16,7 @@ import {
   type UiBridge,
   type UiHandle,
 } from '@sanpo/ui';
+import { creditText } from '../credits.ts';
 import type { WorldView } from '../world-view.ts';
 import { createAreaEdge, detailAreaOf } from './area-edge.ts';
 import { createCommands, resumeAt, startPoints } from './commands.ts';
@@ -310,6 +311,7 @@ export function createShell(doc: Document, root: HTMLElement, opts: ShellOptions
     hasSave: save.hasSave,
     startPoints: startPoints(),
     credits: (): Promise<CreditsModel> => loadCredits(loaded.buildId, loaded.base),
+    photoCredit: creditText(),
     worldToMap: (p: Vec3d) => worldToMerc(p),
     map,
     photoUrl: (id) => photo.photoUrl(id),

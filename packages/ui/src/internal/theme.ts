@@ -87,7 +87,7 @@ export const THEME_CSS = `
 .hud-clock .clock{font:600 1.25em/1 ui-monospace,monospace}
 .idle{opacity:.22}
 .help{transition:opacity .8s}
-.gauge{position:absolute;right:226px;bottom:12px;min-width:13em;max-width:calc(52vw - 238px);box-sizing:border-box;padding:.6em .9em;border-radius:10px;background:rgba(0,0,0,.5);font-size:.9em}
+.gauge{position:absolute;right:226px;bottom:36px;min-width:13em;max-width:calc(52vw - 238px);box-sizing:border-box;padding:.6em .9em;border-radius:10px;background:rgba(0,0,0,.5);font-size:.9em}
 .hud[data-mode=drive] .prompt,.hud[data-mode=cycle] .prompt{bottom:auto;top:calc(28px + 8.4em)}
 .hud[data-mode=drive] .notice,.hud[data-mode=cycle] .notice{bottom:auto;top:calc(28px + 11.4em)}
 .hud[data-mode=drive] .caption,.hud[data-mode=cycle] .caption{top:calc(28px + 14.6em)}
@@ -105,9 +105,9 @@ export const THEME_CSS = `
 .lamp.on.blue{background:#9df;color:#000}.lamp.on.amber{background:#fc4;color:#000}.lamp.on.red{background:#f66;color:#000}
 .gauge-guide{display:flex;flex-wrap:wrap;gap:.6em;margin-top:.4em;font-size:.82em}
 .gauge-guide .red{color:#f55}.gauge-guide .amber{color:#fd5}
-.train-panel{position:absolute;right:226px;bottom:12px;padding:.5em .9em;border-radius:10px;background:rgba(0,0,0,.5)}
+.train-panel{position:absolute;right:226px;bottom:36px;padding:.5em .9em;border-radius:10px;background:rgba(0,0,0,.5)}
 .train-line{color:var(--accent);font-size:.82em}
-.minimap{position:absolute;right:12px;bottom:22px;width:200px;height:200px;border-radius:50%;overflow:hidden;border:3px solid rgba(255,255,255,.85);
+.minimap{position:absolute;right:12px;bottom:36px;width:200px;height:200px;border-radius:50%;overflow:hidden;border:3px solid rgba(255,255,255,.85);
   box-shadow:0 2px 10px rgba(0,0,0,.45);transition:opacity .8s}
 .minimap canvas{display:block}
 .minimap .north{position:absolute;left:calc(50% - .5em);top:calc(50% - .7em);width:1em;text-align:center;font:700 .8em system-ui;color:#c92a2a;text-shadow:0 0 2px #fff}
@@ -161,6 +161,8 @@ export const THEME_CSS = `
 .photo-grid i:nth-child(3){top:33.333%}.photo-grid i:nth-child(4){top:66.666%}
 .screen.menu.photo-panel{inset:0 0 0 auto;width:min(25em,38vw);padding:1.1em;gap:.5em;justify-content:flex-start;align-items:stretch;background:rgba(14,18,26,.86);pointer-events:auto}
 .photo-rows{overflow:auto;flex:1}
+.photo-credit{position:absolute;right:calc(min(25em,38vw) + 2.2em + 6px);bottom:4px;text-align:right}
+.photo-credit span{display:block;font:11px/1.3 system-ui,sans-serif;white-space:pre-line;color:rgba(255,255,255,.85);text-shadow:0 0 3px rgba(0,0,0,.8)}
 .photo-panel .row-control .choice,.photo-panel .row-control .slider{min-width:10.5em}
 .photo-panel .nav-hint{position:static;margin-top:.3em}
 .save-section{margin-top:1em;padding-top:.6em;border-top:1px solid var(--line)}

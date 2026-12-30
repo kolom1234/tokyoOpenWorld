@@ -9,7 +9,7 @@ DOM 오버레이 UI 전부(부팅·타이틀·HUD·지도·도감·포토모드�
 ```ts
 mountUi(root, bridge: UiBridge, opts?: UiOptions { menus; initial?: ScreenId[] }): UiHandle { screen: ReadonlySignal<ScreenId>; open(s); close(); toggleHelp(); dispose() }
 UiBridge { hud: ReadonlySignal<HudModel>; loading: ReadonlySignal<LoadingModel>; discoveries; places: ReadonlySignal<TravelPlace[]>; settings: Signal<SettingsModel>; map: MapSource { state; minZoom; maxZoom; load(); tile(z,x,y): Promise<MapTileData|null> };
-           hasSave: ReadonlySignal<boolean>; startPoints: {id, name: LocalName}[]; credits(): Promise<CreditsModel>; worldToMap(posWF); commands: UiCommands }
+           hasSave: ReadonlySignal<boolean>; startPoints: {id, name: LocalName}[]; credits(): Promise<CreditsModel>; photoCredit: string(포토 모드·저장 사진에 찍는 출처, 줄바꿈 `\n`); worldToMap(posWF); commands: UiCommands }
 UiCommands { pause(on); start(StartChoice {continue | new at}); fastTravel(id); setTime(ms); setWeather(mode, preset?); takePhoto(scale 1|2): Promise<Blob>(원본); setPhotoParams(p|null): boolean; storePhoto(thumb): Promise<{id, poiName}>; pickFocus(x, y): Promise<number|null>; exportSave(); importSave(f) }  // PhotoParams += weather; UiBridge.photoUrl?(id)
 ScreenId = boot|title|hud|pause|settings|credits|map|log|photo;  LoadingModel { stage caps|manifest|shaders|spawn|ready|error; progress; detail: Msg|null; webgpu; isolated; error }
 HudModel { mode; place: LocalName|null; timeMs; weather; tempC; prompt: Msg|null; notice; noticeSeq; guide: GuideModel|null; drive: DriveModel|null; train: TrainModel|null; groundLoading; fade 0..1; posWF; yawRad; gamepad; caption: Msg|null; captionSeq; outsideArea }  // caption = 효과음 자막(M11-T04 — 설정 captions일 때 2.5 s, 위쪽 가운데), outsideArea = 상세 구역 밖(미니맵 표식 `#sanpo-minimap-outside`, 12 §2.1)

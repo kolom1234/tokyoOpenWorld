@@ -121,6 +121,9 @@ export function createMockBridge(opts: { settings?: Partial<SettingsModel>; read
       { id: 'shinjuku-west', name: { ko: '신주쿠역 서쪽 출구', ja: '新宿駅西口', en: 'Shinjuku Sta. West Exit' } },
     ],
     credits: () => Promise.resolve(MOCK_CREDITS),
+    // 실제 표기와 같은 길이(두 줄) — 배율 150 % 배치 검사용.
+    photoCredit:
+      '© OpenStreetMap contributors · 3D都市モデル: 国土交通省 PLATEAU · 標高: 国土地理院\n測量法に基づく国土地理院長承認（使用）R 8JHs 697',
     worldToMap: (p) => ({ x: p.x, y: p.z }),
     map: {
       state: signal<'idle' | 'loading' | 'ready' | 'missing'>('missing'),

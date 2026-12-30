@@ -89,7 +89,7 @@ body.rendering #app .caps {
   pointer-events: none;
 }
 
-/* 상시 출처 표기(credits.ts, ODbL) — 게임 입력을 막지 않는다. */
+/* 상시 출처 표기(credits.ts, ODbL·측량법 승인 문구) — 두 줄(아래 36px), HUD는 그 위에 놓는다. 게임 입력을 막지 않는다. */
 .credits {
   position: fixed;
   right: 6px;
@@ -99,8 +99,15 @@ body.rendering #app .caps {
     sans-serif;
   color: rgba(255, 255, 255, 0.85);
   text-shadow: 0 0 3px rgba(0, 0, 0, 0.8);
+  text-align: right;
+  white-space: pre-line;
   pointer-events: none;
   z-index: 5;
+}
+
+/* 포토 모드는 오른쪽 패널이 이 자리를 가린다 — 같은 글을 패널 왼쪽에 그린다(@sanpo/ui `.photo-credit`). */
+body:has(.photo-credit) .credits {
+  visibility: hidden;
 }
 
 /* M10: 상태 표는 e2e 속성만 — 화면에는 @sanpo/ui 로딩 화면(오류 포함)이 나온다. */
