@@ -254,7 +254,7 @@
 - 이전(2026-09-30, M04-T03): staging = `20260929-99bffa8-ec1646fc`(MVP L0 294 + HLOD + 머티리얼, collision.bin 포함, 478파일 260.5 MB, dev 버킷), 코드 f031f80(walk). 이전 `20260929-b84bfa1-ec1646fc`·`20260929-c9a28d3-ec1646fc`(M03-T06). 이전 `20260928-b2d1e36-7fb58d45`(M02-T07). production 데이터 없음(첫 prod 퍼블리시 전까지 `/api/world/current` = no_build → 스모크는 경고만).
 
 ## 9. 공개(production) 절차·롤백 (M11-T06)
-**전제(사람)**: ① 국토지리원 측량법 제30조 사용 승인 → 승인번호를 ATTRIBUTION `gsi-dem` 표기·화면 표기에 반영(03 §6.1) ② PR 병합 ③ 각 production 쓰기 직전 사용자 확인.
+**전제(사람)**: ① 국토지리원 측량법 제30조 사용 승인 ✅(2026-12-22, R 8JHs 697 — ATTRIBUTION `gsi-dem`·화면·저장 사진에 표시, 03 §6.1) ② PR 병합 ③ 각 production 쓰기 직전 사용자 확인.
 요금제: Cloudflare 무료로 시작(사용자 결정 2026-10-19) → 현재 Workers Paid + R2 Paid(2026-10-31 확인) — 정적 에셋 요청은 무료·무제한, Worker는 `/world/*`·`/api/*`만, 포함량 점검 `usage.yml`(§6).
 
 | 단계 | 명령/위치 | 확인 |

@@ -1,12 +1,15 @@
 # PROGRESS
-Updated: 2026-12-27 (첫 포토 모드·첫 3인칭 멈춤 제거 ADR-0129 production ✅. production = 코드 ef8bb2c + 월드 `20261201-86b5612-8d96b9f4`)
+Updated: 2026-12-30 (국토지리원 측량법 승인번호 표시 — 배포 진행. production = 코드 ef8bb2c + 월드 `20261201-86b5612-8d96b9f4`)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: 첫 포토 모드·첫 3인칭 멈춤 없애기 — 미리 만든 셰이더 재사용(ADR-0129) ✅ production(PR #117, 2026-12-27)
+## Current Task: 국토지리원 측량법 사용 승인번호 표시(R 8JHs 697, 승인 2026-12-22)
+- Done: `apps/game/src/credits.ts` `GSI_APPROVAL`(상시 출처 둘째 줄), `UiBridge.photoCredit`(포토 모드 패널 왼쪽 + 저장 사진 `stampCredit`), ATTRIBUTION·lock·픽스처 출처, HUD 아래 여백 36 px, JMP2.0 메타데이터 `docs/legal/gsi-30/metadata-jmp20.xml`, 테스트 `apps/game/test/credits.test.ts`. 월드 재게시 없음.
+- Next step (정확히 한 걸음): production에서 표시를 확인한 뒤 사용자가 성과 제출 메일(URL·승인번호)을 보낸다. 승인 조건·기간(1년)·재신청 = `docs/legal/gsi-30/README.md`.
+## 이전 Task: 첫 포토 모드·첫 3인칭 멈춤 없애기 — 미리 만든 셰이더 재사용(ADR-0129) ✅ production(PR #117, 2026-12-27)
 - Done: three 패치 2곳(`RenderContexts` — MRT 패스는 호출 깊이와 무관한 컨텍스트, `Pipelines.shadowPromises` — 그림자 파이프라인 비동기), `renderer/async-shadows.ts`, 선컴파일 더미·부착물 풀을 장면 밖에서, 그레인 무늬는 켰을 때만 CPU 캔버스로. 테스트 `three-patch.test.ts`·`async-shadows.test.ts`.
 - 결과: 포토 모드 첫 열기 150–168 → 28–37 ms, 첫 V 163–188 → 19 ms, 시부야 입장 8.7 → 7.8 s, 입장 뒤 8 s의 100 ms 넘는 프레임 10–12 → 4–5번.
 - 발견: CPU가 다 차 있으면(다른 작업 ≈ 19코어) 입장 직후 5–9 s 멈춘다 — 변경 전후 같음, 느린 PC에서도 비슷할 수 있다. 재는 법: 새 프로필로 입장 뒤 16 s의 프레임 간격(200 ms 넘는 것).
-- Next step (정확히 한 걸음): 위 입장 직후 멈춤의 원인부터 가르기. 유력 후보 = 배치 페이지 첫 노드 빌드(파사드·지형·HLOD 9종, 각 30–50 ms)를 선컴파일에서 끝내기 — 빈 페이지를 버릴 때 노드 캐시가 사라지지 않게(ADR-0129 Consequences). 그다음 후보: 아바타 다리 그림자가 빠져 그림자가 발에서 떨어져 보임(변경 전부터), 메인 스레드 6 ms(렌더러를 워커로 옮기는 구조 변경).
+- 남은 후보(사용자 결정 2026-12-28: 입장 직후 멈춤은 하지 않음): 유력 후보 = 배치 페이지 첫 노드 빌드(파사드·지형·HLOD 9종, 각 30–50 ms)를 선컴파일에서 끝내기 — 빈 페이지를 버릴 때 노드 캐시가 사라지지 않게(ADR-0129 Consequences). 그다음 후보: 아바타 다리 그림자가 빠져 그림자가 발에서 떨어져 보임(변경 전부터), 메인 스레드 6 ms(렌더러를 워커로 옮기는 구조 변경).
 ## 이전 Task: 첫 메뉴 멈춤 없애기 — 메뉴 모양을 로딩 화면에서 미리 그리기(ADR-0128) ✅ production(PR #116, 2026-12-27)
 - Done: `StyleWarmup`(ui `screens/boot.tsx`, 64×48 px·`opacity:.01`), `.btn.focused` 규칙, 테스트. 원인 = 처음 온 사람의 브라우저가 메뉴 모양의 래스터 셰이더를 컴파일하며 GPU 프로세스를 막음.
 - 결과: 새 프로필 첫 Esc 최장 프레임 611–614 → 51–53 ms.
@@ -56,7 +59,7 @@ Updated: 2026-12-27 (첫 포토 모드·첫 3인칭 멈춤 제거 ADR-0129 produ
 - 남은 관찰: 트랜스코드 요청 2.0–2.7 ms(48회 중 5회, setReady +0.7–1.6 s) — 원인 확정이 필요하면 프리뷰·staging에서 CDP GC 추적(로컬은 재현 안 됨).
 - 다음 후보(서버 요청 증가 0 원칙): 렌더 CPU 2차(셀 슬롯 병합·그림자 캐스터 축소 — ADR-0100, 그림자 재질 진동 — ADR-0117) + T10 GPU 추가 절감(ADR-0113), 공원 나무 밀도(월드 재빌드 — 요요기·메이지 숲이 점 모임, ADR-0118), 포토 DOF 첫 켜기 2.3–6.7 s(셰이더 컴파일·발열), 골든 비결정성(`class-commercial` 돌출 간판·`road-ground-30m` 차량 가림), 상공 측광(그늘 벽 위주 → ≈ +0.4 EV 밝음), 벽 재질 매니페스트 반사율 보정(재빌드 때, ADR-0116 Alternatives), T11.c L1 원경 지붕 지도, 사진 지붕 위 절차 옥상 설비 정리. 기존 과제: 근경 반경 축소(ADR-0039).
 - ⚠️ 로컬 빌드 `20261018-82db354-aa09c5ca`에 landcover를 설치해 시험함(world.json 수정) — 배포는 새 빌드로만(같은 id 재게시 금지). 중간 빌드 `20261128-126582c-8d96b9f4`(T09 해시 상관 그대로)는 로컬에만 — 배포 금지.
-- Blockers: 🔶 측량법 제30조 사용 승인 — **2026-11-27 온라인 신청 완료**(원스톱 서비스 「申請を受け付けました」, 신청 ID는 메일) → 심사 7–14 영업일, 2주 넘게 회신 없으면 원스톱 페이지의 연락처 메일 → 승인 메일의 承認番号·표시 문구를 받으면 상시 출처 줄(`apps/game/src/credits.ts`)·지도·크레딧·ATTRIBUTION에 추가 + 배포 + 성과 제출(URL 메일). 신청 내용·실제 선택값 = `docs/legal/gsi-30/README.md` §신청 기록. 신청 뒤 GSI 로그인 ID 변경·삭제 금지. ODPT 키 없음.
+- Blockers: 측량법 제30조 사용 승인 ✅ 2026-12-22(R 8JHs 697 — `docs/legal/gsi-30/README.md`). ODPT 키 없음.
 - ⚠️ 발견(2026-11-26): ① 원경 지형 미표시 → M12-T02에서 수정. ② ✅ M12-T08에서 수정 — 상공(300 m+)에서 군중 처음 채우기가 끝나지 않았다(`crowd-sim.ts` spawnCandidate `halfExtents.y = 150` — 플레이어 높이 기준) → 항공 골든뷰 ready 안 됨·원경 군중 0. ③ 골든 ready가 HLOD 도착 전에 나는 경우가 있다(aerial-shinjuku-400m 1회 원경 0).
 
 ## Recently Completed
@@ -214,7 +217,7 @@ Updated: 2026-12-27 (첫 포토 모드·첫 3인칭 멈춤 제거 ADR-0129 produ
 - 프리뷰 URL은 staging Worker의 버전(`pr-<N>` 별칭)이며 staging 바인딩을 공유한다.
 
 ## Decisions Pending
-- 🔶 국토지리원 측량법 제30조 사용 승인(사용자 신청 — 03 §6.1) → 승인번호 받으면 ATTRIBUTION `gsi-dem`·화면 표기에 추가 후 T06
+- ✅ 국토지리원 측량법 제30조 사용 승인 2026-12-22(R 8JHs 697) — 화면·크레딧·저장 사진에 표시(03 §6.1)
 - M06 사전 2 ⚠️: 스크램블 등 PLATEAU 밖 횡단의 ≤ 0.5 m 수치 검증 — 고해상도 정사영상(유료·별도 라이선스 가능) 도입 여부.
 
 ## Pre-flight (사람이 해야 할 일)

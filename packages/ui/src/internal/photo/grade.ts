@@ -83,10 +83,33 @@ function applyGrade(ctx: Ctx, w: number, h: number, p: Pick<PhotoParams, 'whiteB
   ctx.globalCompositeOperation = 'source-over';
 }
 
-/** 원본 PNG → 그레이딩 PNG + 썸네일 JPEG(가로 360). 원본 비트맵은 바로 닫는다(4K 메모리 회수). */
+/** 출처 글자(오른쪽 아래, 그림자). 높이의 1.35 %, 가로가 모자라면 줄인다. 측량법 승인 조건 — 출력물에도 표시(03 §6.1). */
+export function stampCredit(ctx: Ctx, w: number, h: number, text: string): void {
+  const lines = text.split('\n');
+  const font = (px: number) => `${px}px system-ui, sans-serif`;
+  const base = Math.max(10, h * 0.0135);
+  ctx.font = font(base);
+  const widest = Math.max(1, ...lines.map((l) => ctx.measureText(l).width));
+  const px = base * Math.min(1, (w * 0.96) / widest);
+  ctx.font = font(px);
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'bottom';
+  ctx.shadowColor = 'rgba(0,0,0,.85)';
+  ctx.shadowBlur = px * 0.35;
+  ctx.fillStyle = 'rgba(255,255,255,.88)';
+  const pad = px * 0.6;
+  lines.forEach((l, i) => {
+    ctx.fillText(l, w - pad, h - pad - (lines.length - 1 - i) * px * 1.35);
+  });
+  ctx.shadowColor = 'transparent';
+  ctx.shadowBlur = 0;
+}
+
+/** 원본 PNG → 그레이딩 PNG(+ 출처 글자) + 썸네일 JPEG(가로 360, 글자 없음). 원본 비트맵은 바로 닫는다(4K 메모리 회수). */
 export async function gradePhoto(
   raw: Blob,
   p: PhotoParams,
+  credit: string,
 ): Promise<{ full: Blob; thumb: Blob; w: number; h: number }> {
   const bmp = await createImageBitmap(raw);
   const { width: w, height: h } = bmp;
@@ -95,12 +118,13 @@ export async function gradePhoto(
   ctx.drawImage(bmp, 0, 0);
   bmp.close();
   applyGrade(ctx, w, h, p);
-  const full = await c.convertToBlob({ type: 'image/png' });
   const tw = 360;
   const th = Math.round((h / w) * tw);
   const t = new OffscreenCanvas(tw, th);
   (t.getContext('2d') as Ctx).drawImage(c, 0, 0, tw, th);
   const thumb = await t.convertToBlob({ type: 'image/jpeg', quality: 0.82 });
+  stampCredit(ctx, w, h, credit);
+  const full = await c.convertToBlob({ type: 'image/png' });
   // 큰 캔버스 즉시 놓기(가비지 수집 전에 백킹 스토어를 줄인다).
   c.width = 1;
   c.height = 1;

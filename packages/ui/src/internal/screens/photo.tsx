@@ -205,7 +205,7 @@ async function shootPhoto(
   setNote('');
   try {
     const raw = await b.commands.takePhoto(scale);
-    const g = await gradePhoto(raw, ph);
+    const g = await gradePhoto(raw, ph, b.photoCredit);
     download(g.full, `tokyo-sanpo-${Date.now()}.png`);
     const r = await b.commands.storePhoto(g.thumb);
     setNote(
@@ -241,6 +241,9 @@ export function PhotoScreen(p: { bridge: UiBridge; back: () => void; pad: boolea
   return (
     <div class="screen photo" data-screen="photo">
       <Overlays ph={ph} />
+      <div class="photo-credit">
+        <span>{b.photoCredit}</span>
+      </div>
       <MenuScreen id="photo" class="photo-panel" pad={p.pad}>
         <h2>{t('photo.title')}</h2>
         <p class="note">{t(p.pad ? 'photo.controlsPad' : 'photo.controls')}</p>

@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  TOKYO SANPO 地形データのメタデータ(JMP2.0 = JIS X 7115 の日本版プロファイル)。
+  「測量法に基づく国土地理院長承認（使用）R 8JHs 697」の条件(4)による。使い方・検証方法は同じフォルダの README.md。
+  地形を作り直したら citation の改訂日・lineage・dateStamp を更新する。
+-->
+<MD_Metadata xsi:schemaLocation="http://zgate.gsi.go.jp/ch/jmp/ http://zgate.gsi.go.jp/ch/jmp/JMP20.xsd" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://zgate.gsi.go.jp/ch/jmp/" xmlns:jmp20="http://zgate.gsi.go.jp/ch/jmp/">
+  <identificationInfo>
+    <MD_DataIdentification>
+      <citation>
+        <title>「TOKYO SANPO」（ブラウザ3D散策ゲーム） 地形データ</title>
+        <date>
+          <date>2026-10-19</date>
+          <dateType>002</dateType>
+        </date>
+        <date>
+          <date>2026-12-01</date>
+          <dateType>003</dateType>
+        </date>
+      </citation>
+      <abstract>Webブラウザで動作する無料の3D散策ゲーム「TOKYO SANPO」（https://earthaimap.com）で、東京都渋谷区・新宿区周辺の地形を立体的に表示し、歩行者・車両の接地を判定するためのデータ。基盤地図情報 数値標高モデル（1mメッシュ、欠測部のみ5mメッシュ）を加工して作成した。表示用の三角形メッシュと、物理演算用の高さ格子（1m間隔）からなる。ゲームの表現のために成形・簡略化しており、測量や設計には使用できない。測量法に基づく国土地理院長承認（使用）R 8JHs 697（国地情使 第697号、令和8年12月22日）。</abstract>
+      <purpose>実際の地形の起伏を再現した仮想の東京を、一般の利用者がWebブラウザ上で散策できるようにするため。</purpose>
+      <status>004</status>
+      <pointOfContact>
+        <organisationName>TOKYO SANPO</organisationName>
+        <contactInfo>
+          <onlineResource>
+            <linkage>https://earthaimap.com</linkage>
+          </onlineResource>
+        </contactInfo>
+        <role>007</role>
+      </pointOfContact>
+      <resourceConstraints>
+        <MD_Constraints>
+          <useLimitation>測量法に基づく国土地理院長承認（使用）R 8JHs 697。使用期間は承認後1年間。出典：国土地理院（基盤地図情報 数値標高モデル）を加工して作成。</useLimitation>
+        </MD_Constraints>
+      </resourceConstraints>
+      <descriptiveKeywords>
+        <MD_Keywords>
+          <keyword>渋谷区</keyword>
+          <keyword>新宿区</keyword>
+          <type>002</type>
+        </MD_Keywords>
+        <MD_Keywords>
+          <keyword>地形</keyword>
+          <keyword>標高</keyword>
+          <keyword>3次元地形モデル</keyword>
+          <type>005</type>
+        </MD_Keywords>
+      </descriptiveKeywords>
+      <spatialRepresentationType>004</spatialRepresentationType>
+      <spatialRepresentationType>002</spatialRepresentationType>
+      <language>
+        <isoCode>jpn</isoCode>
+      </language>
+      <characterSet>004</characterSet>
+      <topicCategory>006</topicCategory>
+      <extent>
+        <description>使用した基盤地図情報の2次メッシュ 533935・533945 の範囲。このうち渋谷・原宿・新宿の約3.6km×5.4km（東経139.6809〜139.7206度、北緯35.6503〜35.6988度）を1m間隔の格子から作成した詳細な地形とし、その周辺は4m間隔に簡略化した遠景用の地形とする。</description>
+        <geographicElement>
+          <EX_GeographicBoundingBox>
+            <extentReferenceSystem>
+              <code>JGD2024 / (B,L)</code>
+            </extentReferenceSystem>
+            <westBoundLongitude>139.625</westBoundLongitude>
+            <eastBoundLongitude>139.75</eastBoundLongitude>
+            <southBoundLatitude>35.583333</southBoundLatitude>
+            <northBoundLatitude>35.75</northBoundLatitude>
+          </EX_GeographicBoundingBox>
+          <EX_GeographicDescription>
+            <geographicIdentifier>
+              <code>東京都渋谷区、新宿区及びその周辺</code>
+            </geographicIdentifier>
+          </EX_GeographicDescription>
+        </geographicElement>
+      </extent>
+    </MD_DataIdentification>
+  </identificationInfo>
+  <dataQualityInfo>
+    <DQ_DataQuality>
+      <scope>
+        <level>005</level>
+      </scope>
+      <lineage>
+        <LI_Lineage>
+          <statement>【原典資料】基盤地図情報 数値標高モデル 1mメッシュ（DEM1A、航空レーザ測量）及び5mメッシュ（DEM5A、航空レーザ測量）。2次メッシュ 533935、533945。作成年月日 2025年8月22日。国土地理院の基盤地図情報ダウンロードサービスから2026年9月27日に取得（JPGIS（GML）形式）。
+【作成工程】
+1. GDAL により平面直角座標系第IX系の1m間隔の格子に再標本化した。1mメッシュは双一次補間とし、その欠測部のみ5mメッシュを双三次補間で補完した。残る欠測は周囲からの逆距離加重で補間した。
+2. ゲーム用に地形を成形した。建物の底面の範囲を建物の最低地盤高で平坦化し、車道を横断勾配2%の舗装面に整形し、歩道を車道より0.15m高くした。公園等は元の標高を維持した。
+3. 256m四方のセルごとに、表示用の三角形メッシュ（RTIN法で簡略化、鉛直誤差5cm以内）と、物理演算用の高さ格子（1m間隔 257×257点、0.01m単位）を作成した。
+4. 遠景用に、成形後の1m格子を4m間隔に簡略化したメッシュ（1km四方のセル）を作成した。
+【併用した資料】建物・道路の範囲は国土交通省 Project PLATEAU 3D都市モデル及び OpenStreetMap による。上記範囲の外側の遠景は、地理院タイル（標高タイル）を出典を明示して加工したものであり、この承認の対象ではない。
+【履歴】2026年10月19日公開。2026年12月1日に地形を含むデータ一式を再作成。2026年12月22日に測量成果の使用承認（R 8JHs 697）。</statement>
+        </LI_Lineage>
+      </lineage>
+    </DQ_DataQuality>
+  </dataQualityInfo>
+  <distributionInfo>
+    <MD_Distribution>
+      <distributionFormat>
+        <MD_Format>
+          <name>TKC（ゲーム独自のバイナリ形式。glTF 2.0 バイナリ及びgzip圧縮の格子データを格納）</name>
+          <version>1</version>
+        </MD_Format>
+      </distributionFormat>
+      <transferOptions>
+        <MD_DigitalTransferOptions>
+          <onLine>
+            <linkage>https://earthaimap.com</linkage>
+            <description>ゲーム（ブラウザの画面に3DCGとして表示）</description>
+          </onLine>
+        </MD_DigitalTransferOptions>
+      </transferOptions>
+    </MD_Distribution>
+  </distributionInfo>
+  <referenceSystemInfo>
+    <MD_ReferenceSystem>
+      <referenceSystemIdentifier>
+        <code>JGD2011, TP / 9 (X,Y), H</code>
+      </referenceSystemIdentifier>
+    </MD_ReferenceSystem>
+  </referenceSystemInfo>
+  <fileIdentifier>tokyo-sanpo-terrain_20261201</fileIdentifier>
+  <language>
+    <isoCode>jpn</isoCode>
+  </language>
+  <characterSet>004</characterSet>
+  <hierarchyLevel>005</hierarchyLevel>
+  <contact>
+    <organisationName>TOKYO SANPO</organisationName>
+    <contactInfo>
+      <onlineResource>
+        <linkage>https://earthaimap.com</linkage>
+      </onlineResource>
+    </contactInfo>
+    <role>007</role>
+  </contact>
+  <dateStamp>2026-12-30</dateStamp>
+  <metadataStandardName>JMP</metadataStandardName>
+  <metadataStandardVersion>2.0</metadataStandardVersion>
+</MD_Metadata>

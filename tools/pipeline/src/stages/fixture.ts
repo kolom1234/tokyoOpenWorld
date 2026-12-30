@@ -35,8 +35,8 @@ const I18N: Record<string, { title: string; en: string; ko: string }> = {
   },
   'gsi-dem': {
     title: '基盤地図情報 数値標高モデル（DEM1A/5A）',
-    en: 'Source: GSI Fundamental Geospatial Data, Digital Elevation Model, processed',
-    ko: '출처: 국토지리원 기반지도정보 수치표고모델을 가공하여 작성',
+    en: 'Source: GSI Fundamental Geospatial Data, Digital Elevation Model, processed. Used with the approval of the Director-General of GSI under the Survey Act: 測量法に基づく国土地理院長承認（使用）R 8JHs 697',
+    ko: '출처: 국토지리원 기반지도정보 수치표고모델을 가공하여 작성. 측량법에 따른 국토지리원장 사용 승인: 測量法に基づく国土地理院長承認（使用）R 8JHs 697',
   },
 };
 
