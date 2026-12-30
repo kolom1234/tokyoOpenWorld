@@ -1,10 +1,10 @@
 # PROGRESS
-Updated: 2026-12-30 (국토지리원 측량법 승인번호 표시 — 배포 진행. production = 코드 ef8bb2c + 월드 `20261201-86b5612-8d96b9f4`)
+Updated: 2026-12-30 (국토지리원 측량법 승인번호 표시 production ✅. production = 코드 fed9d39 + 월드 `20261201-86b5612-8d96b9f4`)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: 국토지리원 측량법 사용 승인번호 표시(R 8JHs 697, 승인 2026-12-22)
+## Current Task: 국토지리원 측량법 사용 승인번호 표시(R 8JHs 697, 승인 2026-12-22) ✅ production(PR #118, 2026-12-30)
 - Done: `apps/game/src/credits.ts` `GSI_APPROVAL`(상시 출처 둘째 줄), `UiBridge.photoCredit`(포토 모드 패널 왼쪽 + 저장 사진 `stampCredit`), ATTRIBUTION·lock·픽스처 출처, HUD 아래 여백 36 px, JMP2.0 메타데이터 `docs/legal/gsi-30/metadata-jmp20.xml`, 테스트 `apps/game/test/credits.test.ts`. 월드 재게시 없음.
-- Next step (정확히 한 걸음): production에서 표시를 확인한 뒤 사용자가 성과 제출 메일(URL·승인번호)을 보낸다. 승인 조건·기간(1년)·재신청 = `docs/legal/gsi-30/README.md`.
+- Next step (정확히 한 걸음): 사용자가 성과 제출 메일(URL·승인번호)을 보낸다 → 보낸 날짜를 `docs/legal/gsi-30/README.md` 조건 표에 적는다. 승인 조건·기간(1년)·재신청 = `docs/legal/gsi-30/README.md`.
 ## 이전 Task: 첫 포토 모드·첫 3인칭 멈춤 없애기 — 미리 만든 셰이더 재사용(ADR-0129) ✅ production(PR #117, 2026-12-27)
 - Done: three 패치 2곳(`RenderContexts` — MRT 패스는 호출 깊이와 무관한 컨텍스트, `Pipelines.shadowPromises` — 그림자 파이프라인 비동기), `renderer/async-shadows.ts`, 선컴파일 더미·부착물 풀을 장면 밖에서, 그레인 무늬는 켰을 때만 CPU 캔버스로. 테스트 `three-patch.test.ts`·`async-shadows.test.ts`.
 - 결과: 포토 모드 첫 열기 150–168 → 28–37 ms, 첫 V 163–188 → 19 ms, 시부야 입장 8.7 → 7.8 s, 입장 뒤 8 s의 100 ms 넘는 프레임 10–12 → 4–5번.

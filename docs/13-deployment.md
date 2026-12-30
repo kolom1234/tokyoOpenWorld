@@ -167,6 +167,9 @@
 - **production 장면 패스 GPU(2026-12-26, 사용자 위임 — Claude가 staging 확인 뒤 승인, 코드만)**: Deploy 08166ad(PR #113 — ADR-0125 그리기 순서 고정·셀 조각 컬링 + PR #112 배포 기록). 승인 17:08 UTC 12-25, 잡 완료 확인 17:14 이후.
   새 번들(엔트리 `index-BTHsU5Q2.js`), staging·production 걷기 2.7 m·C 자유 비행 28.3–28.4 m·구역 밖 28.0–28.1 m·C 뒤 2.7 m·이어하기 걷기, 배치 페이지 11, 콘솔 오류 0.
   부팅(걷기 진입) staging 첫 방문 14.0 s(엣지 MISS) → 번갈아 3회 staging 9.4–10.4 / 이전 production 9.9–11.0 s로 차이 없음, 배포 뒤 production 12.2 s.
+- **production 국토지리원 승인번호 표시(2026-12-30, 사용자 요청 — Claude가 staging 확인 뒤 승인, 코드만)**: Deploy fed9d39(PR #118 — 측량법 승인 문구 `R 8JHs 697` 화면·포토 모드·저장 사진·크레딧 + JMP2.0 메타데이터 + PR #117 배포 기록). 승인 14:49 UTC.
+  staging(`index-BYgcrGBt.js`)·production(`index-qyLilFey.js`): 네 곳 모두 승인 문구 확인, 걷기 2.6·2.7 m, C 자유 비행 28.2–28.3 m, 이어하기 걷기, 콘솔 오류 0. 부팅 staging 12.0 · 이전 production 11.3 · 새 production 10.7 s.
+  staging 배포 직후 약 1분은 옛 엔트리·옛 `/credits.json`이 섞여 나왔다(크레딧에 문구가 빠져 보임) — 엔트리 이름이 배포 로그와 같은지 본 뒤 확인할 것.
 - **production 첫 포토 모드·첫 3인칭 멈춤 제거(2026-12-27, 사용자 위임 — Claude가 staging 확인 뒤 승인, 코드만)**: Deploy ef8bb2c(PR #117 — ADR-0129 미리 만든 셰이더 재사용·그림자 파이프라인 비동기 + PR #116 배포 기록).
   staging(`index-CdWY99O3.js`)·production(`index-C-ZvQrob.js`): 콘솔 오류 0. 확인 내내 같은 컴퓨터의 다른 작업이 CPU를 ≈ 100 % 써서 입장 직후 5–9 s 멈춤이 **두 버전 모두** 나왔고, 그때 누른 키가 밀려 스모크의 이동 거리가 몇 번 어긋났다(staging 4회 중 2회 정상, 배포 뒤 production 2회는 콘솔 오류 0이지만 첫 키가 밀림). 부하 없는 상태의 배포 번들 확인은 하지 못했다 — 부하 없는 비교는 배포 전 dev 서버 것(ADR-0129)뿐이다.
   그래서 같은 부하에서 번갈아 비교해 판정했다 — 첫 포토 모드 최장 프레임 이전 3.0–5.9 s(4회) → 59–65 ms(5회), C 전환 58–2279 → 17–621 ms. 배포 뒤 production: 포토 61 · V 26 · C 19 ms. 배포 전 production은 부하가 없을 때 첫 포토 모드 330 ms, 부하가 막 시작될 때 첫 V 381 ms였다.
