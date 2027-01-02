@@ -183,15 +183,15 @@ function bus(t: VehicleTypeInfo, lod: VehicleLod): B {
   return b;
 }
 
-/** 차종(core VEHICLE_TYPES 순서) × LOD → 기하. */
-export function buildVehicleGeometry(type: number, lod: VehicleLod): BufferGeometry {
+/** 차종(core VEHICLE_TYPES 순서) × LOD → 기하. ridden = 자전거에 탄 사람까지(교통은 늘, 플레이어 것은 타는 중만) — 다른 차종은 무시. */
+export function buildVehicleGeometry(type: number, lod: VehicleLod, ridden = true): BufferGeometry {
   const t = VEHICLE_TYPES[type] ?? (VEHICLE_TYPES[0] as VehicleTypeInfo);
   const profile = PROFILES[t.name];
   if (t.name === 'taxi') return taxi(t, lod).build();
   if (profile) return car(t, profile, lod).build();
   if (t.name === 'keiTruck') return keiTruck(t, lod).build();
   if (t.name === 'deliveryTruck') return deliveryTruck(t, lod).build();
-  if (t.name === 'bicycle') return bicycleModel(t, lod).build();
+  if (t.name === 'bicycle') return bicycleModel(t, lod, ridden).build();
   return bus(t, lod).build();
 }
 

@@ -39,8 +39,8 @@ export interface PlayerVehicles {
   dispose(): void;
 }
 
-function createSlot(type: number, material: Material): Slot {
-  const base = buildVehicleGeometry(type, 0);
+function createSlot(type: number, ridden: boolean, material: Material): Slot {
+  const base = buildVehicleGeometry(type, 0, ridden);
   const geo = new InstancedBufferGeometry();
   for (const [name, a] of Object.entries(base.attributes)) geo.setAttribute(name, a);
   geo.setIndex(base.index);
@@ -56,6 +56,7 @@ function createSlot(type: number, material: Material): Slot {
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   mesh.userData.type = type;
+  mesh.userData.ridden = ridden;
   return { mesh, vars, move, lastTurns: 0, seen: false };
 }
 
@@ -78,7 +79,7 @@ function dropSlot(slots: Map<number, Slot>, id: number, s: Slot): void {
   slots.delete(id);
 }
 
-/** 목록 → 메시(차종이 바뀌면 새로, 없어진 ID는 정리). root = 새 메시를 붙일 그룹. */
+/** 목록 → 메시(차종·탄 사람이 바뀌면 새로 — 정점 배치·머티리얼이 같아 파이프라인은 그대로, 없어진 ID는 정리). root = 새 메시를 붙일 그룹. */
 function updateSlots(
   slots: Map<number, Slot>,
   list: readonly PlayerVehicleDraw[],
@@ -89,12 +90,12 @@ function updateSlots(
   const live = new Set<number>();
   for (const v of list) {
     let s = slots.get(v.id);
-    if (s && s.mesh.userData.type !== v.type) {
+    if (s && (s.mesh.userData.type !== v.type || s.mesh.userData.ridden !== v.ridden)) {
       dropSlot(slots, v.id, s);
       s = undefined;
     }
     if (!s) {
-      s = createSlot(v.type, material);
+      s = createSlot(v.type, v.ridden, material);
       slots.set(v.id, s);
       root.add(s.mesh);
     }
@@ -128,7 +129,7 @@ export function createPlayerVehicles(): PlayerVehicles {
       if (!material) return () => undefined;
       const made: Object3D[] = [];
       for (const t of types) {
-        const s = createSlot(t, material);
+        const s = createSlot(t, true, material);
         s.mesh.position.set(0, -1000, 0);
         root.add(s.mesh);
         made.push(s.mesh);
