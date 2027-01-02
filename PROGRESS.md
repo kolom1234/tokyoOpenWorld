@@ -1,8 +1,12 @@
 # PROGRESS
-Updated: 2026-12-30 (국토지리원 측량법 승인번호 표시 production ✅. production = 코드 fed9d39 + 월드 `20261201-86b5612-8d96b9f4`)
+Updated: 2027-01-02 (전체 검토 결함 4건 수정 — PR, 배포 전. production = 코드 fed9d39 + 월드 `20261201-86b5612-8d96b9f4`)
 
 ## Current Milestone: M12 Visual Fidelity I (그래픽 개선 1–4단계 — 서버 요청 증가 0) — S1–S6·T08 ✅ production(2026-11-27), T09 A1·T10 A2 ✅ production(2026-11-30), T11 B1 ✅ production(2026-12-03). M11 ✅ 공개 https://earthaimap.com (2026-10-19)
-## Current Task: 국토지리원 측량법 사용 승인번호 표시(R 8JHs 697, 승인 2026-12-22) ✅ production(PR #118, 2026-12-30)
+## Current Task: 전체 검토(2027-01-02) 결함 4건 수정 — 브랜치 `claude/next-2026-12-30`, PR 올림·배포 전
+- Done: ① 물리 워커 재시작 복구(ADR-0130 — `physics/host/recovery.ts`, `PhysicsService.onRestart`, 배선 `streaming-physics`·`world-late`) ② 안 탄 자전거의 탄 사람 제거(`PlayerVehicleDraw.ridden`)
+  ③ 걸은 거리 누적을 세이브에서 이어 감(`SaveParts.walked`, 내보내기 포함) ④ dev 의존성 ws 8.23.1 → 8.23.4(권고 4건, `pnpm audit` 0건).
+- Next step (정확히 한 걸음): CI 통과 → 자동 병합 → staging 스모크 → production 승인(월드 재게시 없음) → docs/13 §8 기록. 검토에서 남긴 것(사용자 결정 — 이번엔 안 함): GPU 장치 끊김 처리, 탭 닫을 때 저장, 저장 실패·워커 포기 알림, 실측 정확도 자동 검사, 메인 스레드 성능, 시작 화면 다국어·공유 태그.
+## 이전 Task: 국토지리원 측량법 사용 승인번호 표시(R 8JHs 697, 승인 2026-12-22) ✅ production(PR #118, 2026-12-30)
 - Done: `apps/game/src/credits.ts` `GSI_APPROVAL`(상시 출처 둘째 줄), `UiBridge.photoCredit`(포토 모드 패널 왼쪽 + 저장 사진 `stampCredit`), ATTRIBUTION·lock·픽스처 출처, HUD 아래 여백 36 px, JMP2.0 메타데이터 `docs/legal/gsi-30/metadata-jmp20.xml`, 테스트 `apps/game/test/credits.test.ts`. 월드 재게시 없음.
 - Next step (정확히 한 걸음): 성과 제출 메일은 2026-12-31 01:36 KST에 보냈다. 본문 URL이 구글 리디렉션 주소로 바뀌어 나가서 01:38에 정정 메일도 보냈다 → 심사계 답장이 오면 `docs/legal/gsi-30/README.md`에 적는다(연말연시 휴무로 1월 초 이후). 다음 작업은 사용자가 정한다. 승인 조건·기간(1년)·재신청 = `docs/legal/gsi-30/README.md`.
 ## 이전 Task: 첫 포토 모드·첫 3인칭 멈춤 없애기 — 미리 만든 셰이더 재사용(ADR-0129) ✅ production(PR #117, 2026-12-27)

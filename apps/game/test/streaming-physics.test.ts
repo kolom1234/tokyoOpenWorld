@@ -1,4 +1,5 @@
-// streaming → physics 배선(M04-T02): 물리 반경 안 live L0 셀만 가까운 순으로 requestSections → addCell, 반경 × 1.25 밖·해제 → removeCell, 동시 요청 제한.
+// streaming → physics 배선(M04-T02): 물리 반경 안 live L0 셀만 가까운 순으로 requestSections → addCell, 반경 × 1.25 밖·해제 → removeCell, 동시 요청 제한,
+// 물리 워커 재시작(01 §9) → 넣었던 셀을 다시 요청.
 import { type CellKey, createLogger, type ModeId, packCellKey, type Vec3d } from '@sanpo/core';
 import type { CellPayload } from '@sanpo/tile-format';
 import { describe, expect, it } from 'vitest';
@@ -49,7 +50,12 @@ describe('streaming → physics wiring', () => {
     const w = createStreamingPhysicsWiring({
       streaming: s.api,
       bus: s.bus,
-      physics: { addCell: (k) => added.push(k), removeCell: (k) => removed.push(k), setFocus: () => undefined },
+      physics: {
+        addCell: (k) => added.push(k),
+        removeCell: (k) => removed.push(k),
+        setFocus: () => undefined,
+        onRestart: () => () => undefined,
+      },
       player: () => player,
       log: createLogger({ level: 'error' }),
       now: () => t,
@@ -78,5 +84,49 @@ describe('streaming → physics wiring', () => {
     s.evict(packCellKey(0, 1, 0));
     expect(removed).toContain(packCellKey(0, 1, 0));
     w.dispose();
+  });
+
+  it('asks for every added cell again when the physics worker restarts (nearest first, no wait for the interval)', async () => {
+    const s = fakeStreaming();
+    const added: CellKey[] = [];
+    let restart: (() => void) | undefined;
+    let t = 0;
+    const w = createStreamingPhysicsWiring({
+      streaming: s.api,
+      bus: s.bus,
+      physics: {
+        addCell: (k) => added.push(k),
+        removeCell: () => undefined,
+        setFocus: () => undefined,
+        onRestart: (h) => {
+          restart = h;
+          return () => {
+            restart = undefined;
+          };
+        },
+      },
+      player: () => ({ posWF: { x: 128, y: 20, z: 128 }, mode: 'walk' as ModeId }),
+      log: createLogger({ level: 'error' }),
+      now: () => t,
+    });
+    const settle = async () => {
+      w.system.update({} as never);
+      for (const p of s.pending.splice(0)) p.resolve({});
+      await flush();
+    };
+    s.live(1, 0);
+    s.live(0, 0);
+    await settle();
+    const both = [packCellKey(0, 0, 0), packCellKey(0, 1, 0)];
+    expect(added).toEqual(both);
+    t += 300;
+    await settle();
+    expect(added).toEqual(both); // 이미 넣은 셀은 다시 요청하지 않는다
+    restart?.();
+    expect(w.stats().added).toBe(0);
+    await settle(); // 시각이 그대로여도(250 ms 간격 전) 바로
+    expect(added).toEqual([...both, ...both]);
+    w.dispose();
+    expect(restart).toBeUndefined();
   });
 });

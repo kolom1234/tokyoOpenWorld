@@ -2,7 +2,6 @@
 // step(메인 시계 targetS + 명령 묶음)을 보내고 스냅샷을 읽는다. pose()는 렌더 시각(지금 − 지연)으로 보간.
 import type { CellKey, GameSystem, Vec3d, WorkerSupervisor } from '@sanpo/core';
 import type {
-  BodyHandle,
   JoltBuild,
   PhysicsConfig,
   PhysicsDeps,
@@ -12,19 +11,13 @@ import type {
   Pose,
   RayHit,
 } from '../api.ts';
-import { createCommandQueue } from './host/command-queue.ts';
-import { createSnapshotHistory, readSab } from './host/snapshot-reader.ts';
+import { cellApi, createTracking, type Tracking } from './host/cells-rays.ts';
+import { type CommandQueue, createCommandQueue } from './host/command-queue.ts';
+import { createHandles, type Handles } from './host/handles.ts';
+import { createRecovery, emptyPose, type Recovery } from './host/recovery.ts';
+import { createSnapshotHistory, readSab, type SnapshotHistory } from './host/snapshot-reader.ts';
 import { createVehicleReader } from './host/vehicle-reader.ts';
-import {
-  type Command,
-  FRAME_F64,
-  type FromWorker,
-  isIsolated,
-  MAX_BODIES,
-  SLOT_BITS,
-  SNAPSHOT_BYTES,
-  slotOf,
-} from './protocol.ts';
+import { type Command, FRAME_F64, type FromWorker, isIsolated, SNAPSHOT_BYTES, slotOf } from './protocol.ts';
 import { sabViews } from './worker/snapshot-writer.ts';
 import { PHYSICS_WORKER_URL } from './worker/url.ts';
 
@@ -47,7 +40,7 @@ export function anchorOf(p: Readonly<Vec3d>, gridM: number): Vec3d {
   return { x: Math.round(p.x / gridM) * gridM + 0, y: 0, z: Math.round(p.z / gridM) * gridM + 0 };
 }
 
-function workerTransport(supervisor: WorkerSupervisor): PhysicsTransport & { onRestart(h: () => void): void } {
+function workerTransport(supervisor: WorkerSupervisor): PhysicsTransport {
   const w = supervisor.spawn(
     'physics',
     // URL = Vite `?worker&url`(worker/url.ts) — apps/game이 부팅 때 같은 URL을 선로딩해 캐시에서 바로 뜬다(ADR-0120).
@@ -58,31 +51,6 @@ function workerTransport(supervisor: WorkerSupervisor): PhysicsTransport & { onR
     onMessage: (h) => w.onMessage(h),
     onRestart: (h) => void w.onRestart(h),
     terminate: () => w.terminate(),
-  };
-}
-
-/** 핸들 = 슬롯 | (세대 << SLOT_BITS). */
-function createHandles(): { alloc(): BodyHandle; free(h: BodyHandle): void; readonly count: number } {
-  const gen = new Uint32Array(MAX_BODIES);
-  const used = new Uint8Array(MAX_BODIES);
-  let count = 0;
-  return {
-    alloc() {
-      const slot = used.indexOf(0);
-      if (slot < 0) throw new Error(`physics: body slots exhausted (${MAX_BODIES})`);
-      used[slot] = 1;
-      count++;
-      gen[slot] = ((gen[slot] ?? 0) + 1) & 0xffff;
-      return (slot | ((gen[slot] ?? 0) << SLOT_BITS)) as BodyHandle;
-    },
-    free(h) {
-      const s = slotOf(h);
-      if (used[s]) count--;
-      used[s] = 0;
-    },
-    get count() {
-      return count;
-    },
   };
 }
 
@@ -97,8 +65,9 @@ interface Link {
   off(): void;
 }
 
-/** 전송 메시지 처리 + init(재시작 시 다시). */
+/** 전송 메시지 처리. restarted = 워커가 다시 떴다(init을 보낸 직후 — 여기서 상태를 다시 넣는다). */
 interface Handlers {
+  restarted(): void;
   snapshot(f: Float64Array): void;
   cellLoaded(key: CellKey): void;
   rayHit(id: number, hit: RayHit | null): void;
@@ -127,31 +96,22 @@ function connect(
     else if (m.t === 'rayHit') on.rayHit(m.id, m.hit);
     else if (m.t === 'warn') log.warn(m.message);
   });
-  (transport as { onRestart?(h: () => void): void }).onRestart?.(() => {
+  transport.onRestart?.(() => {
     st.ready = false;
-    log.warn('physics worker restarted — bodies lost, re-init');
+    log.warn('physics worker restarted — re-init, restoring bodies and colliders');
     init();
+    on.restarted();
   });
   init();
   return { st, ready, off };
-}
-
-function emptyPose(): Pose {
-  return {
-    posWF: { x: 0, y: 0, z: 0 },
-    quat: { x: 0, y: 0, z: 0, w: 1 },
-    linVel: { x: 0, y: 0, z: 0 },
-    grounded: false,
-    groundMaterial: 0,
-    escalator: false,
-  };
 }
 
 /** 'physics'(phase 30): 준비되면 프레임마다 step 전송 + (SAB) 새 스냅샷 읽기. */
 function createStepSystem(
   transport: PhysicsTransport,
   link: Link,
-  queue: ReturnType<typeof createCommandQueue>,
+  queue: CommandQueue,
+  beforeStep: () => void,
   now: () => number,
   views: ReturnType<typeof sabViews> | undefined,
   onSnapshot: (f: Float64Array) => void,
@@ -163,6 +123,7 @@ function createStepSystem(
     phase: PHYSICS_PHASE,
     update() {
       if (!st.ready) return;
+      beforeStep();
       transport.post({ t: 'step', targetS: now() / 1000, cmds: queue.drain() });
       const seq = views ? readSab(views.header, views.frames, st.seq, scratch) : null;
       if (seq !== null) {
@@ -178,31 +139,6 @@ function createStepSystem(
   };
 }
 
-/** 셀 콜라이더 적재 상태(워커 cellLoaded 알림) + 레이캐스트 대기(id → resolve). */
-function createTracking() {
-  const loaded = new Set<CellKey>();
-  const rays = new Map<number, (h: RayHit | null) => void>();
-  let rayId = 0;
-  return {
-    loaded,
-    handlers: (history: ReturnType<typeof createSnapshotHistory>): Handlers => ({
-      snapshot: (f) => history.push(f),
-      cellLoaded: (key) => loaded.add(key),
-      rayHit(id, hit) {
-        rays.get(id)?.(hit);
-        rays.delete(id);
-      },
-    }),
-    ray(post: (id: number) => void): Promise<RayHit | null> {
-      const id = ++rayId;
-      return new Promise((resolve) => {
-        rays.set(id, resolve);
-        post(id);
-      });
-    },
-  };
-}
-
 type BodyApi = Pick<
   PhysicsService,
   'debugSpawnBox' | 'spawnCharacter' | 'setCharacterInput' | 'despawn' | 'teleport' | 'pose'
@@ -210,11 +146,7 @@ type BodyApi = Pick<
 type VehicleApi = Pick<PhysicsService, 'spawnVehicle' | 'setVehicleInput' | 'vehicleState' | 'setSurfaceWetness'>;
 
 /** 플레이어 차량(M08-T01): 생성·입력 명령, 최신 스냅샷 차량 기록. */
-function vehicleApi(
-  queue: ReturnType<typeof createCommandQueue>,
-  handles: ReturnType<typeof createHandles>,
-  history: ReturnType<typeof createSnapshotHistory>,
-): VehicleApi {
+function vehicleApi(queue: CommandQueue, handles: Handles, history: SnapshotHistory): VehicleApi {
   const reader = createVehicleReader(() => history.latest);
   return {
     spawnVehicle(kind, posWF, yaw, params) {
@@ -228,12 +160,12 @@ function vehicleApi(
     setSurfaceWetness: (w) => queue.push({ c: 'wetness', w }),
   };
 }
-type CellApi = Pick<PhysicsService, 'addCell' | 'removeCell' | 'hasCell' | 'raycast' | 'sphereCast'>;
 
 function bodyApi(
-  queue: ReturnType<typeof createCommandQueue>,
-  handles: ReturnType<typeof createHandles>,
-  history: ReturnType<typeof createSnapshotHistory>,
+  queue: CommandQueue,
+  handles: Handles,
+  history: SnapshotHistory,
+  heldPose: Recovery['heldPose'],
   renderTimeS: () => number,
 ): BodyApi {
   const poses = new Map<number, Pose>();
@@ -267,35 +199,8 @@ function bodyApi(
     pose(h) {
       const p = poses.get(h) ?? emptyPose();
       poses.set(h, p);
-      return history.sample(slotOf(h), h, renderTimeS(), p) ? p : undefined;
+      return history.sample(slotOf(h), h, renderTimeS(), p) || heldPose(h, p) ? p : undefined;
     },
-  };
-}
-
-function cellApi(
-  transport: PhysicsTransport,
-  queue: ReturnType<typeof createCommandQueue>,
-  track: ReturnType<typeof createTracking>,
-): CellApi {
-  return {
-    addCell(key, originWF, jcol, hf) {
-      track.loaded.delete(key);
-      const transfer: Transferable[] = [];
-      if (jcol) transfer.push(jcol);
-      if (hf) transfer.push(hf.data.buffer as ArrayBuffer);
-      transport.post({ t: 'addCell', key, originWF: { ...originWF }, jcol, hf }, transfer);
-    },
-    removeCell(key) {
-      track.loaded.delete(key);
-      queue.push({ c: 'removeCell', key });
-    },
-    hasCell: (key) => track.loaded.has(key),
-    raycast: (originWF, dir, maxDist) =>
-      track.ray((id) => transport.post({ t: 'ray', id, originWF: { ...originWF }, dir: { ...dir }, maxDist })),
-    sphereCast: (originWF, dir, radius, maxDist) =>
-      track.ray((id) =>
-        transport.post({ t: 'sphere', id, originWF: { ...originWF }, dir: { ...dir }, radius, maxDist }),
-      ),
   };
 }
 
@@ -315,6 +220,29 @@ function pausableClock(raw: () => number): { now: () => number; setPaused: (on: 
   };
 }
 
+/** 워커 메시지 → 스냅샷·셀·레이 기록. 다시 떴으면 기록을 비우고 상태를 되살린 뒤 구독자(셀·직결 포트 배선)에게 알린다. */
+function messageHandlers(
+  history: SnapshotHistory,
+  track: Tracking,
+  recovery: Recovery,
+): Handlers & Pick<PhysicsService, 'onRestart'> {
+  const subs = new Set<() => void>();
+  return {
+    snapshot: (f) => history.push(f),
+    cellLoaded: track.cellLoaded,
+    rayHit: track.rayHit,
+    restarted() {
+      track.reset();
+      recovery.restore();
+      for (const h of subs) h();
+    },
+    onRestart(h) {
+      subs.add(h);
+      return () => void subs.delete(h);
+    },
+  };
+}
+
 export function createPhysics(deps: PhysicsDeps): PhysicsService {
   const cfg: PhysicsConfig = { ...DEFAULT_PHYSICS_CONFIG, ...deps.config };
   const clock = pausableClock(deps.now ?? (() => performance.now()));
@@ -325,8 +253,10 @@ export function createPhysics(deps: PhysicsDeps): PhysicsService {
   const sab = isolation === 'shared' ? new SharedArrayBuffer(SNAPSHOT_BYTES) : null;
   const transport = deps.transport ?? (deps.supervisor ? workerTransport(deps.supervisor) : undefined);
   if (!transport) throw new Error('physics: supervisor or transport required');
-  const queue = createCommandQueue();
   const history = createSnapshotHistory();
+  // 명령은 모두 복구 기억을 거친다 — 워커가 다시 뜨면 바디·정적 묶음·젖음을 같은 핸들로 되살린다(host/recovery.ts).
+  const recovery = createRecovery(createCommandQueue(), history, () => now() / 1000);
+  const queue = recovery.queue;
   const handles = createHandles();
   const track = createTracking();
   const init = (): void =>
@@ -338,13 +268,15 @@ export function createPhysics(deps: PhysicsDeps): PhysicsService {
       maxSteps: cfg.maxStepsPerTick,
       cellBudgetMs: cfg.cellBudgetMs,
     });
-  const link = connect(transport, init, track.handlers(history), deps.log.child('physics'), isolation);
+  const handlers = messageHandlers(history, track, recovery);
+  const link = connect(transport, init, handlers, deps.log.child('physics'), isolation);
   const views = sab ? sabViews(sab) : undefined;
-  const system = createStepSystem(transport, link, queue, now, views, (f) => history.push(f));
+  const release = (): void => recovery.release(track.loaded);
+  const system = createStepSystem(transport, link, queue, release, now, views, (f) => history.push(f));
   return {
     ready: link.ready,
     isolation,
-    ...bodyApi(queue, handles, history, () => now() / 1000 - cfg.interpolationDelayS),
+    ...bodyApi(queue, handles, history, recovery.heldPose, () => now() / 1000 - cfg.interpolationDelayS),
     ...cellApi(transport, queue, track),
     ...vehicleApi(queue, handles, history),
     setFocus(p) {
@@ -359,6 +291,7 @@ export function createPhysics(deps: PhysicsDeps): PhysicsService {
     setTrainCars: (data) => queue.push({ c: 'trains', data }),
     setStaticGroup: (name, group) => queue.push({ c: 'statics', name, group }),
     setPaused: clock.setPaused,
+    onRestart: handlers.onRestart,
     stats: () => ({ ...statsOf(history.latest, link.st, isolation, handles.count, anchorWF), rebases: rebase.count }),
     systems: () => [system],
     dispose: () => system.dispose(),
