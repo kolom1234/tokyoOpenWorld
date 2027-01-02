@@ -298,7 +298,7 @@ export function createShell(doc: Document, root: HTMLElement, opts: ShellOptions
   let world: WorldView | undefined;
   const { pause, places, travel, map, discoveries, discovery, photo } = createParts(doc, settings, () => world);
   const store = opts.save ? createSaveStore() : null;
-  const parts = { discovery, travel, photo, settings };
+  const parts: SaveParts = { discovery, travel, photo, settings, walked: { m: 0 } };
   const loaded: LoadedRefs = { buildId: null, base: null, detailAt: null };
   const save = saveCommandsOf(doc, store, parts, () => world, loaded);
   void save.init();

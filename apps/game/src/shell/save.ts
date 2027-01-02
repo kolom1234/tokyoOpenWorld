@@ -50,10 +50,12 @@ export interface SaveParts {
   travel: TravelState;
   photo: PhotoControl;
   settings: Signal<SettingsModel>;
+  /** 누적 걸은 거리(m) — 부팅·가져오기 때 세이브 값에서 이어 간다. */
+  walked: { m: number };
 }
 
 /** 지금 상태 → SaveData. */
-export function snapshotOf(w: WorldView, p: SaveParts, walkedM: number): SaveData {
+export function snapshotOf(w: WorldView, p: SaveParts): SaveData {
   const t = w.traversal;
   return {
     v: 2,
@@ -65,7 +67,7 @@ export function snapshotOf(w: WorldView, p: SaveParts, walkedM: number): SaveDat
     discoveries: p.discovery.records().map((r) => ({ ...r, photoIds: [...r.photoIds] })),
     unlocked: [...p.travel.unlocked],
     photos: p.photo.photos().map((ph) => ({ id: ph.id, atMs: ph.atMs, poiId: ph.poiId })),
-    stats: { walkedM: Math.round(walkedM) },
+    stats: { walkedM: Math.round(p.walked.m) },
   };
 }
 
@@ -167,11 +169,10 @@ export async function importFile(f: Blob, store: SaveStore): Promise<SaveExport>
   return x;
 }
 
-/** 자동 저장(60 s·모드 전환) + 걸은 거리 통계. 저장은 비동기(프레임을 막지 않는다). */
+/** 자동 저장(60 s·모드 전환) + 걸은 거리 누적. 저장은 비동기(프레임을 막지 않는다). */
 export function autosaveSystem(w: WorldView, p: SaveParts, store: SaveStore, enabled: () => boolean): GameSystem {
   let acc = 0;
   let mode = '';
-  let walked = 0;
   let last = { ...w.traversal.player.posWF };
   let busy = false;
   const thumbsSaved = new Set<string>();
@@ -180,7 +181,7 @@ export function autosaveSystem(w: WorldView, p: SaveParts, store: SaveStore, ena
     phase: 97,
     update(f) {
       const pos = w.traversal.player.posWF;
-      if (w.traversal.mode === 'walk') walked += Math.min(20, Math.hypot(pos.x - last.x, pos.z - last.z));
+      if (w.traversal.mode === 'walk') p.walked.m += Math.min(20, Math.hypot(pos.x - last.x, pos.z - last.z));
       last = { ...pos };
       acc += f.dtReal;
       const modeChanged = mode !== '' && w.traversal.mode !== mode;
@@ -195,7 +196,7 @@ export function autosaveSystem(w: WorldView, p: SaveParts, store: SaveStore, ena
           .map((ph) => [ph.id, ph.thumb] as const),
       );
       void store
-        .write(snapshotOf(w, p, walked), thumbs)
+        .write(snapshotOf(w, p), thumbs)
         .then(() => {
           for (const id of thumbs.keys()) thumbsSaved.add(id);
         })
@@ -233,6 +234,8 @@ export function createSaveCommands(
       loaded = await store.load().catch(() => null);
       if (!loaded) return;
       hasSave.value = true;
+      // 더하기: 불러오는 사이 이미 걸은 만큼을 잃지 않는다(부팅에 한 번).
+      p.walked.m += loaded.stats.walkedM;
       await applyCollection(loaded, p, store);
     },
     async continueGame() {
@@ -246,12 +249,13 @@ export function createSaveCommands(
     async exportSave() {
       const w = world();
       if (!w || !store) throw new Error('save: not ready');
-      return exportBlob(snapshotOf(w, p, 0), p, store);
+      return exportBlob(snapshotOf(w, p), p, store);
     },
     async importSave(f) {
       if (!store) throw new Error('save: disabled in this mode');
       const x = await importFile(f, store);
       loaded = x.save;
+      p.walked.m = x.save.stats.walkedM;
       await applyCollection(x.save, p, store);
       p.settings.value = x.settings;
       hasSave.value = true;
