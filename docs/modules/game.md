@@ -61,7 +61,7 @@ Layer: L5 | Depends: 모든 @sanpo 패키지 | Used by: apps/worker(정적 에�
 | src/debug/stats.ts | `?debug=1` stats-gl 동적 import |
 | src/debug/decode-probe.ts | `?probe=decode`(main.ts가 부트 대신 동적 import): world-mini 셀을 streaming `createFetcher` → `createDecodePool`로 2회(네트워크·Cache Storage) + 동시 4셀 + 취소 → 셀당 시간·정점/인덱스 수·긴 작업 → `globalThis.__SANPO_DECODE_PROBE__`, `#app[data-probe]`(e2e `decode.spec.ts`, ADR-0022) |
 | src/wiring/streaming-render.ts | phase 45 `streaming.setInterest(traversal.interest)`, phase 55 적용(2 ms + 업로드 4 MiB/프레임, 첫 셀 보장): `addCell → ack('render') → 부모 HLOD 자식 숨김`, 해제 = `부모 보임 → removeCell`(M02-T05, ADR-0025). sim/audio/interactables 분배는 해당 태스크 |
-| src/wiring/streaming-physics.ts | 물리 반경 필터, `requestSections` → physics.addCell/removeCell, `physics.setFocus(플레이어)`(앵커 재설정, M04-T06) |
+| src/wiring/streaming-physics.ts | 물리 반경 필터, `requestSections` → physics.addCell/removeCell, `physics.setFocus(플레이어)`(앵커 재설정, M04-T06), 물리 워커 재시작(`physics.onRestart`) → 넣었던 셀을 가까운 순으로 다시(ADR-0130, sim 직결 포트는 `world-late`) |
 | src/wiring/streaming-sim.ts | phase 57: live L0 셀 중 플레이어 448 m 안 → `requestSections(['nav.bin', 'lanes.bin'])` → `sim.addCell(key, nav, lanes)`, 560 m 밖·해제 → `sim.removeCell`(M06-T03·T05, ADR-0063·0065). 교통 조정값 = content/sim/traffic.json(world-late `startCrowdLater`) |
 | src/wiring/sim-physics.ts | MessageChannel 생성·연결 |
 | src/wiring/env.ts | phase 66 `render.setEnvironment(sim.environment())`(M03-T03, audio는 M10), `defaultClock`(오늘 12:00 JST custom 1배속). world-view가 `createSim`(골든뷰·`?time=` = frozen) 생성, frameSource 시각 = sim 시계 |

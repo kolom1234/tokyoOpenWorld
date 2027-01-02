@@ -14,7 +14,8 @@ patchedDependencies:
   '@takram/three-geospatial@0.9.1': patches/@takram__three-geospatial@0.9.1.patch
   three@0.186.1: patches/three@0.186.1.patch
 
-# 보안 권고(dev 도구 경로만 — wrangler > miniflare > ws): miniflare가 ws 8.21.0을 정확히 고정(최신 miniflare도 같음).
-# GHSA-37g9-w4hg-h9qr(자동 pong 응답 무제한 → 메모리 고갈 DoS, 8.23.0에서 수정) → 같은 메이저 패치로 덮어쓴다. miniflare가 올리면 제거.
+# 보안 권고(dev 도구 경로만 — wrangler > miniflare > ws): miniflare가 취약한 ws를 정확히 고정(최신 5.20261217.1도 8.23.1).
+# GHSA-37g9-w4hg-h9qr(8.23.0에서 수정), GHSA-rx28-c24h-x234·GHSA-w7p6-25gg-jppr(8.23.2), GHSA-8862-65x6-997w·GHSA-25qv-j4h4-x525(8.23.4) — 모두
+# DoS → 같은 메이저 패치로 덮어쓴다. miniflare가 8.23.4 이상으로 올리면 제거.
 overrides:
-  'ws@>=8.0.0 <8.23.0': 8.23.1
+  'ws@>=8.0.0 <8.23.4': 8.23.4

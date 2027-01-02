@@ -1,6 +1,16 @@
 // @sanpo/physics 공개 계약(타입·인터페이스). Jolt 객체는 워커 밖으로 나가지 않는다 — 메인은 명령 큐 + 보간 스냅샷만.
 // 좌표: 명령·스냅샷은 WF float64, 워커 안에서만 PHYS(= WF − 앵커, float32). see docs/08-physics.md §1–3·§9–10, docs/modules/physics.md
-import type { CellKey, EventBus, Logger, Quat, SystemProvider, Vec3, Vec3d, WorkerSupervisor } from '@sanpo/core';
+import type {
+  CellKey,
+  EventBus,
+  Logger,
+  Quat,
+  SystemProvider,
+  Unsubscribe,
+  Vec3,
+  Vec3d,
+  WorkerSupervisor,
+} from '@sanpo/core';
 import type { HeightfieldData } from '@sanpo/tile-format';
 
 /** 바디 핸들(메인에서 발급 — 스냅샷 슬롯 + 세대). */
@@ -299,6 +309,12 @@ export interface PhysicsService extends SystemProvider {
    * 레이·셀 적재는 그대로 동작.
    */
   setPaused(on: boolean): void;
+  /**
+   * 물리 워커가 죽었다 다시 떴다(01 §9). 바디(캐릭터·차량)·정적 묶음·젖음은 서비스가 같은 핸들로 되살리고, 기다리던 레이는 null로 끝난다.
+   * 워커로 넘어간 것은 메인에 없다 → 호출 쪽이 여기서 다시: 셀 콜라이더(addCell)·sim 직결 포트(connectKinematicSource).
+   * 그때까지 hasCell = false(캐릭터는 제자리 고정, 차량은 발밑 셀이 오면 생긴다 — 그동안 pose = 마지막 자세).
+   */
+  onRestart(h: () => void): Unsubscribe;
   stats(): PhysicsStats;
   dispose(): void;
 }
@@ -313,6 +329,8 @@ export interface StaticGroupDesc {
 export interface PhysicsTransport {
   post(msg: unknown, transfer?: Transferable[]): void;
   onMessage(h: (data: unknown) => void): () => void;
+  /** 전송 끝의 워커가 다시 떴을 때(상태가 빈 새 워커). 다시 뜨지 않는 전송이면 생략. */
+  onRestart?(h: () => void): void;
   terminate(): void;
 }
 

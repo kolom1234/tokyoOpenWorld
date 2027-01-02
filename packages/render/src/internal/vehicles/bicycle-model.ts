@@ -1,4 +1,4 @@
-// 생활형 자전거 + 탄 사람(M08-T03 — 자체 제작, 실존 제품·로고 없음): 낮은 프레임(스텝 스루), 앞 바구니, 흙받이, 체인 커버, 전조등·후미등,
+// 생활형 자전거 + 탄 사람(세워 둔 것은 사람 없이, M08-T03 — 자체 제작, 실존 제품·로고 없음): 낮은 프레임(스텝 스루), 앞 바구니, 흙받이, 체인 커버, 전조등·후미등,
 // 앉은 사람(절차 마네킹 — 몸통·머리·팔·다리 막대). 도장 = 프레임(인스턴스 색), 액센트 = 바구니·흙받이. 원점 = 바닥 중심, 전방 −Z. LOD 0–2.
 import type { VehicleTypeInfo } from '@sanpo/core';
 import { VehicleBuilder as B, type VehicleLod, VPART } from './builder.ts';
@@ -89,12 +89,12 @@ function frame(b: B, r: number, zf: number, zr: number, lod: VehicleLod): void {
   for (const z of [zf, zr]) for (const s of [-1, 1]) b.wheel(s * 0.028, r, z, 0.028, seg, spokes);
 }
 
-export function bicycleModel(t: VehicleTypeInfo, lod: VehicleLod): B {
+export function bicycleModel(t: VehicleTypeInfo, lod: VehicleLod, ridden = true): B {
   const b = new B();
   const r = 0.33;
   const half = 1.12 / 2;
   frame(b, r, -half, half, lod);
-  rider(b, lod);
+  if (ridden) rider(b, lod);
   void t;
   return b;
 }

@@ -1,5 +1,5 @@
 // 배선: streaming live L0 셀(버스 `cell/ready` — onReady는 렌더 배선 단독 소유) → 물리 반경(08 §4) 안이면 collision.bin + terrain.height를 따로 요청(requestSections)해 physics.addCell,
-// 반경 × 1.25 밖으로 나가거나 해제되면 physics.removeCell, 플레이어 = 물리 초점(setFocus — 앵커 재설정). streaming·physics는 서로 모른다(01 §4). see docs/06-world-streaming.md §1, docs/08-physics.md §2·§4
+// 반경 × 1.25 밖으로 나가거나 해제되면 physics.removeCell, 플레이어 = 물리 초점(setFocus — 앵커 재설정). 물리 워커가 다시 뜨면 가까운 셀부터 모두 다시 넣는다. streaming·physics는 서로 모른다(01 §4). see docs/06-world-streaming.md §1, docs/08-physics.md §2·§4
 import {
   type CellKey,
   type EventBus,
@@ -31,7 +31,7 @@ const INTERVAL_MS = 250;
 export interface StreamingPhysicsDeps {
   streaming: Pick<StreamingService, 'onEvicted' | 'requestSections'>;
   bus: Pick<EventBus, 'on'>;
-  physics: Pick<PhysicsService, 'addCell' | 'removeCell' | 'setFocus'>;
+  physics: Pick<PhysicsService, 'addCell' | 'removeCell' | 'setFocus' | 'onRestart'>;
   player: () => { posWF: Readonly<Vec3d>; mode: ModeId };
   log: Logger;
   /** 동시에 요청할 셀 수. */
@@ -59,6 +59,31 @@ export function cellDistance(origin: Readonly<Vec3d>, p: Readonly<Vec3d>): numbe
   return Math.hypot(dx, dz);
 }
 
+/** 반경 안 셀(가까운 순). */
+function nearest(
+  live: ReadonlyMap<CellKey, Vec3d>,
+  p: Readonly<Vec3d>,
+  r: number,
+): { key: CellKey; o: Vec3d; dist: number }[] {
+  return [...live]
+    .map(([key, o]) => ({ key, o, dist: cellDistance(o, p) }))
+    .filter((c) => c.dist <= r)
+    .sort((a, b) => a.dist - b.dist);
+}
+
+/** 넣은 셀 중 내려갔거나 반경 밖. */
+function strays(
+  added: ReadonlySet<CellKey>,
+  live: ReadonlyMap<CellKey, Vec3d>,
+  p: Readonly<Vec3d>,
+  r: number,
+): CellKey[] {
+  return [...added].filter((key) => {
+    const o = live.get(key);
+    return !o || cellDistance(o, p) > r;
+  });
+}
+
 export function createStreamingPhysicsWiring(d: StreamingPhysicsDeps): StreamingPhysicsWiring {
   const now = d.now ?? (() => performance.now());
   const maxInFlight = d.maxInFlight ?? 2;
@@ -77,6 +102,11 @@ export function createStreamingPhysicsWiring(d: StreamingPhysicsDeps): Streaming
   const offEvicted = d.streaming.onEvicted((key) => {
     live.delete(key);
     release(key);
+  });
+  // 새 워커에는 콜라이더가 없다(버퍼는 옛 워커로 넘어갔다) → 다음 프레임부터 다시 요청.
+  const offRestart = d.physics.onRestart(() => {
+    added.clear();
+    last = Number.NEGATIVE_INFINITY;
   });
   const request = (key: CellKey, origin: Vec3d): void => {
     inFlight.add(key);
@@ -99,15 +129,9 @@ export function createStreamingPhysicsWiring(d: StreamingPhysicsDeps): Streaming
     // 앵커 재설정 판정(08 §2, 4096 m) — 초점 = 플레이어.
     d.physics.setFocus(posWF);
     const r = PHYSICS_RADIUS_M[mode];
-    for (const key of added) {
-      const o = live.get(key);
-      if (!o || cellDistance(o, posWF) > r * RELEASE_FACTOR) release(key);
-    }
-    const want = [...live]
-      .map(([key, o]) => ({ key, o, dist: cellDistance(o, posWF) }))
-      .filter((c) => c.dist <= r && !added.has(c.key) && !inFlight.has(c.key))
-      .sort((a, b) => a.dist - b.dist);
-    for (const c of want) {
+    for (const key of strays(added, live, posWF, r * RELEASE_FACTOR)) release(key);
+    for (const c of nearest(live, posWF, r)) {
+      if (added.has(c.key) || inFlight.has(c.key)) continue;
       if (inFlight.size >= maxInFlight) break;
       request(c.key, c.o);
     }
@@ -118,6 +142,7 @@ export function createStreamingPhysicsWiring(d: StreamingPhysicsDeps): Streaming
     dispose() {
       offReady();
       offEvicted();
+      offRestart();
     },
   };
 }

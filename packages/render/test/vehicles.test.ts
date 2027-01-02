@@ -7,6 +7,7 @@ import { VPART } from '../src/internal/vehicles/builder.ts';
 import { createVehicleField } from '../src/internal/vehicles/field.ts';
 import { nightFromSun } from '../src/internal/vehicles/material.ts';
 import { buildVehicleGeometry, type VehicleLod, vehicleColors } from '../src/internal/vehicles/models.ts';
+import { createPlayerVehicles } from '../src/internal/vehicles/players.ts';
 
 const LODS: VehicleLod[] = [0, 1, 2];
 
@@ -73,6 +74,33 @@ describe('vehicle models', () => {
       for (const c of want) expect(codes.has(c), `${info.name} part ${c}`).toBe(true);
       expect(codes.has(VPART.roofLamp), info.name).toBe(info.name === 'taxi');
     }
+  });
+
+  it('draws a rider on a player bicycle only while it is ridden (parked ones are empty); traffic keeps its rider', () => {
+    const bike = VEHICLE_TYPES.findIndex((v) => v.name === 'bicycle');
+    const top = (g: ReturnType<typeof buildVehicleGeometry>): number => {
+      g.computeBoundingBox();
+      return g.boundingBox?.max.y ?? 0;
+    };
+    for (const l of LODS) {
+      expect(top(buildVehicleGeometry(bike, l))).toBeGreaterThan(1.6); // 교통(기본) = 머리까지
+      expect(top(buildVehicleGeometry(bike, l, false))).toBeLessThan(1.1); // 핸들 높이까지만
+    }
+    const players = createPlayerVehicles();
+    players.attach(new MeshBasicMaterial());
+    const draw = (ridden: boolean) => {
+      const at = { posWF: { x: 0, y: 0, z: 0 }, quat: { x: 0, y: 0, z: 0, w: 1 } };
+      players.set([{ id: 1, ...at, type: bike, paint: 0, accent: 0, wheelTurns: 0, flags: 0, ridden }]);
+      players.update({ x: 0, y: 0, z: 0 });
+      expect(players.root.children).toHaveLength(1);
+      return players.root.children[0] as unknown as { geometry: ReturnType<typeof buildVehicleGeometry> };
+    };
+    const parked = draw(false);
+    expect(top(parked.geometry)).toBeLessThan(1.1);
+    expect(draw(false)).toBe(parked); // 그대로면 메시를 다시 만들지 않는다
+    expect(top(draw(true).geometry)).toBeGreaterThan(1.6);
+    expect(top(draw(false).geometry)).toBeLessThan(1.1);
+    players.dispose();
   });
 
   it('picks deterministic fictional colours per variant (taxi / bus palettes)', () => {

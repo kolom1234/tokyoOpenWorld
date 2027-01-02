@@ -81,6 +81,7 @@ function newDraw(id: number, kind: RideKind): PlayerVehicleDraw {
     accent: k.accent,
     wheelTurns: 0,
     flags: 0,
+    ridden: false,
   };
 }
 
@@ -124,6 +125,8 @@ function trySpawn(st: State, ph: PhysicsService, c: Car): void {
   void ph.raycast(o, { x: 0, y: -1, z: 0 }, SNAP_UP_M + SNAP_DOWN_M).then((hit) => {
     c.pending = false;
     if (!st.cars.includes(c) || c.handle !== undefined || hit?.layer === NPC_KINEMATIC) return;
+    // 기다리는 사이 바닥이 없어졌으면(셀 해제·물리 워커 재시작) 다음에 다시 — 허공에 만들면 떨어진다.
+    if (!ph.hasCell(cellOf(c.spawnWF))) return;
     const y = hit ? hit.posWF.y : c.spawnWF.y;
     const at = { x: c.spawnWF.x, y: y + 0.05, z: c.spawnWF.z };
     c.handle =
@@ -148,6 +151,7 @@ function frameCar(st: State, ph: PhysicsService, c: Car, dt: number): PlayerVehi
   Object.assign(c.draw.quat, pose.quat);
   c.draw.wheelTurns = c.turns;
   c.draw.flags = lightFlags(st.d.traversal, c.handle);
+  c.draw.ridden = driving(st, c);
   return c.draw;
 }
 

@@ -171,7 +171,7 @@ export interface FrameSource { camera(): CameraState; player(): PlayerState; gam
 
 ## 9. 에러 처리 & 관측
 - 네트워크/디코드 실패: 3회 지수 백오프 재시도 → 실패 셀은 부모 HLOD로 대체 표시, `Logger.warn`.
-- 워커 크래시: `WorkerSupervisor`가 재시작, 물리 워커 재시작 시 현재 로드된 셀의 콜라이더 재전송.
+- 워커 크래시: `WorkerSupervisor`가 재시작. 물리 워커는 서비스가 바디·정적 묶음을 되살리고 배선이 셀 콜라이더·sim 직결 포트를 다시 보낸다(`PhysicsService.onRestart`, ADR-0130).
 - 디버그 오버레이(`?debug=1`): FPS, draw calls, 삼각형, GPU 메모리 추정, 셀 상태 맵, 워커 큐 길이 (stats-gl + lil-gui).
 - 원격 오류 보고: Worker `/api/log` (세션 샘플링 1 %, PII 없음 → Workers Analytics Engine, 조회 `pnpm errors`) — M11-T03, ADR-0098.
 

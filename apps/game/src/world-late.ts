@@ -177,7 +177,12 @@ export function startCrowdLater(
   const traffic = v.sim.outputs().traffic;
   if (traffic) void v.render.vehicles.bindShared(traffic).catch((e: unknown) => log.warn('vehicles', e));
   const physics = v.late.physics;
-  if (physics) v.sim.connectPhysics((port) => physics.connectKinematicSource(port));
+  if (physics) {
+    const link = (): void => v.sim.connectPhysics((port) => physics.connectKinematicSource(port));
+    link();
+    // 물리 워커가 다시 뜨면 포트도 새로(옛 포트는 죽은 워커와 함께 사라졌다).
+    physics.onRestart(link);
+  }
   const pack = v.render
     .loadCrowd(CROWD_URLS)
     .catch((e: unknown) => log.warn('crowd', e))

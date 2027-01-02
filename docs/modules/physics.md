@@ -30,11 +30,12 @@ PhysicsService extends SystemProvider {   // system 'physics', phase 30 — 프�
   spawnVehicle('bicycle', posWF, yawRad, params: BicycleParams): BodyHandle;   // M08-T03(ADR-0089): MotorcycleController 2륜(앞 조향·뒤 구동), 페달 = 단일 기어 엔진 스로틀 × clamp(1 − v/vmax), 저속(< 2.2 m/s) 기울기 제어기 끄고 롤 스프링·정지(< 0.4 m/s) 발 딛기, 기울기 상한 35°. 차량 칸 최대 8(MAX_VEHICLES)
   SedanParams = content/vehicles/sedan.json(질량·치수·기울기 상한 35°·엔진 곡선·변속·서스펜션·타이어 곡선·조향·제동 앞/뒤·ABS/TCS·aero·속도 제한)
   setPaused(on: boolean);                   // 메뉴 일시정지(M10 잔여): 물리 시각 정지(스텝 0), 재개 시 건너뜀 없이 이어 감 — 명령·레이·셀 적재는 계속
+  onRestart(h): Unsubscribe;                // 워커가 죽었다 다시 떴다(ADR-0130) — 바디·정적 묶음·젖음은 서비스가 같은 핸들로 되살림. 호출 쪽이 다시 할 것 = addCell(셀), connectKinematicSource(sim 포트). 그때까지 hasCell = false, pose = 마지막 자세, 기다리던 레이 = null
   stats(): PhysicsStats;                    // ready, isolation, build, steps, simTimeS, bodies, initMs, tickMs, anchorWF, rebases, colliderCells, colliderPending, loadTickMaxMs, loadTicksOver8Ms, kinematicBodies, kinematicFrames(M06-T06)
   dispose();
 }
-PhysicsTransport { post; onMessage; terminate }   // 워커 대신 주입
-createInlineTransport(): PhysicsTransport & { flush() }   // 같은 스레드 워커 코어(Node 테스트·도구 — 브라우저 게임은 쓰지 않음, ADR-0044)
+PhysicsTransport { post; onMessage; onRestart?; terminate }   // 워커 대신 주입
+createInlineTransport(): InlineTransport { …PhysicsTransport; flush(); crash(); restart() }   // 같은 스레드 워커 코어(Node 테스트·도구 — 브라우저 게임은 쓰지 않음, ADR-0044)
 anchorOf(posWF, gridM) → 앵커(x·z 격자, y 0); PHYSICS_PHASE = 30; DEFAULT_PHYSICS_CONFIG
 PHYSICS_WORKER_URL   // Vite `?worker&url` — 워커 생성 URL, game이 부팅 때 같은 URL을 선로딩(ADR-0120)
 ```
@@ -54,11 +55,12 @@ BicycleParams = content/vehicles/bicycle.json(질량 83 kg·휠베이스 1.12·�
 - 캐릭터 = 바디 아님(CharacterVirtual) — 강체와 같은 슬롯·스냅샷 배치, 스텝마다 `ExtendedUpdate`를 물리 스텝 전에. 입력 명령은 핸들당 프레임 마지막 것만.
 - 차량(M08-T01, ADR-0087): 바퀴–노면 마찰은 `VehicleConstraintCallbacksJS.GetCombinedFriction` = 타이어 곡선 × 젖음 배율(Jolt 기본 √(타이어 × 바디)는 셀 콜라이더 마찰 0.2에서 접지력 45 %).
   스냅샷 = 바디 기록 뒤 차량 칸 4 × VEH_STRIDE(32: handle·속력·rpm·기어·flags·스로틀·바퀴 수 + 바퀴 4 × 6). 스텝 순서 = 캐릭터 → 차량 보조(preStep) → 월드 스텝(VehicleConstraintStepListener).
+- 워커 재시작(ADR-0130, `host/recovery.ts`): 모든 명령은 기억하는 큐를 지난다(바디 생성·순간이동·차량 입력·정적 묶음·젖음). 다시 뜨면 밀린 명령은 버리고 마지막 스냅샷 자리에 같은 핸들로 다시 만든다(속도 0). 캐릭터 = hold로, 차량 = 발밑 L0 셀이 적재된 뒤(허공 낙하 방지). 새 명령 종류를 더하면 `note()`에도 반영.
 - 셀 콜라이더 적재: 셀 = [높이장 4×4 타일(65²), JCOL triMesh ≤ 600 삼각형 조각(파이프라인 청크 2500을 워커가 더 자름)] 작업, 조각마다 예산 3 ms 안(예상 비용으로 판단, 최소 1작업) — step 때 + 메시지 사이 빈 시간(setTimeout 조각, 저 FPS에서도 적재 속도 유지) — ADR-0042 부록 A·B. 레이·충돌은 삼각형 양면(PLATEAU 감김 불일치). 보행자·차량 간 물리 충돌 없음(레이어 행렬 08 §3 = worker/layers.ts `COLLISION_PAIRS`).
 
 ## Files
-api.ts, internal/protocol.ts(메시지·스냅샷 배치·isIsolated), internal/service.ts(createPhysics·핸들·연결), internal/inline-transport.ts,
-internal/host/(command-queue, snapshot-reader — 기록·보간·readSab, vehicle-reader — 차량 칸 → VehicleState), internal/worker/(physics.worker — 엔트리, core — 메시지·고정 스텝, jolt-init — single 빌드,
+api.ts, internal/protocol.ts(메시지·스냅샷 배치·isIsolated), internal/service.ts(createPhysics·연결), internal/inline-transport.ts,
+internal/host/(command-queue, handles — 핸들 발급, cells-rays — 셀 적재 상태·레이 대기, recovery — 워커 재시작 복구, snapshot-reader — 기록·보간·readSab, vehicle-reader — 차량 칸 → VehicleState), internal/worker/(physics.worker — 엔트리, core — 메시지·고정 스텝, jolt-init — single 빌드,
 jolt-mem — using·스크래치, layers — 레이어·행렬·필터, world — JoltInterface, bodies — 슬롯(강체·캐릭터)·명령·기록, character — CharacterVirtual·가감속·ExtendedUpdate·에스컬레이터 운반·램프 프록시 위 수평 속력 유지(M05-T08), escalators — SENSOR 박스 OBB 구간, primitives — JCOL 박스·캡슐·원기둥, snapshot-writer — SAB·post 싱크, vehicle-common — 탈것 몸체·강체·제약 붙이기·마찰 콜백·저항·바퀴 읽기, vehicle-sedan — 세단 WheeledVehicleController·보조(M08-T01), vehicle-bicycle — 자전거 MotorcycleController·저속 보조(M08-T03), vehicles — 탈것 목록·스냅샷 차량 칸,
 cell-colliders — 셀 적재 큐·정적 바디, heightfield — 높이장·메시 셰이프(힙 직접 채움)·워밍업, queries — 레이캐스트·구 캐스트, kinematics — sim 직결 키네마틱 차량(M06-T06), train-bodies — 열차 칸 합성 바디·문·보간(M07-T04), static-groups — 이름 붙인 정적 묶음(M07-T04)).
 예정: worker/vehicle-bicycle(M08-T03).
@@ -74,7 +76,8 @@ test/train-bodies.test.ts(M07-T04 수락: 가속·곡선 주행 중 선 승객 �
 test/vehicle-sedan.test.ts(M08-T01 수락: 평지 0→100 km/h 12.4 s(10–13), 60 km/h 급제동 건조 18.8 m(14–20)·젖음 27.4 m, 조향 +1 = 오른쪽·후진 기어 −1),
 test/vehicle-bicycle.test.ts(M08-T03 수락: 평지 최고 23.5 km/h(22–26)·롤 ≤ 0.1°, 1 m/s 20 s 조향 흔들기 롤 ≤ 0.2°·정지 롤 0°),
 test/cell-colliders.test.ts(world-mini 4셀 적재 — 8 ms 초과 틱 ≤ 1(Node GC), 지면 레이 = 높이장 ±5 cm, 벽 레이 = JCOL CPU 교차 ±5 cm, 제거 후 미스).
-E2E tests/e2e/physics.spec.ts(`?probe=physics`, 프로덕션 preview 격리: shared·degraded; world-mini 부트 → 셀 콜라이더 적재·지면/벽 레이).
+test/worker-restart.test.ts(ADR-0130: 죽은 뒤 빈 워커 → 캐릭터·차량·정적 묶음 같은 핸들·자리, 차량은 셀 뒤, 레이 null, 죽은 동안의 삭제·순간이동·생성, 두 번 재시작).
+E2E tests/e2e/physics.spec.ts(`?probe=physics`, 프로덕션 preview 격리: shared·degraded; world-mini 부트 → 셀 콜라이더 적재·지면/벽 레이; 워커를 죽여 재시작 → 셀·플레이어 복귀·계속 걷기).
 
 ## Status
 M04-T01 워커 부트스트랩, T02 셀 콜라이더(ADR-0042), T03 캐릭터(ADR-0043), T04 계단·에스컬레이터·지면 재질 엔진(ADR-0044 — 육교·연석 데이터는 M05-T01/T08) T05 sphereCast(ADR-0045), T06 앵커 재설정·hold(ADR-0046) → M05(차량·소품 콜라이더). M06-T06 키네마틱 차량(sim 직결, ADR-0066). M08-T01 승용차(ADR-0087).
@@ -83,4 +86,5 @@ M04-T01 워커 부트스트랩, T02 셀 콜라이더(ADR-0042), T03 캐릭터(AD
 - multithread 빌드 금지(ADR-0041): Vite가 pthread 워커를 iife로 중첩 번들 → 최상위 await 빌드 실패. `apps/game` vite `worker.format = 'es'`.
 - jolt wasm-compat은 `node:module`을 참조(emscripten Node 경로) → Vite가 브라우저용으로 외부화 경고만.
 - SAB 모드 통계·포즈는 워커보다 한 프레임 늦다(읽기 = step 전송 직후).
+- 재시작을 부르는 원인이 되살린 상태 자체면(예: 특정 셀·차량) 죽고 뜨기를 되풀이한다 — 감독자의 연속 재시작 한도는 `ready`를 받을 때마다 풀린다(sim 워커도 같음).
 - 차량 파라미터는 코드 상수 금지 → `content/vehicles/*.json`.

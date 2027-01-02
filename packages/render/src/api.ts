@@ -218,7 +218,7 @@ export interface VehicleLayer {
   setPlayers(list: readonly PlayerVehicleDraw[]): void;
 }
 
-/** 플레이어 차량 한 대(WF): id(안정)·자세·차종(core VEHICLE_TYPES 순번)·도장/액센트 sRGB 24비트·바퀴 회전 수(누적, 앞 +)·flags(0 제동·1 왼·2 오른 깜빡이·3 전조등). */
+/** 플레이어 차량 한 대(WF): id(안정)·자세·차종(core VEHICLE_TYPES 순번)·도장/액센트 sRGB 24비트·바퀴 회전 수(누적, 앞 +)·flags(0 제동·1 왼·2 오른 깜빡이·3 전조등)·ridden(타는 중 — 자전거는 이때만 탄 사람을 그린다). */
 export interface PlayerVehicleDraw {
   id: number;
   posWF: Vec3d;
@@ -228,6 +228,7 @@ export interface PlayerVehicleDraw {
   accent: number;
   wheelTurns: number;
   flags: number;
+  ridden: boolean;
 }
 
 /**

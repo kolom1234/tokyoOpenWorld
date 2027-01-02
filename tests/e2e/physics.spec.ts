@@ -1,7 +1,7 @@
 // 물리 워커 e2e(M04-T01): `?probe=physics` — 실제 모듈 워커(Vite 청크)에서 Jolt 초기화 → 상자 낙하 → 보간 포즈. 격리(SAB)와 폴백(postMessage) 모두.
 // preview 서버는 COOP/COEP로 격리된다 → 폴백은 `&physicsIsolation=degraded`로 강제. see docs/08-physics.md §1·§9
 import { expect, test } from '../shared/no-pointer-lock.ts';
-import { STATE_VIEW } from './game.ts';
+import { STATE_TIMEOUT_MS, STATE_VIEW, waitFrames } from './game.ts';
 
 test.use({ viewport: STATE_VIEW });
 
@@ -108,5 +108,77 @@ test('cell colliders: world-mini cells load into the physics worker and raycasts
   expect(ground.length - onSidewalk.length).toBeGreaterThanOrEqual(2);
   expect(r.wall?.layer).toBe(0);
   // 적재 틱(≤ 8 ms) 판정은 실제 GPU 브라우저에서(PR·PROGRESS 기록) — SwiftShader는 렌더가 모든 CPU 코어를 써서 워커 wasm도 2–3배 느리다(최대 22 ms 실측).
+  expect(errors).toEqual([]);
+});
+
+// 01 §9: 걷는 중 물리 워커가 죽으면 감독자가 새 워커를 띄우고, 게임이 셀 콜라이더·캐릭터를 되살려 이어 걷는다(땅 밑으로 떨어지지 않음).
+test('worker restart: colliders and the player come back and walking goes on', async ({ page }) => {
+  test.setTimeout(240_000);
+  // 만든 워커를 기억 — 테스트가 물리 워커에 오류 이벤트를 보내 죽은 것처럼 만든다(감독자 onerror → terminate → 재시작).
+  await page.addInitScript(() => {
+    const made: { name: string | undefined; worker: Worker }[] = [];
+    const Base = globalThis.Worker;
+    globalThis.Worker = class extends Base {
+      constructor(url: string | URL, o?: WorkerOptions) {
+        super(url, o);
+        made.push({ name: o?.name, worker: this });
+      }
+    };
+    Object.assign(globalThis, { __WORKERS__: made });
+  });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/?world=mini&debug=1&backend=webgl&time=2026-05-15T12:00:00%2B09:00&crowd=0');
+  await expect(page.locator('#app')).toHaveAttribute('data-rendered-cells', '4', { timeout: 60_000 });
+  const look = () =>
+    page.evaluate(() => {
+      type W = {
+        traversal: { mode: string; player: Record<'posWF' | 'velWF', { x: number; y: number; z: number }> };
+        physics: {
+          stats(): { ready: boolean; steps: number; bodies: number } & Record<
+            'colliderCells' | 'colliderPending',
+            number
+          >;
+        };
+        ground: { groundHeightAt(x: number, z: number): number | undefined };
+      };
+      const g = globalThis as unknown as { __SANPO_DEBUG__: { world: W }; __WORKERS__: { name?: string }[] };
+      const w = g.__SANPO_DEBUG__.world;
+      const { posWF: p, velWF: v } = w.traversal.player;
+      const st = w.physics.stats();
+      const up = p.y - (w.ground.groundHeightAt(p.x, p.z) ?? Number.NaN);
+      return {
+        workers: g.__WORKERS__.filter((x) => x.name === 'sanpo-physics').length,
+        mode: w.traversal.mode,
+        pos: { ...p },
+        speed: Math.hypot(v.x, v.z),
+        steps: st.steps,
+        bodies: st.bodies,
+        // 발 = 지면(보도 윗면 0.15 m까지), 셀 4개 적재 완료.
+        standing: st.ready && st.colliderCells >= 4 && st.colliderPending === 0 && up > -0.05 && up < 0.25,
+      };
+    });
+  await expect.poll(async () => (await look()).standing, { timeout: STATE_TIMEOUT_MS }).toBe(true);
+  await waitFrames(page, 3);
+  const before = await look();
+  expect(before).toMatchObject({ workers: 1, mode: 'walk', bodies: 1 });
+  await page.evaluate(() => {
+    const g = globalThis as unknown as { __WORKERS__: { name?: string; worker: Worker }[] };
+    const w = g.__WORKERS__.find((x) => x.name === 'sanpo-physics')?.worker;
+    w?.dispatchEvent(new ErrorEvent('error', { message: 'e2e: physics worker killed', cancelable: true }));
+  });
+  // 새 워커의 스텝 수는 0부터 — 옛 스냅샷이 아니라 새 워커의 상태를 본다.
+  await expect
+    .poll(async () => ((s) => s.workers === 2 && s.steps < before.steps && s.standing)(await look()), {
+      timeout: STATE_TIMEOUT_MS,
+    })
+    .toBe(true);
+  const after = await look();
+  expect(after).toMatchObject({ mode: 'walk', bodies: 1 });
+  expect(Math.hypot(after.pos.x - before.pos.x, after.pos.z - before.pos.z)).toBeLessThan(0.1);
+  await page.keyboard.down('KeyW');
+  await expect.poll(async () => (await look()).speed, { timeout: STATE_TIMEOUT_MS }).toBeGreaterThan(1);
+  await page.keyboard.up('KeyW');
+  expect((await look()).standing).toBe(true);
   expect(errors).toEqual([]);
 });
